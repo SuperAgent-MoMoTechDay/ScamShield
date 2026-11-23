@@ -2,3 +2,10 @@ openai
 httpx
 python-dotenv
 google-auth[requests]
+pymupdf
+pymupdf4llm
+python-docx
+numpy
+opencv-python-headless
+onnxruntime
+paddleocr
