@@ -1,3 +1,5 @@
+import base64
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -5,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 
-from backend.document_extractor.ocr_llm import DEEPSEEK_OCR_API_URL, OCRLLM
+from backend.document_extractor.ocr_llm import OCR_API_URL, OCR_DEFAULT_MODEL, OCRLLM
 
 
 class OCRLLMTests(unittest.IsolatedAsyncioTestCase):
@@ -16,7 +18,14 @@ class OCRLLMTests(unittest.IsolatedAsyncioTestCase):
         self.image.write_bytes(b"\x89PNG\r\n\x1a\n")
         self.requests = []
         self.status = 200
-        self.body = {"pages": [{"text": "Nội dung ảnh", "finish_reason": "stop"}]}
+        self.body = {
+            "choices": [
+                {
+                    "message": {"content": "Nội dung ảnh"},
+                    "finish_reason": "stop",
+                }
+            ]
+        }
 
         # Keep these HTTP unit tests independent of executor thread shutdown.
         file_patcher = patch(
@@ -44,13 +53,18 @@ class OCRLLMTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.ocr.extract(self.image), "Nội dung ảnh")
         request = self.requests[0]
         self.assertEqual(request.method, "POST")
-        self.assertEqual(str(request.url), DEEPSEEK_OCR_API_URL)
+        self.assertEqual(str(request.url), OCR_API_URL)
         self.assertEqual(request.headers["Authorization"], "Bearer test-key")
-        self.assertIn("multipart/form-data", request.headers["Content-Type"])
-        self.assertIn(b'name="purpose"\r\n\r\ntext_recognition', request.content)
-        self.assertIn(b'filename="image.png"', request.content)
-        self.assertIn(b"Content-Type: image/png", request.content)
-        self.assertIn(self.image.read_bytes(), request.content)
+
+        sent = json.loads(request.content.decode("utf-8"))
+        self.assertEqual(sent["model"], OCR_DEFAULT_MODEL)
+        content_parts = sent["messages"][0]["content"]
+        image_part = next(part for part in content_parts if part["type"] == "image_url")
+        expected_b64 = base64.b64encode(self.image.read_bytes()).decode("ascii")
+        self.assertEqual(
+            image_part["image_url"]["url"],
+            f"data:image/png;base64,{expected_b64}",
+        )
 
     async def test_http_error(self):
         self.status = 401
@@ -64,7 +78,7 @@ class OCRLLMTests(unittest.IsolatedAsyncioTestCase):
             await self.ocr.extract(self.image)
 
     async def test_incomplete_recognition(self):
-        self.body["pages"][0]["finish_reason"] = "length"
+        self.body["choices"][0]["finish_reason"] = "length"
         with self.assertRaisesRegex(RuntimeError, "incomplete text"):
             await self.ocr.extract(self.image)
 

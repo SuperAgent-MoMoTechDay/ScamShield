@@ -41,6 +41,8 @@ jobs:
           python -c "from backend.document_extractor.text_extractor import TextExtractor"
           python -c "from backend.document_extractor.ocr_llm import OCRLLM"
           python -c "from backend.document_extractor.ocr_local import LocalOCR"
+          python -c "from backend.document_extractor.summarize import RealEstateSummarizer"
+          python -c "from backend.document_extractor.real_estate_pipeline import RealEstatePipeline"
           python -c "import tests.ocr_eval_utils"
 
       - name: Test Firebase registration and login
@@ -49,5 +51,5 @@ jobs:
       - name: Test daily stock and gold cache
         run: python -m unittest discover -s tests -p 'test_market_info.py' -v
 
-      - name: Test DeepSeek OCR client
+      - name: Test OCR LLM client
         run: python -m unittest discover -s tests -p 'test_ocr_llm.py' -v

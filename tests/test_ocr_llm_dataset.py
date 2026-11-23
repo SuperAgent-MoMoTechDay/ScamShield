@@ -12,16 +12,17 @@ from tests.ocr_eval_utils import (
     run_ocr_benchmark,
     save_report_json,
 )
-from backend.document_extractor.ocr_llm import OCRLLM
+from backend.document_extractor.ocr_llm import OCR_DEFAULT_MODEL, OCRLLM
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Kiểm thử OCRLLM (DeepSeek OCR API) trên real-estate-test-dataset."
+        description="Kiểm thử OCRLLM (codex.fosta.app) trên real-estate-test-dataset."
     )
     parser.add_argument("--dataset-dir", type=Path, default=DATASET_DIR)
     parser.add_argument("--cases", nargs="*", help="Lọc theo case_id, vd: case_001 case_007")
     parser.add_argument("--limit", type=int, default=None, help="Giới hạn số ảnh chạy thử")
+    parser.add_argument("--model", default=OCR_DEFAULT_MODEL, help="Model vision (vd: gpt-6-luna, gpt-6.2-sol)")
     parser.add_argument("--concurrency", type=int, default=2, help="Số request song song tối đa")
     parser.add_argument("--timeout", type=float, default=180.0, help="HTTP timeout mỗi ảnh (giây)")
     parser.add_argument("--verbose", action="store_true", help="In chi tiết các dòng/trường lệch")
@@ -35,8 +36,8 @@ async def main() -> None:
     if not samples:
         raise SystemExit("Không tìm thấy ảnh nào trong dataset theo bộ lọc đã chọn.")
 
-    ocr = OCRLLM(timeout=args.timeout)
-    label = f"OCRLLM (DeepSeek OCR API, concurrency={args.concurrency})"
+    ocr = OCRLLM(model=args.model, timeout=args.timeout)
+    label = f"OCRLLM ({args.model}, concurrency={args.concurrency})"
     print(f"Đang chạy {label} trên {len(samples)} ảnh...")
     report = await run_ocr_benchmark(label, ocr.extract, samples, concurrency=args.concurrency)
     print_report(report, verbose=args.verbose)

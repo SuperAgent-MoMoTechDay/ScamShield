@@ -13,18 +13,19 @@ from tests.ocr_eval_utils import (
     print_report,
     run_ocr_benchmark,
 )
-from backend.document_extractor.ocr_llm import OCRLLM
+from backend.document_extractor.ocr_llm import OCR_DEFAULT_MODEL, OCRLLM
 from backend.document_extractor.ocr_local import LocalOCR
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="So sánh LocalOCR (PP-OCRv6 Small CPU) và OCRLLM (DeepSeek OCR) trên real-estate-test-dataset."
+        description="So sánh LocalOCR (PP-OCRv6 Small CPU) và OCRLLM trên real-estate-test-dataset."
     )
     parser.add_argument("--dataset-dir", type=Path, default=DATASET_DIR)
     parser.add_argument("--cases", nargs="*", help="Lọc theo case_id, vd: case_001 case_007")
     parser.add_argument("--limit", type=int, default=None, help="Giới hạn số ảnh chạy thử")
     parser.add_argument("--cpu-threads", type=int, default=4, help="Số luồng CPU cho LocalOCR")
+    parser.add_argument("--llm-model", default=OCR_DEFAULT_MODEL, help="Model cho OCRLLM")
     parser.add_argument("--llm-concurrency", type=int, default=2, help="Số request song song cho OCRLLM")
     parser.add_argument("--verbose", action="store_true", help="In chi tiết các dòng/trường lệch")
     parser.add_argument("--save-json", type=Path, default=None, help="Lưu bảng so sánh ra JSON")
@@ -36,7 +37,7 @@ def print_comparison(local_report: dict[str, Any], llm_report: dict[str, Any]) -
     b = llm_report["summary"]
 
     print("\n" + "=" * 84)
-    print("SO SÁNH TỔNG HỢP: LocalOCR (PP-OCRv6 Small CPU) vs OCRLLM (DeepSeek OCR)")
+    print(f"SO SÁNH TỔNG HỢP: LocalOCR (PP-OCRv6 Small CPU) vs {llm_report['engine']}")
     print("=" * 84)
     rows = [
         ("Ảnh thành công", f"{a['succeeded']}/{a['total_images']}", f"{b['succeeded']}/{b['total_images']}"),
@@ -54,7 +55,7 @@ def print_comparison(local_report: dict[str, Any], llm_report: dict[str, Any]) -
             f"{b['unreadable_hallucinated']}/{b['unreadable_checked']}",
         ),
     ]
-    print(f"{'Chỉ số':<26} {'LocalOCR (CPU)':>24} {'OCRLLM (DeepSeek)':>24}")
+    print(f"{'Chỉ số':<26} {'LocalOCR (CPU)':>24} {'OCRLLM':>24}")
     print("-" * 76)
     for metric, val_a, val_b in rows:
         print(f"{metric:<26} {val_a:>24} {val_b:>24}")
@@ -79,7 +80,7 @@ async def main() -> None:
         raise SystemExit("Không tìm thấy ảnh nào trong dataset theo bộ lọc đã chọn.")
 
     local_ocr = LocalOCR(cpu_threads=args.cpu_threads)
-    llm_ocr = OCRLLM()
+    llm_ocr = OCRLLM(model=args.llm_model)
 
     print(f"Đang chạy LocalOCR trên {len(samples)} ảnh...")
     local_report = await run_ocr_benchmark(
@@ -89,9 +90,9 @@ async def main() -> None:
         concurrency=1,
     )
 
-    print(f"Đang chạy OCRLLM trên {len(samples)} ảnh...")
+    print(f"Đang chạy OCRLLM ({args.llm_model}) trên {len(samples)} ảnh...")
     llm_report = await run_ocr_benchmark(
-        f"OCRLLM (DeepSeek OCR API, concurrency={args.llm_concurrency})",
+        f"OCRLLM ({args.llm_model}, concurrency={args.llm_concurrency})",
         llm_ocr.extract,
         samples,
         concurrency=args.llm_concurrency,
