@@ -11,7 +11,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT_DIR))
 
 from backend.document_extractor.ocr_local import LocalOCR
-from backend.document_extractor.real_estate_pipeline import RealEstatePipeline
+from backend.document_extractor.pipeline.real_estate_pipeline_local import RealEstatePipeline
 
 DEFAULT_IMAGES_DIR = ROOT_DIR / "real-estate-test-dataset" / "cases" / "case_001" / "images"
 DEFAULT_OUTPUT_TXT = ROOT_DIR / "results" / "real_estate_pipeline_case_001.txt"

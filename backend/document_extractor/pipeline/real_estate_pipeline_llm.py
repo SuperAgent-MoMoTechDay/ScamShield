@@ -1,0 +1,245 @@
+import asyncio
+import base64
+from collections.abc import Sequence
+import json
+import mimetypes
+import os
+from pathlib import Path
+import time
+from typing import Any
+
+import cv2
+from dotenv import load_dotenv
+import httpx
+import numpy as np
+
+from backend.document_extractor.ocr_llm import OCR_API_BASE_URL, OCR_DEFAULT_MODEL
+
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+
+_PROMPT_PATH = Path(__file__).resolve().parents[1] / "real_estate_prompt.md"
+
+_VALID_DOC_TYPES = {
+    "land_certificate",
+    "deposit_contract",
+    "sale_contract",
+    "project_document",
+    "other",
+}
+
+_SCHEMA_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "property_info",
+        (
+            "property_type",
+            "address",
+            "parcel_number",
+            "map_sheet_number",
+            "area_m2",
+            "residential_area_m2",
+            "land_use_type",
+            "land_use_expiry",
+            "coordinates_vn2000",
+        ),
+    ),
+    (
+        "legal_info",
+        (
+            "owner_name",
+            "ownership_type",
+            "ownership_verified",
+            "mortgage_status",
+            "dispute_status",
+            "planning_status",
+            "transfer_eligibility",
+        ),
+    ),
+    (
+        "investment_info",
+        (
+            "asking_price_vnd",
+            "deposit_vnd",
+            "payment_deadline",
+            "notarization_deadline",
+            "penalty_terms",
+        ),
+    ),
+)
+
+_MULTIMODAL_ADDENDUM = (
+    "\n- Đầu vào là các ảnh chụp tài liệu theo đúng thứ tự trang (Trang 1, Trang 2, ...). "
+    "Trả \"missing_information\": [] vì hệ thống sẽ tự tổng hợp trường này."
+)
+
+
+def compute_missing_information(summary: dict[str, Any]) -> list[str]:
+    missing: list[str] = []
+    for section_name, field_names in _SCHEMA_SECTIONS:
+        section = summary.get(section_name)
+        if not isinstance(section, dict):
+            missing.extend(f"{section_name}.{field}" for field in field_names)
+            continue
+        for field in field_names:
+            value = section.get(field)
+            if value is None:
+                missing.append(f"{section_name}.{field}")
+            elif field == "coordinates_vn2000" and not value:
+                missing.append(f"{section_name}.{field}")
+            elif value in {"not_checked", "unknown"}:
+                missing.append(f"{section_name}.{field}")
+    return missing
+
+
+def _encode_image_sync(
+    path: Path,
+    max_image_size: int | None,
+    jpeg_quality: int,
+) -> tuple[str, str, int]:
+    raw_bytes = path.read_bytes()
+    if max_image_size is not None:
+        buf = np.frombuffer(raw_bytes, dtype=np.uint8)
+        image = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+        if image is not None:
+            height, width = image.shape[:2]
+            longest = max(height, width)
+            if longest > max_image_size:
+                scale = max_image_size / longest
+                image = cv2.resize(
+                    image,
+                    (int(round(width * scale)), int(round(height * scale))),
+                    interpolation=cv2.INTER_AREA,
+                )
+            ok, encoded = cv2.imencode(
+                ".jpg",
+                image,
+                [int(cv2.IMWRITE_JPEG_QUALITY), jpeg_quality],
+            )
+            if ok:
+                jpeg_bytes = encoded.tobytes()
+                return (
+                    "image/jpeg",
+                    base64.b64encode(jpeg_bytes).decode("ascii"),
+                    len(jpeg_bytes),
+                )
+
+    content_type = mimetypes.guess_type(path.name)[0] or "image/png"
+    return content_type, base64.b64encode(raw_bytes).decode("ascii"), len(raw_bytes)
+
+
+class RealEstatePipelineLLM:
+    """Single-pass multimodal pipeline: images -> compressed JPEG -> 1 Vision LLM call -> JSON."""
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        model: str = OCR_DEFAULT_MODEL,
+        base_url: str = OCR_API_BASE_URL,
+        timeout: float = 180.0,
+        max_image_size: int | None = 1280,
+        jpeg_quality: int = 82,
+        reasoning_effort: str | None = None,
+        default_document_type: str = "land_certificate",
+    ) -> None:
+        self.api_key = api_key or os.getenv("OCR_API_KEY")
+        if not self.api_key:
+            raise ValueError("Missing OCR_API_KEY in .env")
+        self.model = model
+        self.api_url = f"{base_url.rstrip('/')}/chat/completions"
+        self.timeout = timeout
+        self.max_image_size = max_image_size
+        self.jpeg_quality = jpeg_quality
+        self.reasoning_effort = reasoning_effort
+        self.default_document_type = default_document_type
+        self.prompt = _PROMPT_PATH.read_text(encoding="utf-8").strip() + _MULTIMODAL_ADDENDUM
+
+    async def analyze_with_details(self, image_paths: Sequence[str | Path]) -> dict[str, Any]:
+        paths = [Path(p) for p in image_paths]
+        if not paths:
+            raise ValueError("image_paths must not be empty")
+        for path in paths:
+            if not path.is_file():
+                raise FileNotFoundError(f"Image not found: {path}")
+
+        total_start = time.perf_counter()
+
+        prep_start = time.perf_counter()
+        encoded_images = await asyncio.gather(
+            *(
+                asyncio.to_thread(
+                    _encode_image_sync, path, self.max_image_size, self.jpeg_quality
+                )
+                for path in paths
+            )
+        )
+        preprocess_latency_s = time.perf_counter() - prep_start
+
+        user_content: list[dict[str, Any]] = []
+        total_bytes = 0
+        for idx, (path, (content_type, image_b64, size_bytes)) in enumerate(
+            zip(paths, encoded_images), start=1
+        ):
+            total_bytes += size_bytes
+            user_content.append({"type": "text", "text": f"Trang {idx} ({path.name}):"})
+            user_content.append(
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:{content_type};base64,{image_b64}"},
+                }
+            )
+
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": self.prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "response_format": {"type": "json_object"},
+        }
+        if self.reasoning_effort is not None:
+            payload["reasoning_effort"] = self.reasoning_effort
+
+        llm_start = time.perf_counter()
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            response = await client.post(
+                self.api_url,
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json=payload,
+            )
+            response.raise_for_status()
+            data = response.json()
+        llm_latency_s = time.perf_counter() - llm_start
+
+        if "error" in data:
+            err = data["error"]
+            message = err.get("message", str(err)) if isinstance(err, dict) else str(err)
+            raise RuntimeError(f"Multimodal analysis failed: {message}")
+
+        choice = data["choices"][0]
+        if choice.get("finish_reason") != "stop":
+            raise RuntimeError(
+                f"Multimodal model returned incomplete summary (finish_reason={choice.get('finish_reason')})"
+            )
+
+        summary = json.loads(choice["message"]["content"])
+        if not isinstance(summary, dict):
+            raise ValueError("Multimodal summary must be a JSON object")
+
+        doc_type = summary.get("document_type")
+        if doc_type not in _VALID_DOC_TYPES or doc_type == "other":
+            summary["document_type"] = self.default_document_type
+
+        summary["missing_information"] = compute_missing_information(summary)
+        total_latency_s = time.perf_counter() - total_start
+        return {
+            "summary": summary,
+            "preprocess_latency_s": preprocess_latency_s,
+            "llm_latency_s": llm_latency_s,
+            "total_latency_s": total_latency_s,
+            "payload_kb": total_bytes / 1024.0,
+            "usage": data.get("usage"),
+            "model": data.get("model", self.model),
+        }
+
+    async def analyze(self, image_paths: Sequence[str | Path]) -> dict[str, Any]:
+        details = await self.analyze_with_details(image_paths)
+        return details["summary"]
