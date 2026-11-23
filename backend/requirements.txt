@@ -2,3 +2,4 @@ openai
 httpx
 python-dotenv
 google-auth[requests]
+arch>=8,<10
