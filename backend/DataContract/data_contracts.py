@@ -141,3 +141,85 @@ class RealEstateDocumentAnalysis:
     missing_information: list[str] = field(
         default_factory=list
     )
+
+
+@dataclass
+class ContractInfo:
+    contract_type: str | None = None
+    signed_date: str | None = None
+    maturity_date: str | None = None
+
+
+@dataclass
+class PartiesInfo:
+    investor_name: str | None = None
+    counterparty_name: str | None = None
+    counterparty_tax_id: str | None = None
+    payment_recipient_name: str | None = None
+
+
+@dataclass
+class ContractInvestmentInfo:
+    amount_vnd: int | None = None
+    purpose: str | None = None
+    investment_asset: str | None = None
+    duration: str | None = None
+
+
+@dataclass
+class ReturnInfo:
+    return_type: Literal[
+        "fixed",
+        "profit_sharing",
+        "variable",
+        "unknown",
+    ] = "unknown"
+
+    annual_return_rate: float | None = None
+    guaranteed_return: bool | None = None
+    payout_schedule: str | None = None
+
+
+@dataclass
+class RiskTerms:
+    principal_guaranteed: bool | None = None
+    capital_return_conditions: str | None = None
+    early_withdrawal_conditions: str | None = None
+    collateral: str | None = None
+    loss_sharing_terms: str | None = None
+    penalties: str | None = None
+
+
+@dataclass
+class ContractRiskFinding:
+    severity: Literal[
+        "low", "medium", "high"
+    ]
+    description: str
+    evidence: str | None = None
+    requires_verification: bool = False
+
+
+@dataclass
+class InvestmentContractAnalysis:
+    contract: ContractInfo = field(
+        default_factory=ContractInfo
+    )
+    parties: PartiesInfo = field(
+        default_factory=PartiesInfo
+    )
+    investment: ContractInvestmentInfo = field(
+        default_factory=ContractInvestmentInfo
+    )
+    returns: ReturnInfo = field(
+        default_factory=ReturnInfo
+    )
+    risk_terms: RiskTerms = field(
+        default_factory=RiskTerms
+    )
+    risk_findings: list[ContractRiskFinding] = field(
+        default_factory=list
+    )
+    missing_information: list[str] = field(
+        default_factory=list
+    )
