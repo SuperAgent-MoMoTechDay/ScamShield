@@ -15,6 +15,16 @@ service cloud.firestore {
       );
     }
 
+    match /StockInfo/{documentId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    match /GoldInfo/{documentId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
     match /UserAccount/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow create: if request.auth != null && request.auth.uid == uid &&

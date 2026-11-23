@@ -1,6 +1,7 @@
-from datetime import date
+from datetime import datetime
 import os
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import httpx
 from dotenv import load_dotenv
@@ -52,16 +53,18 @@ class WebSearch:
         return data["choices"][0]["message"]["content"]
 
     async def search(self) -> str:
-        today = date.today().isoformat()
+        today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date().isoformat()
         prompt = (
-            f"Today is {today}. Use web search to identify the latest global developments "
+            f"Today is {today} in Vietnam. Use web search to report today's gold prices "
+            "with the market, currency, unit, source and quote time. "
+            "Do not invent unavailable prices. Also identify the latest global developments "
             "from the last 14 days that could impact gold prices. "
             "Provide a concise, bulleted list with publication dates and sources—no long-winded explanations."
         )
         return await self._request(prompt)
 
     async def search_with_input(self, stock: str) -> str:
-        today = date.today().isoformat()
+        today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date().isoformat()
         prompt = (
             f"Today is {today}. Use web search to find the latest news and developments "
             f"from the last 14 days that could affect the price of stock {stock}. "
