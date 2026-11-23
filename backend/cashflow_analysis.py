@@ -1,3 +1,5 @@
+import json
+from dataclasses import asdict, fields
 from math import isfinite
 
 from .DataContract.data_contracts import (
@@ -121,3 +123,29 @@ def analyze_cashflow(
             suggested_max_investment=max(0, cashflow.liquidity - required_reserve),
         ),
     )
+
+
+def _reject_json_constant(token: str) -> None:
+    raise ValueError(f"Invalid JSON number: {token}")
+
+
+def analyze_cashflow_json(payload: str) -> str:
+    """Analyze a JSON object with cash flow and scenario fields at the top level."""
+    if not isinstance(payload, str):
+        raise ValueError("Cash flow input must be a JSON string")
+    try:
+        data = json.loads(payload, parse_constant=_reject_json_constant)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid cash flow JSON: {exc.msg}") from exc
+    if not isinstance(data, dict):
+        raise ValueError("Cash flow JSON must contain an object")
+
+    cashflow_fields = tuple(field.name for field in fields(PersonalCashflow))
+    scenario_fields = ("income_drop_pct", "expense_increase_pct", "minimum_reserve_months")
+    missing = [name for name in cashflow_fields + scenario_fields if name not in data]
+    if missing:
+        raise ValueError(f"Missing required fields: {', '.join(missing)}")
+
+    cashflow = PersonalCashflow(**{name: data[name] for name in cashflow_fields})
+    result = analyze_cashflow(cashflow, **{name: data[name] for name in scenario_fields})
+    return json.dumps(asdict(result), allow_nan=False)
