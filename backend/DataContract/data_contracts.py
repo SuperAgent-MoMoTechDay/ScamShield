@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-
+from datetime import date
 @dataclass
 class PersonalCashflow:
     """
@@ -51,3 +51,13 @@ class CashflowAnalysis:
     investment_impact: InvestmentImpact
     stress_test: StressTest
     recommendation: Recommendation
+
+@dataclass
+class StockInfo:
+    stock_name: str
+    stock_info: str
+    date: date
+
+@dataclass
+class GoldInfo:
+    gold_info: str

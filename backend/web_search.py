@@ -1,3 +1,4 @@
+from datetime import date
 import os
 from pathlib import Path
 
@@ -33,7 +34,6 @@ class WebSearch:
             "tools": [
                 {
                     "type": "deepseek_web_search",
-                    "name": "deepseek_web_search",
                 }
             ],
             "messages": [
@@ -48,12 +48,23 @@ class WebSearch:
             response.raise_for_status()
             data = response.json()
 
+        print("[WebSearch] usage:", data.get("usage"))
         return data["choices"][0]["message"]["content"]
 
     async def search(self) -> str:
-        prompt = "dentify current global developments that could impact gold prices. Provide a concise, bulleted list—no long-winded explanations."
+        today = date.today().isoformat()
+        prompt = (
+            f"Today is {today}. Use web search to identify the latest global developments "
+            "from the last 14 days that could impact gold prices. "
+            "Provide a concise, bulleted list with publication dates and sources—no long-winded explanations."
+        )
         return await self._request(prompt)
 
     async def search_with_input(self, stock: str) -> str:
-        prompt = f"Search for current information that could affect the price of stock {stock}. Provide a concise, bulleted list—no long-winded explanations."
+        today = date.today().isoformat()
+        prompt = (
+            f"Today is {today}. Use web search to find the latest news and developments "
+            f"from the last 14 days that could affect the price of stock {stock}. "
+            "Provide a concise, bulleted list with publication dates and sources—no long-winded explanations."
+        )
         return await self._request(prompt)
