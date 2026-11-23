@@ -69,3 +69,4 @@ submission/*
 save_version/*
 results/*
 real-estate-test-dataset/*
+/tests/investment_contracts/
