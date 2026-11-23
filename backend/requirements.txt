@@ -2,3 +2,6 @@ openai
 httpx
 python-dotenv
 google-auth[requests]
+pymupdf
+pymupdf4llm
+python-docx

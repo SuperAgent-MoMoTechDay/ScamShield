@@ -1,5 +1,6 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
+from typing import Literal
 @dataclass
 class PersonalCashflow:
     """
@@ -61,3 +62,82 @@ class StockInfo:
 @dataclass
 class GoldInfo:
     gold_info: str
+
+
+"""Phần này là Document Extractor của Minh"""
+DocType = Literal[
+    "land_certificate",
+    "deposit_contract",
+    "sale_contract",
+    "project_document",
+    "other"
+]
+
+CheckStatus = Literal[
+    "not_checked", "verified", "warning", "unknown"
+]
+
+
+@dataclass
+class PropertyInfo:
+    property_type: str | None = None
+    address: str | None = None
+    parcel_number: str | None = None
+    map_sheet_number: str | None = None
+    area_m2: float | None = None
+    residential_area_m2: float | None = None
+    land_use_type: str | None = None
+    land_use_expiry: str | None = None
+    coordinates_vn2000: list[tuple[float, float]] = field(
+        default_factory=list
+    )
+
+
+@dataclass
+class LegalInfo:
+    owner_name: str | None = None
+    ownership_type: str | None = None
+    ownership_verified: CheckStatus = "not_checked"
+    mortgage_status: CheckStatus = "not_checked"
+    dispute_status: CheckStatus = "not_checked"
+    planning_status: CheckStatus = "not_checked"
+    transfer_eligibility: CheckStatus = "not_checked"
+
+
+@dataclass
+class InvestmentInfo:
+    asking_price_vnd: int | None = None
+    deposit_vnd: int | None = None
+    payment_deadline: str | None = None
+    notarization_deadline: str | None = None
+    penalty_terms: str | None = None
+
+
+@dataclass
+class RiskFinding:
+    category: str
+    severity: Literal["low", "medium", "high"]
+    description: str
+    evidence_text: str | None = None
+    source_page: int | None = None
+    requires_verification: bool = True
+
+
+@dataclass
+class RealEstateDocumentAnalysis:
+    document_type: DocType
+    property_info: PropertyInfo = field(
+        default_factory=PropertyInfo
+    )
+    legal_info: LegalInfo = field(
+        default_factory=LegalInfo
+    )
+    investment_info: InvestmentInfo = field(
+        default_factory=InvestmentInfo
+    )
+    risk_findings: list[RiskFinding] = field(
+        default_factory=list
+    )
+    missing_information: list[str] = field(
+        default_factory=list
+    )
