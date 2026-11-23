@@ -1,0 +1,147 @@
+"""Historical risk and quoted bid-ask spread for one gold price series."""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal, ROUND_CEILING
+from statistics import mean, stdev
+from typing import Literal
+
+from .prices import GoldPriceSeries
+
+
+@dataclass(frozen=True)
+class GoldObservedReturn:
+    start_date: date
+    end_date: date
+    simple_return: Decimal
+
+
+@dataclass(frozen=True)
+class GoldHistoricalRisk:
+    confidence_level: Decimal
+    return_count: int
+    volatility: Decimal | None
+    var: Decimal
+    cvar: Decimal
+    horizon: str = "one_observation_interval"
+    unit: str = "decimal_ratio"
+
+
+@dataclass(frozen=True)
+class GoldSpreadScore:
+    as_of_date: date
+    latest_spread: Decimal
+    baseline_count: int
+    z_score: Decimal | None
+    status: Literal["ok", "insufficient_data", "zero_std"]
+    currency: str
+    weight_unit: str
+    spread_type: str = "sell_minus_buy"
+
+
+@dataclass(frozen=True)
+class GoldHistoricalAnalysis:
+    returns: tuple[GoldObservedReturn, ...]
+    historical_risk: GoldHistoricalRisk
+    spread: GoldSpreadScore
+
+
+def parse_confidence_level(confidence_level: float) -> Decimal:
+    if not isinstance(confidence_level, (int, float)) or not 0 < confidence_level < 1:
+        raise ValueError("confidence_level must be between 0 and 1, exclusive")
+    return Decimal(str(confidence_level))
+
+
+def estimate_loss_tail(
+    losses: Iterable[Decimal], confidence_level: Decimal
+) -> tuple[Decimal, Decimal]:
+    """Return nearest-rank VaR and the weighted expected shortfall."""
+    losses = sorted(losses)
+    count = len(losses)
+    if not count:
+        raise ValueError("At least one loss observation is required")
+
+    # Nearest-rank quantile, using a one-based index in ascending losses.
+    rank = int((confidence_level * count).to_integral_value(rounding=ROUND_CEILING))
+    var = losses[rank - 1]
+
+    # Average exactly the worst (1 - confidence_level) share of observations.
+    # At the cutoff, include only the fraction of the observation still needed.
+    tail_count = (1 - confidence_level) * count
+    whole_count = int(tail_count)
+    tail_excess = sum((loss - var for loss in losses[count - whole_count:]), Decimal(0))
+    remainder = tail_count - whole_count
+    if remainder:
+        tail_excess += remainder * (losses[count - whole_count - 1] - var)
+
+    return var, var + tail_excess / tail_count
+
+
+def _historical_tail_risk(
+    returns: tuple[GoldObservedReturn, ...], confidence_level: Decimal
+) -> GoldHistoricalRisk:
+    values = [observation.simple_return for observation in returns]
+    count = len(values)
+    var, cvar = estimate_loss_tail((-value for value in values), confidence_level)
+    return GoldHistoricalRisk(
+        confidence_level=confidence_level,
+        return_count=count,
+        volatility=stdev(values) if count >= 2 else None,
+        var=var,
+        cvar=cvar,
+    )
+
+
+def _score_latest_spread(series: GoldPriceSeries) -> GoldSpreadScore:
+    spreads = [price.sell_price - price.buy_price for price in series.prices]
+    latest = spreads[-1]
+    baseline = spreads[:-1]
+    status: Literal["ok", "insufficient_data", "zero_std"] = "insufficient_data"
+    z_score = None
+
+    if len(baseline) >= 2:
+        deviation = stdev(baseline)
+        if deviation == 0:
+            status = "zero_std"
+        else:
+            status = "ok"
+            z_score = (latest - mean(baseline)) / deviation
+
+    return GoldSpreadScore(
+        as_of_date=series.prices[-1].date,
+        latest_spread=latest,
+        baseline_count=len(baseline),
+        z_score=z_score,
+        status=status,
+        currency=series.feed.currency,
+        weight_unit=series.feed.weight_unit,
+    )
+
+
+def analyze_gold_history(
+    series: GoldPriceSeries, confidence_level: float
+) -> GoldHistoricalAnalysis:
+    """Use simple sell-price returns over successive observed dates.
+
+    Volatility is the sample standard deviation, without annualization. VaR
+    and CVaR are expressed as signed losses (positive for loss). An observation
+    interval can span multiple calendar days when quotes are missing.
+    """
+    confidence = parse_confidence_level(confidence_level)
+    if len(series.prices) < 2:
+        raise ValueError("At least two daily observations are required")
+
+    returns = tuple(
+        GoldObservedReturn(
+            start_date=previous.date,
+            end_date=current.date,
+            simple_return=(current.sell_price - previous.sell_price) / previous.sell_price,
+        )
+        for previous, current in zip(series.prices, series.prices[1:])
+    )
+    return GoldHistoricalAnalysis(
+        returns=returns,
+        historical_risk=_historical_tail_risk(returns, confidence),
+        spread=_score_latest_spread(series),
+    )
