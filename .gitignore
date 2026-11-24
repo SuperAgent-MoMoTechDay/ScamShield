@@ -70,3 +70,9 @@ save_version/*
 results/*
 real-estate-test-dataset/*
 /tests/investment_contracts/
+
+# Frontend (Node / Vite / TypeScript)
+node_modules/
+frontend/dist/
+.vite/
+*.tsbuildinfo

@@ -1,0 +1,56 @@
+:root {
+  /* Core Plum Dark System */
+  --bg-base: #210E1B;
+  --bg-surface: #321426;
+  --bg-surface-elevated: #3D1A2F;
+  --bg-inset: #190914;
+
+  /* Brand Raspberry Accent (contrast-calibrated) */
+  --brand: #E83E8C;
+  --brand-cta: #C4246E;
+  --brand-cta-hover: #D42C7A;
+  --brand-cta-active: #AD1E60;
+  --brand-text: #FF79B7;
+  --brand-soft: rgba(232, 62, 140, 0.14);
+  --brand-border: rgba(232, 62, 140, 0.36);
+
+  /* Optical key-visual accent (used sparingly) */
+  --optical-cyan: #7ADDD5;
+
+  /* Text Hierarchy */
+  --text-primary: #FFF7FB;
+  --text-secondary: #D8BCCB;
+  --text-muted: #B997AA;
+
+  /* Semantic Status (separated from brand raspberry) */
+  --status-warn: #F6B756;
+  --status-warn-text: #FFD58E;
+  --status-warn-bg: rgba(246, 183, 86, 0.12);
+  --status-warn-border: rgba(246, 183, 86, 0.42);
+  --status-ok: #7CD4A6;
+  --status-ok-bg: rgba(124, 212, 166, 0.12);
+
+  /* Borders & Dividers */
+  --border-subtle: rgba(255, 247, 251, 0.11);
+  --border-medium: rgba(255, 247, 251, 0.2);
+
+  /* Geometry */
+  --radius-control: 12px;
+  --radius-panel: 24px;
+  --radius-pill: 999px;
+
+  /* Layout */
+  --container-max: 1240px;
+  --header-height: 72px;
+  --section-gap-desktop: 112px;
+  --section-gap-mobile: 64px;
+
+  /* Motion (restrained 4/10) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur-base: 260ms;
+  --dur-enter: 500ms;
+
+  /* Focus ring */
+  --focus-ring: #FF79B7;
+}
