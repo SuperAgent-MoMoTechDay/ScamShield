@@ -223,3 +223,104 @@ class InvestmentContractAnalysis:
     missing_information: list[str] = field(
         default_factory=list
     )
+
+
+@dataclass
+class EmploymentContractInfo:
+    contract_type: str | None = None
+    signed_date: str | None = None
+    start_date: str | None = None
+    end_date: str | None = None
+    probation_days: int | None = None
+
+
+@dataclass
+class EmploymentPartiesInfo:
+    employer_name: str | None = None
+    employer_tax_id: str | None = None
+    employee_name: str | None = None
+    job_title: str | None = None
+    work_location: str | None = None
+
+
+@dataclass
+class CompensationAndFeeInfo:
+    base_salary_vnd: int | None = None
+    probation_salary_pct: float | None = None
+    payment_schedule: str | None = None
+    kpi_or_commission_terms: str | None = None
+    upfront_fee_vnd: int | None = None
+    upfront_fee_purpose: str | None = None
+
+
+@dataclass
+class EmploymentRiskTerms:
+    retains_original_documents: bool | None = None
+    training_repayment_clause: str | None = None
+    early_termination_penalty: str | None = None
+    notice_period_days: int | None = None
+    non_compete_terms: str | None = None
+
+
+@dataclass
+class EmploymentContractAnalysis:
+    contract: EmploymentContractInfo = field(default_factory=EmploymentContractInfo)
+    parties: EmploymentPartiesInfo = field(default_factory=EmploymentPartiesInfo)
+    compensation: CompensationAndFeeInfo = field(default_factory=CompensationAndFeeInfo)
+    risk_terms: EmploymentRiskTerms = field(default_factory=EmploymentRiskTerms)
+    risk_findings: list[ContractRiskFinding] = field(default_factory=list)
+    missing_information: list[str] = field(default_factory=list)
+
+
+@dataclass
+class RentalContractInfo:
+    contract_type: str | None = None
+    signed_date: str | None = None
+    start_date: str | None = None
+    end_date: str | None = None
+    duration_months: int | None = None
+
+
+@dataclass
+class RentalPartiesAndPropertyInfo:
+    landlord_name: str | None = None
+    tenant_name: str | None = None
+    payment_recipient_name: str | None = None
+    property_address: str | None = None
+    room_or_unit_code: str | None = None
+    area_m2: float | None = None
+    landlord_ownership_proof: str | None = None
+
+
+@dataclass
+class RentalFinancialInfo:
+    monthly_rent_vnd: int | None = None
+    deposit_vnd: int | None = None
+    payment_cycle_months: int | None = None
+    electricity_rate_vnd_per_kwh: int | None = None
+    water_rate_vnd: int | None = None
+    water_pricing_unit: Literal["per_m3", "per_person", "fixed_monthly", "unknown"] = "unknown"
+    other_service_fees: str | None = None
+    rent_increase_terms: str | None = None
+
+
+@dataclass
+class RentalRiskTerms:
+    deposit_return_conditions: str | None = None
+    early_termination_penalty: str | None = None
+    notice_period_days: int | None = None
+    unilateral_eviction_terms: str | None = None
+    repair_responsibility: str | None = None
+    sublease_allowed: bool | None = None
+
+
+@dataclass
+class RentalContractAnalysis:
+    contract: RentalContractInfo = field(default_factory=RentalContractInfo)
+    parties_and_property: RentalPartiesAndPropertyInfo = field(
+        default_factory=RentalPartiesAndPropertyInfo
+    )
+    financials: RentalFinancialInfo = field(default_factory=RentalFinancialInfo)
+    risk_terms: RentalRiskTerms = field(default_factory=RentalRiskTerms)
+    risk_findings: list[ContractRiskFinding] = field(default_factory=list)
+    missing_information: list[str] = field(default_factory=list)
