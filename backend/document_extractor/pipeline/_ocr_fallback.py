@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 import tempfile
 
+from typing import Any
+
 import pymupdf
 
 from backend.document_extractor.ocr_llm import OCR_API_BASE_URL, OCR_DEFAULT_MODEL, OCRLLM
@@ -17,6 +19,19 @@ IMAGE_EXTENSIONS = {
     ".tif",
     ".tiff",
 }
+
+_local_ocr_instance: Any = None
+_local_ocr_cls: Any = None
+
+
+def _get_local_ocr() -> Any:
+    global _local_ocr_instance, _local_ocr_cls
+    from backend.document_extractor.ocr_local import LocalOCR
+
+    if _local_ocr_instance is None or _local_ocr_cls is not LocalOCR:
+        _local_ocr_cls = LocalOCR
+        _local_ocr_instance = LocalOCR()
+    return _local_ocr_instance
 
 
 def _render_pdf_pages_to_dir(pdf_path: Path, output_dir: Path, dpi: int = 200) -> list[Path]:
@@ -61,9 +76,7 @@ async def _ocr_file(
             return await _ocr_pdf_with_llm(path, ocr_llm)
         return await ocr_llm.extract(path)
 
-    from backend.document_extractor.ocr_local import LocalOCR
-
-    local_ocr = LocalOCR()
+    local_ocr = _get_local_ocr()
     return await local_ocr.extract(path)
 
 

@@ -582,9 +582,31 @@ class TestEmploymentContractRules(unittest.TestCase):
         )
         result = evaluate_document(dc)
         self.assertEqual(result["pipeline_type"], "employment_contract")
-        rule_ids = {r["rule_id"] for r in result["triggered_rules"]}
-        self.assertEqual(rule_ids, {"EMP-F01", "EMP-L01", "EMP-C01"})
+        by_id = {r["rule_id"]: r for r in result["triggered_rules"]}
+        self.assertEqual(set(by_id.keys()), {"EMP-F01", "EMP-L01", "EMP-C01"})
+        self.assertEqual(by_id["EMP-C01"]["severity"], "medium")
         self.assertEqual(result["verdict"], "CRITICAL")
+
+    def test_internship_zero_base_salary_is_medium_while_full_time_is_high(self):
+        intern_doc = _base_employment_contract(
+            contract={"contract_type": "Thỏa thuận thực tập"},
+            compensation={"base_salary_vnd": 0},
+        )
+        intern_res = evaluate_employment_contract(intern_doc)
+        self.assertEqual(len(intern_res["triggered_rules"]), 1)
+        self.assertEqual(intern_res["triggered_rules"][0]["rule_id"], "EMP-C01")
+        self.assertEqual(intern_res["triggered_rules"][0]["severity"], "medium")
+        self.assertEqual(intern_res["risk_score"], 12)
+        self.assertEqual(intern_res["verdict"], "SAFE")
+
+        labor_doc = _base_employment_contract(
+            contract={"contract_type": "Hợp đồng lao động"},
+            compensation={"base_salary_vnd": 0},
+        )
+        labor_res = evaluate_employment_contract(labor_doc)
+        self.assertEqual(labor_res["triggered_rules"][0]["severity"], "high")
+        self.assertEqual(labor_res["risk_score"], 25)
+        self.assertEqual(labor_res["verdict"], "MEDIUM")
 
 
 class TestRentalContractRules(unittest.TestCase):
@@ -664,6 +686,54 @@ class TestRentalContractRules(unittest.TestCase):
         result = evaluate_document(dc)
         self.assertEqual(result["pipeline_type"], "rental_contract")
         self.assertEqual(result["verdict"], "SAFE")
+
+
+class TestBalancedHighOverride(unittest.TestCase):
+    def test_single_missing_info_high_stays_medium(self):
+        doc = _base_investment_contract(parties={"counterparty_tax_id": None})
+        result = evaluate_investment_contract(doc)
+        self.assertEqual([r["rule_id"] for r in result["triggered_rules"]], ["IC-P02"])
+        self.assertEqual(result["risk_score"], 25)
+        self.assertEqual(result["verdict"], "MEDIUM")
+
+    def test_single_llm_high_finding_stays_medium(self):
+        doc = _base_employment_contract(
+            risk_findings=[
+                {
+                    "severity": "high",
+                    "description": "Điều khoản thưởng KPI chưa lượng hóa cụ thể.",
+                    "evidence": "Thưởng theo đánh giá nội bộ.",
+                    "requires_verification": True,
+                }
+            ]
+        )
+        result = evaluate_employment_contract(doc)
+        self.assertEqual(result["triggered_rules"], [])
+        self.assertEqual(result["risk_score"], 25)
+        self.assertEqual(result["verdict"], "MEDIUM")
+
+    def test_single_direct_red_flag_escalates_to_high(self):
+        emp_doc = _base_employment_contract(risk_terms={"retains_original_documents": True})
+        emp_res = evaluate_employment_contract(emp_doc)
+        self.assertEqual([r["rule_id"] for r in emp_res["triggered_rules"]], ["EMP-L01"])
+        self.assertEqual(emp_res["risk_score"], 40)
+        self.assertEqual(emp_res["verdict"], "HIGH")
+
+        rent_doc = _base_rental_contract(
+            parties_and_property={"payment_recipient_name": "Bên Thứ Ba Thu Hộ"}
+        )
+        rent_res = evaluate_rental_contract(rent_doc)
+        self.assertEqual([r["rule_id"] for r in rent_res["triggered_rules"]], ["RNT-P02"])
+        self.assertEqual(rent_res["risk_score"], 40)
+        self.assertEqual(rent_res["verdict"], "HIGH")
+
+        inv_doc = _base_investment_contract(
+            parties={"payment_recipient_name": "Cá Nhân Nhận Hộ"}
+        )
+        inv_res = evaluate_investment_contract(inv_doc)
+        self.assertEqual([r["rule_id"] for r in inv_res["triggered_rules"]], ["IC-P03"])
+        self.assertEqual(inv_res["risk_score"], 40)
+        self.assertEqual(inv_res["verdict"], "HIGH")
 
 
 if __name__ == "__main__":

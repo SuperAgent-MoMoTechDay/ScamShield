@@ -13,7 +13,9 @@ from dotenv import load_dotenv
 import httpx
 import numpy as np
 
+from backend.FraudDetection.rules.engine import evaluate_real_estate
 from backend.document_extractor.ocr_llm import OCR_API_BASE_URL, OCR_DEFAULT_MODEL
+from backend.document_extractor.pipeline._company_verification import verify_summary_company
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
@@ -210,6 +212,8 @@ class RealEstatePipelineLLM:
         jpeg_quality: int = 82,
         reasoning_effort: str | None = None,
         default_document_type: str = "land_certificate",
+        verify_company: bool = False,
+        web_search: Any = None,
     ) -> None:
         self.api_key = api_key or os.getenv("OCR_API_KEY")
         if not self.api_key:
@@ -221,9 +225,17 @@ class RealEstatePipelineLLM:
         self.jpeg_quality = jpeg_quality
         self.reasoning_effort = reasoning_effort
         self.default_document_type = default_document_type
+        self.verify_company = verify_company
+        self.web_search = web_search
         self.prompt = _PROMPT_PATH.read_text(encoding="utf-8").strip() + _MULTIMODAL_ADDENDUM
 
-    async def analyze_with_details(self, image_paths: Sequence[str | Path]) -> dict[str, Any]:
+    async def analyze_with_details(
+        self,
+        image_paths: Sequence[str | Path],
+        *,
+        verify_company: bool | None = None,
+    ) -> dict[str, Any]:
+        should_verify = self.verify_company if verify_company is None else verify_company
         paths = [Path(p) for p in image_paths]
         if not paths:
             raise ValueError("image_paths must not be empty")
@@ -298,8 +310,21 @@ class RealEstatePipelineLLM:
         summary = normalize_real_estate_summary(
             raw_summary, default_document_type=self.default_document_type
         )
+        company_verification: dict[str, Any] | None = None
+        verify_latency_s: float | None = None
+        fraud_evaluation: dict[str, Any] | None = None
+        if should_verify:
+            verify_start = time.perf_counter()
+            company_verification = await verify_summary_company(
+                summary, "real_estate", web_search=self.web_search
+            )
+            verify_latency_s = time.perf_counter() - verify_start
+            fraud_evaluation = evaluate_real_estate(
+                summary, company_verification=company_verification
+            )
+
         total_latency_s = time.perf_counter() - total_start
-        return {
+        details: dict[str, Any] = {
             "summary": summary,
             "preprocess_latency_s": preprocess_latency_s,
             "llm_latency_s": llm_latency_s,
@@ -308,7 +333,12 @@ class RealEstatePipelineLLM:
             "usage": data.get("usage"),
             "model": data.get("model", self.model),
         }
+        if should_verify:
+            details["company_verification"] = company_verification
+            details["company_verification_latency_s"] = verify_latency_s
+            details["fraud_evaluation"] = fraud_evaluation
+        return details
 
     async def analyze(self, image_paths: Sequence[str | Path]) -> dict[str, Any]:
-        details = await self.analyze_with_details(image_paths)
+        details = await self.analyze_with_details(image_paths, verify_company=False)
         return details["summary"]
