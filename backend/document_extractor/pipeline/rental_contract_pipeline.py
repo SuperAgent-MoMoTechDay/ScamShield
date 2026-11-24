@@ -61,14 +61,23 @@ _SCHEMA_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
+_OPTIONAL_MISSING_FIELDS = {
+    ("risk_terms", "unilateral_eviction_terms"),
+}
+
+
 def compute_missing_information(summary: dict[str, Any]) -> list[str]:
     missing: list[str] = []
     for section_name, field_names in _SCHEMA_SECTIONS:
         section = summary.get(section_name)
         if not isinstance(section, dict):
-            missing.extend(f"{section_name}.{field}" for field in field_names)
+            for field in field_names:
+                if (section_name, field) not in _OPTIONAL_MISSING_FIELDS:
+                    missing.append(f"{section_name}.{field}")
             continue
         for field in field_names:
+            if (section_name, field) in _OPTIONAL_MISSING_FIELDS:
+                continue
             value = section.get(field)
             if value is None:
                 missing.append(f"{section_name}.{field}")

@@ -96,21 +96,37 @@ def run_employment_contract_rules(
             )
         )
 
-    # EMP-C01 (HIGH): Missing, conflicting (null), or <= 0 base salary
+    # EMP-C01 (HIGH / MEDIUM): Missing, conflicting (null), or <= 0 base salary
     base_salary = compensation.get("base_salary_vnd")
     if not _is_number(base_salary) or base_salary <= 0:
+        contract_type = contract.get("contract_type")
+        flexible_keywords: list[str] = cfg.get("flexible_salary_contract_keywords", [])
+        is_flexible_contract = (
+            _is_number(base_salary)
+            and base_salary == 0
+            and contains_any_keyword(contract_type, flexible_keywords)
+        )
+        severity = "medium" if is_flexible_contract else "high"
         evidence_fields = ["compensation.base_salary_vnd"]
+        if is_flexible_contract and not is_blank(contract_type):
+            evidence_fields.insert(0, "contract.contract_type")
         if not is_blank(compensation.get("kpi_or_commission_terms")):
             evidence_fields.append("compensation.kpi_or_commission_terms")
+        detail = (
+            f"Hợp đồng '{contract_type}' ghi nhận lương cứng bằng 0 VNĐ "
+            "(thu nhập phụ thuộc hoàn toàn vào phụ cấp/KPI/hoa hồng)."
+            if is_flexible_contract
+            else (
+                f"Giá trị lương cơ bản không hợp lệ hoặc bị bỏ trống (base_salary_vnd={base_salary}); "
+                "có thể do điều khoản lương mâu thuẫn nhau hoặc chỉ trả theo KPI/hoa hồng."
+            )
+        )
         triggered.append(
             TriggeredRule(
                 rule_id="EMP-C01",
-                severity="high",
+                severity=severity,
                 title="Không quy định lương cơ bản rõ ràng hoặc có mâu thuẫn mức lương",
-                detail=(
-                    f"Giá trị lương cơ bản không hợp lệ hoặc bị bỏ trống (base_salary_vnd={base_salary}); "
-                    "có thể do điều khoản lương mâu thuẫn nhau hoặc chỉ trả theo KPI/hoa hồng."
-                ),
+                detail=detail,
                 evidence_fields=evidence_fields,
                 verification_item=(
                     "Yêu cầu ghi rõ một mức lương cơ bản cố định, điều kiện hưởng và cách tính KPI bằng văn bản."

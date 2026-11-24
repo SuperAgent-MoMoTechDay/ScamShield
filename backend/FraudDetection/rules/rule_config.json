@@ -90,6 +90,14 @@
   "employment_contract": {
     "min_probation_salary_pct": 85.0,
     "max_probation_days": 60,
+    "flexible_salary_contract_keywords": [
+      "thực tập",
+      "intern",
+      "internship",
+      "cộng tác viên",
+      "ctv",
+      "freelance"
+    ],
     "harsh_penalty_keywords": [
       "tịch thu lương",
       "tịch thu toàn bộ lương",

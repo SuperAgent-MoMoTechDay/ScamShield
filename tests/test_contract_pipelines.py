@@ -212,11 +212,12 @@ class InvestmentContractOCRFallbackTests(unittest.IsolatedAsyncioTestCase):
                 ) as local_ocr_cls,
             ):
                 result = await pipeline.analyze_file(img_path)
+                await pipeline.analyze_file(img_path)
 
             self.assertEqual(result, {"ok": True})
             local_ocr_cls.assert_called_once()
-            mock_local_ocr.extract.assert_awaited_once_with(img_path)
-            pipeline.analyze.assert_awaited_once_with("Nội dung từ LocalOCR")
+            self.assertEqual(mock_local_ocr.extract.await_count, 2)
+            pipeline.analyze.assert_awaited_with("Nội dung từ LocalOCR")
 
     async def test_analyze_file_scanned_pdf_falls_back_to_local_ocr(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -357,7 +358,10 @@ class EmploymentContractPipelineTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(summary["parties"]["employer_name"], "Công ty TNHH ABC")
         self.assertEqual(summary["compensation"]["base_salary_vnd"], 15000000)
-        self.assertIn("compensation.upfront_fee_purpose", summary["missing_information"])
+        self.assertIn("compensation.kpi_or_commission_terms", summary["missing_information"])
+        self.assertNotIn("compensation.upfront_fee_purpose", summary["missing_information"])
+        self.assertNotIn("risk_terms.training_repayment_clause", summary["missing_information"])
+        self.assertNotIn("risk_terms.non_compete_terms", summary["missing_information"])
         self.assertNotIn("compensation.base_salary_vnd", summary["missing_information"])
         self.assertEqual(details["model"], "test-model")
 
@@ -480,6 +484,7 @@ class RentalContractPipelineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(summary["financials"]["monthly_rent_vnd"], 3500000)
         self.assertEqual(summary["financials"]["water_pricing_unit"], "unknown")
         self.assertIn("financials.water_pricing_unit", summary["missing_information"])
+        self.assertNotIn("risk_terms.unilateral_eviction_terms", summary["missing_information"])
         self.assertEqual(summary["risk_findings"][0]["severity"], "medium")
 
         request = self.requests[0]

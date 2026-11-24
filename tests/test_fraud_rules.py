@@ -582,9 +582,31 @@ class TestEmploymentContractRules(unittest.TestCase):
         )
         result = evaluate_document(dc)
         self.assertEqual(result["pipeline_type"], "employment_contract")
-        rule_ids = {r["rule_id"] for r in result["triggered_rules"]}
-        self.assertEqual(rule_ids, {"EMP-F01", "EMP-L01", "EMP-C01"})
+        by_id = {r["rule_id"]: r for r in result["triggered_rules"]}
+        self.assertEqual(set(by_id.keys()), {"EMP-F01", "EMP-L01", "EMP-C01"})
+        self.assertEqual(by_id["EMP-C01"]["severity"], "medium")
         self.assertEqual(result["verdict"], "CRITICAL")
+
+    def test_internship_zero_base_salary_is_medium_while_full_time_is_high(self):
+        intern_doc = _base_employment_contract(
+            contract={"contract_type": "Thỏa thuận thực tập"},
+            compensation={"base_salary_vnd": 0},
+        )
+        intern_res = evaluate_employment_contract(intern_doc)
+        self.assertEqual(len(intern_res["triggered_rules"]), 1)
+        self.assertEqual(intern_res["triggered_rules"][0]["rule_id"], "EMP-C01")
+        self.assertEqual(intern_res["triggered_rules"][0]["severity"], "medium")
+        self.assertEqual(intern_res["risk_score"], 12)
+        self.assertEqual(intern_res["verdict"], "SAFE")
+
+        labor_doc = _base_employment_contract(
+            contract={"contract_type": "Hợp đồng lao động"},
+            compensation={"base_salary_vnd": 0},
+        )
+        labor_res = evaluate_employment_contract(labor_doc)
+        self.assertEqual(labor_res["triggered_rules"][0]["severity"], "high")
+        self.assertEqual(labor_res["risk_score"], 25)
+        self.assertEqual(labor_res["verdict"], "MEDIUM")
 
 
 class TestRentalContractRules(unittest.TestCase):
