@@ -1,0 +1,146 @@
+from datetime import date
+from typing import Any
+
+from .common import TriggeredRule, load_rule_config, normalize_text, to_dict
+from .investment_contract_rules import run_investment_contract_rules
+from .real_estate_rules import run_real_estate_rules
+
+
+def _is_overlapping_finding(
+    finding: dict[str, Any],
+    triggered_rule_ids: set[str],
+    dedup_topics: dict[str, list[str]],
+) -> bool:
+    blob = normalize_text(
+        f"{finding.get('category', '')} {finding.get('description', '')} "
+        f"{finding.get('evidence', '')} {finding.get('evidence_text', '')}"
+    )
+    if not blob:
+        return False
+    for rule_id in triggered_rule_ids:
+        keywords = dedup_topics.get(rule_id) or []
+        if any(normalize_text(kw) in blob for kw in keywords):
+            return True
+    return False
+
+
+def _score_and_format(
+    pipeline_type: str,
+    triggered_rules: list[TriggeredRule],
+    raw_findings: Any,
+    config: dict[str, Any],
+) -> dict[str, Any]:
+    scoring_cfg = config["scoring"]
+    weights: dict[str, int] = scoring_cfg["severity_weights"]
+    dedup_topics: dict[str, list[str]] = config.get("dedup_topics", {})
+
+    triggered_ids = {r.rule_id for r in triggered_rules}
+    score = sum(weights.get(r.severity.lower(), 0) for r in triggered_rules)
+
+    processed_findings: list[dict[str, Any]] = []
+    checklist: list[str] = []
+
+    for rule in triggered_rules:
+        if rule.verification_item and rule.verification_item not in checklist:
+            checklist.append(rule.verification_item)
+
+    if isinstance(raw_findings, list):
+        for item in raw_findings:
+            if not isinstance(item, dict):
+                continue
+            severity = str(item.get("severity") or "medium").lower()
+            overlaps = _is_overlapping_finding(item, triggered_ids, dedup_topics)
+            if not overlaps:
+                score += weights.get(severity, 0)
+
+            finding_copy = dict(item)
+            finding_copy["counted_in_score"] = not overlaps
+            processed_findings.append(finding_copy)
+
+            if item.get("requires_verification") and not overlaps:
+                desc = str(item.get("description") or "").strip()
+                if desc:
+                    item_text = f"Xác minh thực tế: {desc}"
+                    if item_text not in checklist:
+                        checklist.append(item_text)
+
+    # Hard overrides
+    core_conflict_ids = set(scoring_cfg["core_conflict_rule_ids"])
+    core_conflict_highs = sum(
+        1 for r in triggered_rules if r.rule_id in core_conflict_ids and r.severity == "high"
+    )
+    has_critical_rule = any(r.severity == "critical" for r in triggered_rules)
+    if has_critical_rule or core_conflict_highs >= int(
+        scoring_cfg["core_conflict_high_count_override"]
+    ):
+        score = max(score, int(scoring_cfg["critical_override_min_score"]))
+
+    final_score = min(int(scoring_cfg["max_score"]), score)
+
+    thresholds: dict[str, int] = scoring_cfg["verdict_thresholds"]
+    if final_score >= thresholds["CRITICAL"]:
+        verdict = "CRITICAL"
+    elif final_score >= thresholds["HIGH"]:
+        verdict = "HIGH"
+    elif final_score >= thresholds["MEDIUM"]:
+        verdict = "MEDIUM"
+    else:
+        verdict = "SAFE"
+
+    return {
+        "pipeline_type": pipeline_type,
+        "risk_score": final_score,
+        "verdict": verdict,
+        "triggered_rules": [r.to_dict() for r in triggered_rules],
+        "llm_risk_findings": processed_findings,
+        "verification_checklist": checklist,
+    }
+
+
+def evaluate_real_estate(
+    analysis: Any,
+    config: dict[str, Any] | None = None,
+    reference_date: date | None = None,
+) -> dict[str, Any]:
+    cfg = config or load_rule_config()
+    data = to_dict(analysis)
+    triggered = run_real_estate_rules(data, config=cfg, reference_date=reference_date)
+    return _score_and_format("real_estate", triggered, data.get("risk_findings"), cfg)
+
+
+def evaluate_investment_contract(
+    analysis: Any,
+    config: dict[str, Any] | None = None,
+    *,
+    allow_sample_ids: bool = False,
+) -> dict[str, Any]:
+    cfg = config or load_rule_config()
+    data = to_dict(analysis)
+    triggered = run_investment_contract_rules(
+        data, config=cfg, allow_sample_ids=allow_sample_ids
+    )
+    return _score_and_format("investment_contract", triggered, data.get("risk_findings"), cfg)
+
+
+def detect_pipeline_type(analysis: Any) -> str:
+    data = to_dict(analysis)
+    if "property_info" in data or "document_type" in data:
+        return "real_estate"
+    if "contract" in data or "parties" in data or "returns" in data:
+        return "investment_contract"
+    raise ValueError("Cannot detect document JSON format (expected real_estate or investment_contract)")
+
+
+def evaluate_document(
+    analysis: Any,
+    config: dict[str, Any] | None = None,
+    *,
+    reference_date: date | None = None,
+    allow_sample_ids: bool = False,
+) -> dict[str, Any]:
+    pipeline_type = detect_pipeline_type(analysis)
+    if pipeline_type == "real_estate":
+        return evaluate_real_estate(analysis, config=config, reference_date=reference_date)
+    return evaluate_investment_contract(
+        analysis, config=config, allow_sample_ids=allow_sample_ids
+    )

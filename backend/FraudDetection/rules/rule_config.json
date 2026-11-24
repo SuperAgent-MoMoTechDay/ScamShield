@@ -1,0 +1,105 @@
+{
+  "scoring": {
+    "severity_weights": {
+      "critical": 45,
+      "high": 25,
+      "medium": 12,
+      "low": 5
+    },
+    "max_score": 100,
+    "critical_override_min_score": 80,
+    "core_conflict_high_count_override": 2,
+    "core_conflict_rule_ids": [
+      "RE-L02",
+      "RE-L03",
+      "RE-P01",
+      "IC-R04",
+      "IC-K02"
+    ],
+    "verdict_thresholds": {
+      "CRITICAL": 70,
+      "HIGH": 40,
+      "MEDIUM": 15,
+      "SAFE": 0
+    }
+  },
+  "real_estate": {
+    "legal_status_fields": [
+      "ownership_verified",
+      "mortgage_status",
+      "dispute_status",
+      "planning_status",
+      "transfer_eligibility"
+    ],
+    "owner_required_doc_types": [
+      "land_certificate",
+      "deposit_contract",
+      "sale_contract"
+    ],
+    "transaction_doc_types": [
+      "deposit_contract",
+      "sale_contract"
+    ],
+    "min_residential_ratio": 0.3,
+    "land_expiry_warning_years": 5,
+    "max_deposit_ratio": 0.3
+  },
+  "investment_contract": {
+    "ponzi_rate_threshold_pct": 20.0,
+    "high_fixed_rate_threshold_pct": 15.0,
+    "high_target_rate_threshold_pct": 24.0,
+    "tax_id_valid_lengths": [10, 13],
+    "term_expected_contract_keywords": [
+      "vay",
+      "loan",
+      "trái phiếu",
+      "bond",
+      "ủy thác",
+      "entrustment",
+      "hợp tác",
+      "cooperation"
+    ],
+    "no_collateral_keywords": [
+      "không có tài sản bảo đảm",
+      "không thiết lập tài sản bảo đảm",
+      "không có bảo đảm",
+      "không tài sản bảo đảm",
+      "tín chấp"
+    ],
+    "pending_collateral_keywords": [
+      "phụ lục",
+      "bổ sung sau",
+      "chưa được giao",
+      "chưa giao kèm",
+      "sẽ thông báo",
+      "sẽ bổ sung",
+      "chưa xác định"
+    ],
+    "unilateral_delay_keywords": [
+      "lùi",
+      "trì hoãn",
+      "gia hạn đơn phương",
+      "tự quyết định lùi",
+      "đơn phương lùi"
+    ]
+  },
+  "dedup_topics": {
+    "RE-L01": ["thế chấp", "tranh chấp", "quy hoạch", "kê biên", "chuyển nhượng"],
+    "RE-L02": ["mâu thuẫn", "chủ sử dụng", "không khớp"],
+    "RE-L03": ["chủ sử dụng", "chủ sở hữu", "khác tên"],
+    "RE-P01": ["số thửa", "tờ bản đồ", "diện tích", "mâu thuẫn"],
+    "RE-P03": ["hỗn hợp", "cln", "nông nghiệp", "cây lâu năm", "đất ở"],
+    "RE-P04": ["hết hạn", "thời hạn sử dụng"],
+    "RE-I03": ["tiền cọc", "đặt cọc"],
+    "RE-I06": ["phạt cọc", "bồi thường"],
+    "IC-P03": ["thu hộ", "nhận tiền", "nhận thanh toán", "bên thứ ba", "khác bên ký", "khác với bên ký"],
+    "IC-R01": ["cam kết lợi nhuận", "không rủi ro", "đa cấp", "ponzi"],
+    "IC-R03": ["mục tiêu", "28%", "kỳ vọng"],
+    "IC-R04": ["mâu thuẫn", "lãi suất"],
+    "IC-K02": ["kỳ hạn", "đáo hạn", "mâu thuẫn"],
+    "IC-K04": ["phụ lục", "tài sản bảo đảm"],
+    "IC-K05": ["bất cân xứng", "chịu lỗ", "số lỗ"],
+    "IC-K06": ["lùi", "trì hoãn", "lịch chi"],
+    "IC-K07": ["hoàn vốn", "rút vốn"]
+  }
+}

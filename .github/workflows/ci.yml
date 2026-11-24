@@ -45,6 +45,7 @@ jobs:
           python -c "from backend.document_extractor.pipeline.real_estate_pipeline_local import RealEstatePipeline"
           python -c "from backend.document_extractor.pipeline.real_estate_pipeline_llm import RealEstatePipelineLLM"
           python -c "from backend.document_extractor.pipeline.investment_contract_pipeline import InvestmentContractPipeline"
+          python -c "from backend.FraudDetection.rules import evaluate_document, evaluate_real_estate, evaluate_investment_contract, load_rule_config"
           python -c "import tests.ocr_eval_utils"
 
       - name: Test Firebase registration and login
@@ -55,3 +56,6 @@ jobs:
 
       - name: Test OCR LLM client
         run: python -m unittest discover -s tests -p 'test_ocr_llm.py' -v
+
+      - name: Test Fraud Detection rules
+        run: python -m unittest discover -s tests -p 'test_fraud_rules.py' -v
