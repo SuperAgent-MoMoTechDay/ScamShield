@@ -2,8 +2,10 @@ from datetime import date
 from typing import Any
 
 from .common import TriggeredRule, load_rule_config, normalize_text, to_dict
+from .employment_contract_rules import run_employment_contract_rules
 from .investment_contract_rules import run_investment_contract_rules
 from .real_estate_rules import run_real_estate_rules
+from .rental_contract_rules import run_rental_contract_rules
 
 
 def _is_overlapping_finding(
@@ -66,10 +68,14 @@ def _score_and_format(
 
     # Hard overrides
     core_conflict_ids = set(scoring_cfg["core_conflict_rule_ids"])
+    critical_override_ids = set(scoring_cfg.get("critical_override_rule_ids", []))
     core_conflict_highs = sum(
         1 for r in triggered_rules if r.rule_id in core_conflict_ids and r.severity == "high"
     )
-    has_critical_rule = any(r.severity == "critical" for r in triggered_rules)
+    has_critical_rule = any(
+        r.severity == "critical" or r.rule_id in critical_override_ids
+        for r in triggered_rules
+    )
     if has_critical_rule or core_conflict_highs >= int(
         scoring_cfg["core_conflict_high_count_override"]
     ):
@@ -122,13 +128,44 @@ def evaluate_investment_contract(
     return _score_and_format("investment_contract", triggered, data.get("risk_findings"), cfg)
 
 
+def evaluate_employment_contract(
+    analysis: Any,
+    config: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    cfg = config or load_rule_config()
+    data = to_dict(analysis)
+    triggered = run_employment_contract_rules(data, config=cfg)
+    return _score_and_format("employment_contract", triggered, data.get("risk_findings"), cfg)
+
+
+def evaluate_rental_contract(
+    analysis: Any,
+    config: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    cfg = config or load_rule_config()
+    data = to_dict(analysis)
+    triggered = run_rental_contract_rules(data, config=cfg)
+    return _score_and_format("rental_contract", triggered, data.get("risk_findings"), cfg)
+
+
 def detect_pipeline_type(analysis: Any) -> str:
     data = to_dict(analysis)
     if "property_info" in data or "document_type" in data:
         return "real_estate"
-    if "contract" in data or "parties" in data or "returns" in data:
+    parties = data.get("parties")
+    if "compensation" in data or (
+        isinstance(parties, dict)
+        and ("employer_name" in parties or "employee_name" in parties)
+    ):
+        return "employment_contract"
+    if "parties_and_property" in data or "financials" in data:
+        return "rental_contract"
+    if "investment" in data or "returns" in data or "contract" in data or "parties" in data:
         return "investment_contract"
-    raise ValueError("Cannot detect document JSON format (expected real_estate or investment_contract)")
+    raise ValueError(
+        "Cannot detect document JSON format "
+        "(expected real_estate, investment_contract, employment_contract, or rental_contract)"
+    )
 
 
 def evaluate_document(
@@ -141,6 +178,10 @@ def evaluate_document(
     pipeline_type = detect_pipeline_type(analysis)
     if pipeline_type == "real_estate":
         return evaluate_real_estate(analysis, config=config, reference_date=reference_date)
+    if pipeline_type == "employment_contract":
+        return evaluate_employment_contract(analysis, config=config)
+    if pipeline_type == "rental_contract":
+        return evaluate_rental_contract(analysis, config=config)
     return evaluate_investment_contract(
         analysis, config=config, allow_sample_ids=allow_sample_ids
     )

@@ -8,6 +8,10 @@
     },
     "max_score": 100,
     "critical_override_min_score": 80,
+    "critical_override_rule_ids": [
+      "IC-R01",
+      "EMP-F01"
+    ],
     "core_conflict_high_count_override": 2,
     "core_conflict_rule_ids": [
       "RE-L02",
@@ -83,6 +87,50 @@
       "đơn phương lùi"
     ]
   },
+  "employment_contract": {
+    "min_probation_salary_pct": 85.0,
+    "max_probation_days": 60,
+    "harsh_penalty_keywords": [
+      "tịch thu lương",
+      "tịch thu toàn bộ lương",
+      "giam lương",
+      "giữ lương",
+      "không trả lương",
+      "không thanh toán lương",
+      "mất lương",
+      "mất toàn bộ lương",
+      "cắt toàn bộ lương",
+      "trừ toàn bộ lương",
+      "phạt tiền",
+      "nộp phạt",
+      "đóng phạt",
+      "phạt vi phạm",
+      "bồi thường gấp",
+      "đền bù gấp",
+      "phạt 100%",
+      "phạt 200%"
+    ]
+  },
+  "rental_contract": {
+    "max_deposit_months": 3,
+    "max_electricity_rate_vnd_per_kwh": 4500,
+    "unilateral_eviction_keywords": [
+      "bất cứ lúc nào",
+      "bất kỳ lúc nào",
+      "tự ý lấy lại",
+      "đơn phương lấy lại",
+      "lấy lại phòng bất cứ",
+      "thu hồi phòng ngay",
+      "đuổi",
+      "chấm dứt ngay lập tức",
+      "chấm dứt bất cứ",
+      "không cần báo trước",
+      "không bồi thường cọc",
+      "không đền bù cọc",
+      "không hoàn trả cọc",
+      "không hoàn cọc"
+    ]
+  },
   "dedup_topics": {
     "RE-L01": ["thế chấp", "tranh chấp", "quy hoạch", "kê biên", "chuyển nhượng"],
     "RE-L02": ["mâu thuẫn", "chủ sử dụng", "không khớp"],
@@ -100,6 +148,20 @@
     "IC-K04": ["phụ lục", "tài sản bảo đảm"],
     "IC-K05": ["bất cân xứng", "chịu lỗ", "số lỗ"],
     "IC-K06": ["lùi", "trì hoãn", "lịch chi"],
-    "IC-K07": ["hoàn vốn", "rút vốn"]
+    "IC-K07": ["hoàn vốn", "rút vốn"],
+    "EMP-F01": ["thu tiền trước", "nộp tiền trước", "đóng tiền", "phí trước", "cọc nhận việc", "phí đồng phục", "phí đào tạo", "phí kích hoạt", "cọc nhận hàng"],
+    "EMP-L01": ["giấy tờ gốc", "bản gốc", "giữ cccd", "giữ cmnd", "giữ bằng", "giữ giấy tờ"],
+    "EMP-C01": ["lương cơ bản", "lương cứng", "mâu thuẫn lương", "mức lương", "chỉ hưởng hoa hồng", "kpi"],
+    "EMP-C02": ["lương thử việc", "85%"],
+    "EMP-L02": ["thời gian thử việc", "thử việc", "60 ngày"],
+    "EMP-R01": ["tịch thu lương", "giam lương", "giữ lương", "phạt tiền", "bồi thường đào tạo", "nghỉ việc trước hạn"],
+    "EMP-P01": ["người sử dụng lao động", "người lao động", "định danh"],
+    "RNT-P01": ["chủ nhà", "người thuê", "địa chỉ", "định danh"],
+    "RNT-P02": ["thu hộ", "nhận tiền", "bên thứ ba", "khác chủ nhà", "khác tên chủ nhà"],
+    "RNT-F01": ["giá thuê", "tiền thuê", "tiền cọc", "mâu thuẫn"],
+    "RNT-F02": ["tiền cọc", "đặt cọc", "3 tháng"],
+    "RNT-F03": ["giá điện", "tiền điện", "kwh"],
+    "RNT-R01": ["hoàn trả tiền cọc", "trả cọc", "hoàn cọc", "điều kiện hoàn cọc"],
+    "RNT-R02": ["đơn phương", "lấy lại phòng", "đuổi", "chấm dứt bất cứ", "không bồi thường cọc"]
   }
 }
