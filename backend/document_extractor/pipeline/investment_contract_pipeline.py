@@ -1,4 +1,3 @@
-import asyncio
 import json
 import os
 from pathlib import Path
@@ -9,7 +8,7 @@ from dotenv import load_dotenv
 import httpx
 
 from backend.document_extractor.ocr_llm import OCR_API_BASE_URL, OCR_DEFAULT_MODEL
-from backend.document_extractor.text_extractor import TextExtractor
+from backend.document_extractor.pipeline._ocr_fallback import extract_contract_file_text
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
@@ -122,7 +121,8 @@ class InvestmentContractPipeline:
         if not self.api_key:
             raise ValueError("Missing OCR_API_KEY (or LLM_API_KEY) in .env")
         self.model = model
-        self.api_url = f"{base_url.rstrip('/')}/chat/completions"
+        self.base_url = base_url.rstrip("/")
+        self.api_url = f"{self.base_url}/chat/completions"
         self.timeout = timeout
         self.reasoning_effort = reasoning_effort
         self.prompt = Path(prompt_path or _PROMPT_PATH).read_text(encoding="utf-8").strip()
@@ -186,15 +186,10 @@ class InvestmentContractPipeline:
         return details["summary"]
 
     async def analyze_file(self, file_path: str | Path) -> dict[str, Any]:
-        path = Path(file_path)
-        if not path.is_file():
-            raise FileNotFoundError(f"File not found: {path}")
-
-        ext = path.suffix.lower()
-        if ext in TextExtractor.SUPPORTED_EXTENSIONS:
-            extractor = TextExtractor()
-            text = await asyncio.to_thread(extractor.extract, path)
-        else:
-            text = await asyncio.to_thread(path.read_text, encoding="utf-8")
-
+        text = await extract_contract_file_text(
+            file_path,
+            ocr_model=self.model,
+            ocr_base_url=self.base_url,
+            timeout=self.timeout,
+        )
         return await self.analyze(text)
