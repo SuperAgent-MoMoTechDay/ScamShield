@@ -5,6 +5,9 @@ import time
 from typing import Any
 
 from backend.document_extractor.ocr_local import LocalOCR
+from backend.document_extractor.pipeline.real_estate_pipeline_llm import (
+    normalize_real_estate_summary,
+)
 from backend.document_extractor.summarize import RealEstateSummarizer
 
 
@@ -13,9 +16,11 @@ class RealEstatePipeline:
         self,
         ocr: LocalOCR | None = None,
         summarizer: RealEstateSummarizer | None = None,
+        default_document_type: str = "land_certificate",
     ) -> None:
         self.ocr = ocr or LocalOCR()
         self.summarizer = summarizer or RealEstateSummarizer()
+        self.default_document_type = default_document_type
 
     async def extract_combined_text(self, image_paths: Sequence[str | Path]) -> str:
         paths = [Path(p) for p in image_paths]
@@ -38,7 +43,10 @@ class RealEstatePipeline:
         ocr_latency_s = time.perf_counter() - ocr_start
 
         summarize_start = time.perf_counter()
-        summary = await self.summarizer.summarize_real_estate(combined_text)
+        raw_summary = await self.summarizer.summarize_real_estate(combined_text)
+        summary = normalize_real_estate_summary(
+            raw_summary, default_document_type=self.default_document_type
+        )
         summarize_latency_s = time.perf_counter() - summarize_start
 
         total_latency_s = time.perf_counter() - total_start

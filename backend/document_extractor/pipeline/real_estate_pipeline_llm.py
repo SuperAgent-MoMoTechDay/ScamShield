@@ -72,9 +72,23 @@ _MULTIMODAL_ADDENDUM = (
 )
 
 
+_VALID_CHECK_STATUSES = {"not_checked", "verified", "warning", "unknown"}
+_VALID_SEVERITIES = {"low", "medium", "high"}
+_LEGAL_STATUS_FIELDS = {
+    "ownership_verified",
+    "mortgage_status",
+    "dispute_status",
+    "planning_status",
+    "transfer_eligibility",
+}
+
+
 def compute_missing_information(summary: dict[str, Any]) -> list[str]:
+    doc_type = summary.get("document_type")
     missing: list[str] = []
     for section_name, field_names in _SCHEMA_SECTIONS:
+        if doc_type == "land_certificate" and section_name == "investment_info":
+            continue
         section = summary.get(section_name)
         if not isinstance(section, dict):
             missing.extend(f"{section_name}.{field}" for field in field_names)
@@ -83,11 +97,68 @@ def compute_missing_information(summary: dict[str, Any]) -> list[str]:
             value = section.get(field)
             if value is None:
                 missing.append(f"{section_name}.{field}")
-            elif field == "coordinates_vn2000" and not value:
-                missing.append(f"{section_name}.{field}")
-            elif value in {"not_checked", "unknown"}:
+            elif field == "coordinates_vn2000":
+                if not value:
+                    missing.append(f"{section_name}.{field}")
+            elif isinstance(value, str) and value in {"not_checked", "unknown"}:
                 missing.append(f"{section_name}.{field}")
     return missing
+
+
+def normalize_real_estate_summary(
+    raw: dict[str, Any],
+    default_document_type: str = "land_certificate",
+) -> dict[str, Any]:
+    doc_type = raw.get("document_type")
+    if doc_type not in _VALID_DOC_TYPES:
+        doc_type = default_document_type
+
+    normalized: dict[str, Any] = {"document_type": doc_type}
+    for section_name, field_names in _SCHEMA_SECTIONS:
+        raw_section = raw.get(section_name)
+        section_dict = raw_section if isinstance(raw_section, dict) else {}
+        section_out: dict[str, Any] = {}
+        for field in field_names:
+            value = section_dict.get(field)
+            if field == "coordinates_vn2000":
+                section_out[field] = value if isinstance(value, list) else []
+            elif section_name == "legal_info" and field in _LEGAL_STATUS_FIELDS:
+                section_out[field] = (
+                    value if value in _VALID_CHECK_STATUSES else "not_checked"
+                )
+            else:
+                section_out[field] = value
+        normalized[section_name] = section_out
+
+    findings: list[dict[str, Any]] = []
+    raw_findings = raw.get("risk_findings")
+    if isinstance(raw_findings, list):
+        for item in raw_findings:
+            if not isinstance(item, dict):
+                continue
+            severity = item.get("severity")
+            if severity not in _VALID_SEVERITIES:
+                severity = "medium"
+            description = str(item.get("description") or "").strip()
+            if not description:
+                continue
+            evidence_text = item.get("evidence_text")
+            findings.append(
+                {
+                    "category": str(item.get("category") or "").strip() or "Khác",
+                    "severity": severity,
+                    "description": description,
+                    "evidence_text": (
+                        str(evidence_text).strip() if evidence_text is not None else None
+                    ),
+                    "source_page": item.get("source_page"),
+                    "requires_verification": bool(item.get("requires_verification", True)),
+                }
+            )
+
+    normalized["risk_findings"] = findings
+    normalized["missing_information"] = compute_missing_information(normalized)
+    return normalized
 
 
 def _encode_image_sync(
@@ -220,15 +291,13 @@ class RealEstatePipelineLLM:
                 f"Multimodal model returned incomplete summary (finish_reason={choice.get('finish_reason')})"
             )
 
-        summary = json.loads(choice["message"]["content"])
-        if not isinstance(summary, dict):
+        raw_summary = json.loads(choice["message"]["content"])
+        if not isinstance(raw_summary, dict):
             raise ValueError("Multimodal summary must be a JSON object")
 
-        doc_type = summary.get("document_type")
-        if doc_type not in _VALID_DOC_TYPES or doc_type == "other":
-            summary["document_type"] = self.default_document_type
-
-        summary["missing_information"] = compute_missing_information(summary)
+        summary = normalize_real_estate_summary(
+            raw_summary, default_document_type=self.default_document_type
+        )
         total_latency_s = time.perf_counter() - total_start
         return {
             "summary": summary,
