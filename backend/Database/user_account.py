@@ -10,6 +10,8 @@ from backend.DataContract.data_contracts import PersonalCashflow
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
+_UNSET = object()
+
 
 class FirebaseError(RuntimeError):
     """Firebase rejected an authentication or account request."""
@@ -63,6 +65,48 @@ class UserAccount:
             "account": account,
         }
 
+    @staticmethod
+    def _serialize_cashflow(
+        personal_cashflow: PersonalCashflow | dict | None,
+    ) -> tuple[dict | None, dict]:
+        if personal_cashflow is None:
+            return None, {"nullValue": None}
+        if isinstance(personal_cashflow, dict):
+            personal_cashflow = PersonalCashflow(**personal_cashflow)
+        cashflow = asdict(personal_cashflow)
+        if any(
+            type(value) not in (int, float) or not math.isfinite(value)
+            for value in cashflow.values()
+        ):
+            raise ValueError("PersonalCashflow fields must be finite numbers")
+        return cashflow, {
+            "mapValue": {
+                "fields": {key: {"doubleValue": value} for key, value in cashflow.items()}
+            }
+        }
+
+    @staticmethod
+    def _parse_account(document: dict) -> dict:
+        fields = document["fields"]
+        cashflow = None
+        if "mapValue" in fields["PersonalCashflow"]:
+            cashflow = {
+                key: float(next(iter(value.values())))
+                for key, value in fields["PersonalCashflow"]["mapValue"]["fields"].items()
+            }
+        return {
+            "Name": fields["Name"]["stringValue"],
+            "Email": fields["Email"]["stringValue"],
+            "PersonalCashflow": cashflow,
+        }
+
+    async def _lookup_uid(self, client: httpx.AsyncClient, id_token: str) -> str:
+        data = await self._authenticate(client, "lookup", {"idToken": id_token})
+        users = data.get("users") or []
+        if not users or not users[0].get("localId"):
+            raise FirebaseError("INVALID_ID_TOKEN")
+        return users[0]["localId"]
+
     async def register(
         self,
         name: str,
@@ -73,22 +117,7 @@ class UserAccount:
         name = name.strip()
         if not name:
             raise ValueError("Name must not be empty")
-        cashflow = None
-        cashflow_value = {"nullValue": None}
-        if personal_cashflow is not None:
-            if isinstance(personal_cashflow, dict):
-                personal_cashflow = PersonalCashflow(**personal_cashflow)
-            cashflow = asdict(personal_cashflow)
-            if any(
-                type(value) not in (int, float) or not math.isfinite(value)
-                for value in cashflow.values()
-            ):
-                raise ValueError("PersonalCashflow fields must be finite numbers")
-            cashflow_value = {
-                "mapValue": {
-                    "fields": {key: {"doubleValue": value} for key, value in cashflow.items()}
-                }
-            }
+        cashflow, cashflow_value = self._serialize_cashflow(personal_cashflow)
 
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             auth = await self._authenticate(
@@ -137,16 +166,94 @@ class UserAccount:
                 f"{self.documents_url}/{auth['localId']}",
                 headers={"Authorization": f"Bearer {auth['idToken']}"},
             )
-        fields = document["fields"]
-        cashflow = None
-        if "mapValue" in fields["PersonalCashflow"]:
-            cashflow = {
-                key: float(next(iter(value.values())))
-                for key, value in fields["PersonalCashflow"]["mapValue"]["fields"].items()
+        return self._session(auth, self._parse_account(document))
+
+    async def refresh_token(self, refresh_token: str) -> dict:
+        token = refresh_token.strip()
+        if not token:
+            raise ValueError("Refresh token must not be empty")
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            refreshed = await self._request(
+                client,
+                "POST",
+                "https://securetoken.googleapis.com/v1/token",
+                params={"key": self.api_key},
+                json={"grant_type": "refresh_token", "refresh_token": token},
+            )
+            auth = {
+                "localId": refreshed["user_id"],
+                "idToken": refreshed["id_token"],
+                "refreshToken": refreshed["refresh_token"],
+                "expiresIn": refreshed["expires_in"],
             }
-        account = {
-            "Name": fields["Name"]["stringValue"],
-            "Email": fields["Email"]["stringValue"],
-            "PersonalCashflow": cashflow,
-        }
-        return self._session(auth, account)
+            document = await self._request(
+                client,
+                "GET",
+                f"{self.documents_url}/{auth['localId']}",
+                headers={"Authorization": f"Bearer {auth['idToken']}"},
+            )
+        return self._session(auth, self._parse_account(document))
+
+    async def get_profile(self, id_token: str) -> dict:
+        token = id_token.strip()
+        if not token:
+            raise ValueError("ID token must not be empty")
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            uid = await self._lookup_uid(client, token)
+            document = await self._request(
+                client,
+                "GET",
+                f"{self.documents_url}/{uid}",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        return {"uid": uid, "account": self._parse_account(document)}
+
+    async def update_profile(
+        self,
+        id_token: str,
+        name: str | None = None,
+        personal_cashflow: PersonalCashflow | dict | None = _UNSET,
+    ) -> dict:
+        token = id_token.strip()
+        if not token:
+            raise ValueError("ID token must not be empty")
+
+        fields: dict[str, dict] = {}
+        field_paths: list[str] = []
+
+        if name is not None:
+            cleaned_name = name.strip()
+            if not cleaned_name:
+                raise ValueError("Name must not be empty")
+            fields["Name"] = {"stringValue": cleaned_name}
+            field_paths.append("Name")
+
+        if personal_cashflow is not _UNSET:
+            _, cashflow_value = self._serialize_cashflow(personal_cashflow)
+            fields["PersonalCashflow"] = cashflow_value
+            field_paths.append("PersonalCashflow")
+
+        if not field_paths:
+            raise ValueError("At least one profile field must be provided")
+
+        params = [("updateMask.fieldPaths", path) for path in field_paths]
+        params.append(("currentDocument.exists", "true"))
+
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            uid = await self._lookup_uid(client, token)
+            document = await self._request(
+                client,
+                "PATCH",
+                f"{self.documents_url}/{uid}",
+                params=params,
+                headers={"Authorization": f"Bearer {token}"},
+                json={"fields": fields},
+            )
+        return {"uid": uid, "account": self._parse_account(document)}
+
+    async def update_personal_cashflow(
+        self,
+        id_token: str,
+        personal_cashflow: PersonalCashflow | dict | None,
+    ) -> dict:
+        return await self.update_profile(id_token, personal_cashflow=personal_cashflow)

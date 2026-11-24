@@ -1,0 +1,147 @@
+from datetime import date
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictFloat,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
+
+FiniteNumber = StrictInt | StrictFloat
+
+
+class PersonalCashflowSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    income: FiniteNumber
+    essential_spending: FiniteNumber
+    non_essential: FiniteNumber
+    repay: FiniteNumber
+    liquidity: FiniteNumber
+    invest: FiniteNumber
+
+
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    email: str
+    password: str = Field(min_length=1)
+    personal_cashflow: PersonalCashflowSchema | None = None
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Name must not be empty")
+        return stripped
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Email must not be empty")
+        return stripped
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str
+    password: str = Field(min_length=1)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Email must not be empty")
+        return stripped
+
+
+class RefreshTokenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    refresh_token: str
+
+    @field_validator("refresh_token")
+    @classmethod
+    def validate_refresh_token(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Refresh token must not be empty")
+        return stripped
+
+
+class UpdateProfileRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = None
+    personal_cashflow: PersonalCashflowSchema | None = None
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Name must not be empty")
+        return stripped
+
+    @model_validator(mode="after")
+    def validate_has_updates(self) -> "UpdateProfileRequest":
+        if "name" not in self.model_fields_set and "personal_cashflow" not in self.model_fields_set:
+            raise ValueError("At least one of 'name' or 'personal_cashflow' must be provided")
+        if "name" in self.model_fields_set and self.name is None:
+            raise ValueError("Name must not be null")
+        return self
+
+
+class AccountProfile(BaseModel):
+    Name: str
+    Email: str
+    PersonalCashflow: PersonalCashflowSchema | None = None
+
+
+class UserProfileResponse(BaseModel):
+    uid: str
+    account: AccountProfile
+
+
+class AuthSessionResponse(BaseModel):
+    uid: str
+    idToken: str
+    refreshToken: str
+    expiresIn: str
+    account: AccountProfile
+
+
+class StockInfoRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    stock_name: str
+    exchange: str = "HOSE"
+
+    @field_validator("stock_name", "exchange")
+    @classmethod
+    def validate_non_empty(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Field must not be empty")
+        return stripped
+
+
+class StockInfoResponse(BaseModel):
+    stock_name: str
+    stock_info: str
+    date: date
+
+
+class GoldInfoResponse(BaseModel):
+    gold_info: str

@@ -125,6 +125,112 @@ class UserAccountTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(FirebaseError, "Auth rollback failed"):
             await self.accounts.register("User", AUTH["email"], "password123")
 
+    async def test_refresh_token_returns_new_session_and_profile(self):
+        self.responses = [
+            (200, {
+                "user_id": AUTH["localId"],
+                "id_token": "new-id-token",
+                "refresh_token": "new-refresh-token",
+                "expires_in": "3600",
+            }),
+            (200, {"fields": {
+                "Name": {"stringValue": "User"},
+                "Email": {"stringValue": AUTH["email"]},
+                "PersonalCashflow": {"nullValue": None},
+            }}),
+        ]
+        session = await self.accounts.refresh_token(" old-refresh-token ")
+        self.assertEqual(session["uid"], AUTH["localId"])
+        self.assertEqual(session["idToken"], "new-id-token")
+        self.assertEqual(session["refreshToken"], "new-refresh-token")
+        self.assertEqual(session["account"]["Email"], AUTH["email"])
+        self.assertEqual(self.requests[0].url.host, "securetoken.googleapis.com")
+        self.assertEqual(self.requests[1].headers["Authorization"], "Bearer new-id-token")
+
+    async def test_refresh_token_rejects_blank_before_request(self):
+        with self.assertRaisesRegex(ValueError, "Refresh token"):
+            await self.accounts.refresh_token("   ")
+        self.assertEqual(self.requests, [])
+
+    async def test_get_profile_looks_up_uid_and_reads_document(self):
+        self.responses = [
+            (200, {"users": [{"localId": AUTH["localId"]}]}),
+            (200, {"fields": {
+                "Name": {"stringValue": "User"},
+                "Email": {"stringValue": AUTH["email"]},
+                "PersonalCashflow": {"mapValue": {"fields": {
+                    key: {"doubleValue": value} for key, value in CASHFLOW.items()
+                }}},
+            }}),
+        ]
+        profile = await self.accounts.get_profile(" test-id-token ")
+        self.assertEqual(profile["uid"], AUTH["localId"])
+        self.assertEqual(profile["account"]["PersonalCashflow"], CASHFLOW)
+        self.assertEqual(self.requests[0].url.path, "/v1/accounts:lookup")
+        self.assertEqual(self.requests[1].method, "GET")
+        self.assertTrue(self.requests[1].url.path.endswith("/UserAccount/user-123"))
+
+    async def test_update_personal_cashflow_patches_only_cashflow_and_accepts_null(self):
+        for cashflow, expected in (
+            (PersonalCashflow(**CASHFLOW), {
+                "mapValue": {"fields": {key: {"doubleValue": value} for key, value in CASHFLOW.items()}}
+            }),
+            (None, {"nullValue": None}),
+        ):
+            with self.subTest(cashflow=cashflow):
+                self.requests.clear()
+                self.responses = [
+                    (200, {"users": [{"localId": AUTH["localId"]}]}),
+                    (200, {"fields": {
+                        "Name": {"stringValue": "User"},
+                        "Email": {"stringValue": AUTH["email"]},
+                        "PersonalCashflow": expected,
+                    }}),
+                ]
+                profile = await self.accounts.update_personal_cashflow("test-id-token", cashflow)
+                self.assertEqual(profile["uid"], AUTH["localId"])
+                self.assertEqual(
+                    profile["account"]["PersonalCashflow"],
+                    CASHFLOW if cashflow is not None else None,
+                )
+                patch_req = self.requests[1]
+                self.assertEqual(patch_req.method, "PATCH")
+                self.assertEqual(patch_req.url.params.get_list("updateMask.fieldPaths"), ["PersonalCashflow"])
+                self.assertEqual(patch_req.url.params["currentDocument.exists"], "true")
+                self.assertEqual(json.loads(patch_req.content)["fields"], {"PersonalCashflow": expected})
+
+    async def test_update_profile_patches_name_and_cashflow(self):
+        self.responses = [
+            (200, {"users": [{"localId": AUTH["localId"]}]}),
+            (200, {"fields": {
+                "Name": {"stringValue": "New Name"},
+                "Email": {"stringValue": AUTH["email"]},
+                "PersonalCashflow": {"mapValue": {"fields": {
+                    key: {"doubleValue": value} for key, value in CASHFLOW.items()
+                }}},
+            }}),
+        ]
+        profile = await self.accounts.update_profile(
+            "test-id-token", name=" New Name ", personal_cashflow=CASHFLOW
+        )
+        self.assertEqual(profile["account"]["Name"], "New Name")
+        patch_req = self.requests[1]
+        self.assertEqual(
+            patch_req.url.params.get_list("updateMask.fieldPaths"),
+            ["Name", "PersonalCashflow"],
+        )
+
+    async def test_update_profile_rejects_invalid_inputs_before_request(self):
+        with self.assertRaises(ValueError):
+            await self.accounts.update_profile("test-id-token")
+        with self.assertRaises(ValueError):
+            await self.accounts.update_profile("test-id-token", name="   ")
+        with self.assertRaises(ValueError):
+            await self.accounts.update_personal_cashflow("   ", CASHFLOW)
+        with self.assertRaises((TypeError, ValueError)):
+            await self.accounts.update_personal_cashflow("test-id-token", {"income": 1})
+        self.assertEqual(self.requests, [])
+
 
 if __name__ == "__main__":
     unittest.main()
