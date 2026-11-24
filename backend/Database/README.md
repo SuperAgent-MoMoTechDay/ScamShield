@@ -103,3 +103,21 @@ python -m unittest discover -s tests -p 'test_market_info.py' -v
 
 CI chạy cả test tài khoản và test cache bằng mock, không cần credentials thật và
 không gọi Firebase/DeepSeek trong workflow.
+
+### Kiểm tra ghi Firebase thật
+
+ADC trên máy phát triển đã được cấu hình với quota project `scamsheild-momotd`.
+Credential nằm ngoài repository và không đưa vào CI. Máy/server khác vẫn cần
+cấu hình ADC riêng.
+
+Chạy thủ công trong môi trường Python của dự án:
+
+```sh
+python tests/smoke_test_firebase.py
+```
+
+Script ghi/đọc lại dữ liệu có nhãn `SMOKE TEST` tại
+`StockInfo/TEST_SMOKETEST_YYYY-MM-DD` và `GoldInfo/SMOKE_TEST_YYYY-MM-DD`, kiểm tra
+schema và việc tái sử dụng cache. Bản thử vàng dùng ID riêng để không chiếm cache
+giá vàng thật của ngày đó. Script không gọi LLM, không xóa document, không chạy
+trong CI; các bản thử được giữ lại để kiểm tra trên Firebase Console.
