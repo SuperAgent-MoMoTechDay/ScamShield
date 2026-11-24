@@ -1,13 +1,20 @@
 import { HOW_IT_WORKS_STEPS } from "../data/content";
+import { useReveal } from "../hooks/useReveal";
 
 export function HowItWorks() {
+  const { ref, isVisible } = useReveal<HTMLElement>();
+
   return (
     <section
       id="cach-hoat-dong"
-      className="section-block"
+      ref={ref}
+      className={`section-block section-how reveal-block ${
+        isVisible ? "is-visible" : ""
+      }`}
       aria-labelledby="how-heading"
     >
-      <div className="container">
+      <div className="how-grid-bg" aria-hidden="true" />
+      <div className="container how-inner">
         <div className="section-intro">
           <h2 id="how-heading" className="section-title">
             Dừng một nhịp. Soi rõ trước khi ký.
@@ -19,13 +26,10 @@ export function HowItWorks() {
         </div>
 
         <ol className="steps-flow">
-          {HOW_IT_WORKS_STEPS.map((item, idx) => (
+          {HOW_IT_WORKS_STEPS.map((item) => (
             <li key={item.step} className="step-node">
               <div className="step-rail" aria-hidden="true">
                 <span className="step-number">{item.step}</span>
-                {idx < HOW_IT_WORKS_STEPS.length - 1 && (
-                  <span className="step-connector" />
-                )}
               </div>
 
               <div className="step-body">

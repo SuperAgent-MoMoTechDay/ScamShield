@@ -1,56 +1,90 @@
 :root {
-  /* Core Plum Dark System */
-  --bg-base: #210E1B;
-  --bg-surface: #321426;
-  --bg-surface-elevated: #3D1A2F;
-  --bg-inset: #190914;
+  color-scheme: light;
 
-  /* Brand Raspberry Accent (contrast-calibrated) */
-  --brand: #E83E8C;
-  --brand-cta: #C4246E;
-  --brand-cta-hover: #D42C7A;
-  --brand-cta-active: #AD1E60;
-  --brand-text: #FF79B7;
-  --brand-soft: rgba(232, 62, 140, 0.14);
-  --brand-border: rgba(232, 62, 140, 0.36);
+  /* Typography — Be Vietnam Pro fallback (MoMo Trust Display/Sans not bundled in repo) */
+  --font-body: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif;
+  --font-display: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif;
 
-  /* Optical key-visual accent (used sparingly) */
-  --optical-cyan: #7ADDD5;
+  /* Core MoMo TechDay Reference Palette */
+  --plum-950: #2E0319;
+  --plum-900: #430425;
+  --plum-800: #6A0739;
+  --plum-700: #8B0D4B;
 
-  /* Text Hierarchy */
-  --text-primary: #FFF7FB;
-  --text-secondary: #D8BCCB;
-  --text-muted: #B997AA;
+  /* Brand Magenta / Pink */
+  --pink-deep: #B8125F;
+  --pink-cta: #D9186F;
+  --pink-cta-hover: #B8125F;
+  --pink-cta-active: #960D4D;
+  --pink-bright: #E51B74;
+  --pink-soft: #FF8FCB;
+  --pink-tint: #FFF0F8;
 
-  /* Semantic Status (separated from brand raspberry) */
-  --status-warn: #F6B756;
-  --status-warn-text: #FFD58E;
-  --status-warn-bg: rgba(246, 183, 86, 0.12);
-  --status-warn-border: rgba(246, 183, 86, 0.42);
-  --status-ok: #7CD4A6;
-  --status-ok-bg: rgba(124, 212, 166, 0.12);
+  /* Pastel Band & Sky Gradient Tokens */
+  --pastel-blush: #FFE4F2;
+  --pastel-rose: #FFBDDF;
+  --pastel-sky: #CFDCFF;
 
-  /* Borders & Dividers */
-  --border-subtle: rgba(255, 247, 251, 0.11);
-  --border-medium: rgba(255, 247, 251, 0.2);
+  /* Restrained Cyan Accent */
+  --accent-cyan: #6FC3FF;
+  --accent-cyan-soft: #79DDF0;
+
+  /* Light Surfaces & Dark Ink */
+  --surface-white: #FFFFFF;
+  --surface-blush: #FFF8FC;
+  --surface-subtle: #FAF7F9;
+  --ink-900: #1C171A;
+  --ink-700: #4A3E46;
+  --ink-500: #6B5D66;
+  --border-light: #E7E4E6;
+  --border-pink: rgba(184, 18, 95, 0.2);
+
+  /* Dark-Surface Text & Dividers */
+  --text-on-dark: #FFFFFF;
+  --text-on-dark-secondary: rgba(255, 232, 244, 0.84);
+  --text-on-dark-muted: rgba(255, 214, 236, 0.68);
+  --border-on-dark: rgba(255, 228, 242, 0.16);
+  --border-on-dark-strong: rgba(255, 228, 242, 0.3);
+
+  /* Semantic Status — Light Surfaces */
+  --status-warn-light-bg: #FFF7E6;
+  --status-warn-light-border: #F2C36B;
+  --status-warn-light-text: #945200;
+  --status-warn-light-mark: #FFF1CC;
+  --status-warn-light-accent: #D97706;
+
+  /* Semantic Status — Dark Surfaces */
+  --status-warn-dark-bg: rgba(251, 191, 36, 0.14);
+  --status-warn-dark-border: rgba(251, 191, 36, 0.44);
+  --status-warn-dark-text: #FDE08D;
+  --status-warn-dark-accent: #F6B756;
+
+  --status-ok-dark-bg: rgba(74, 222, 128, 0.14);
+  --status-ok-dark-border: rgba(74, 222, 128, 0.38);
+  --status-ok-dark-text: #86EFAC;
+  --status-ok-dark-accent: #4ADE80;
 
   /* Geometry */
   --radius-control: 12px;
+  --radius-card: 20px;
   --radius-panel: 24px;
   --radius-pill: 999px;
 
-  /* Layout */
-  --container-max: 1240px;
-  --header-height: 72px;
-  --section-gap-desktop: 112px;
-  --section-gap-mobile: 64px;
+  /* Layout Rhythm */
+  --container-max: 1200px;
+  --header-height: 68px;
+  --section-pad-desktop: 96px;
+  --section-pad-mobile: 56px;
 
-  /* Motion (restrained 4/10) */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-fast: 180ms;
   --dur-base: 260ms;
-  --dur-enter: 500ms;
+  --dur-enter: 520ms;
 
-  /* Focus ring */
-  --focus-ring: #FF79B7;
+  /* Focus Ring */
+  --focus-ring: #D9186F;
+  --focus-ring-dark: #FF8FCB;
 }

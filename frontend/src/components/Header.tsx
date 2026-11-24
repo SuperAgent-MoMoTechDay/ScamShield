@@ -8,9 +8,19 @@ interface HeaderProps {
 
 export function Header({ onJumpToDemo }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const updateScroll = () => {
+      setIsScrolled(window.scrollY > 24);
+    };
+    updateScroll();
+    window.addEventListener("scroll", updateScroll, { passive: true });
+    return () => window.removeEventListener("scroll", updateScroll);
+  }, []);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -59,7 +69,11 @@ export function Header({ onJumpToDemo }: HeaderProps) {
   };
 
   return (
-    <header className="site-header">
+    <header
+      className={`site-header ${isScrolled ? "is-scrolled" : ""} ${
+        menuOpen ? "is-menu-open" : ""
+      }`}
+    >
       <div className="container header-inner">
         <a href="#top" className="wordmark" aria-label="ScamSheild trang chủ">
           <span className="wordmark-text">
