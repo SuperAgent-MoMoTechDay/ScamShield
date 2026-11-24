@@ -1,0 +1,208 @@
+import json
+import os
+from pathlib import Path
+import time
+from typing import Any
+
+from dotenv import load_dotenv
+import httpx
+
+from backend.document_extractor.ocr_llm import OCR_API_BASE_URL, OCR_DEFAULT_MODEL
+from backend.document_extractor.pipeline._ocr_fallback import extract_contract_file_text
+
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+
+_PROMPT_PATH = Path(__file__).resolve().parents[1] / "rental_contract_prompt.md"
+
+_VALID_WATER_UNITS = {"per_m3", "per_person", "fixed_monthly", "unknown"}
+_VALID_SEVERITIES = {"low", "medium", "high"}
+
+_SCHEMA_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "contract",
+        ("contract_type", "signed_date", "start_date", "end_date", "duration_months"),
+    ),
+    (
+        "parties_and_property",
+        (
+            "landlord_name",
+            "tenant_name",
+            "payment_recipient_name",
+            "property_address",
+            "room_or_unit_code",
+            "area_m2",
+            "landlord_ownership_proof",
+        ),
+    ),
+    (
+        "financials",
+        (
+            "monthly_rent_vnd",
+            "deposit_vnd",
+            "payment_cycle_months",
+            "electricity_rate_vnd_per_kwh",
+            "water_rate_vnd",
+            "water_pricing_unit",
+            "other_service_fees",
+            "rent_increase_terms",
+        ),
+    ),
+    (
+        "risk_terms",
+        (
+            "deposit_return_conditions",
+            "early_termination_penalty",
+            "notice_period_days",
+            "unilateral_eviction_terms",
+            "repair_responsibility",
+            "sublease_allowed",
+        ),
+    ),
+)
+
+
+def compute_missing_information(summary: dict[str, Any]) -> list[str]:
+    missing: list[str] = []
+    for section_name, field_names in _SCHEMA_SECTIONS:
+        section = summary.get(section_name)
+        if not isinstance(section, dict):
+            missing.extend(f"{section_name}.{field}" for field in field_names)
+            continue
+        for field in field_names:
+            value = section.get(field)
+            if value is None:
+                missing.append(f"{section_name}.{field}")
+            elif (
+                section_name == "financials"
+                and field == "water_pricing_unit"
+                and value == "unknown"
+            ):
+                missing.append("financials.water_pricing_unit")
+    return missing
+
+
+def _normalize_summary(raw: dict[str, Any]) -> dict[str, Any]:
+    normalized: dict[str, Any] = {}
+    for section_name, field_names in _SCHEMA_SECTIONS:
+        raw_section = raw.get(section_name)
+        section_dict = raw_section if isinstance(raw_section, dict) else {}
+        normalized[section_name] = {field: section_dict.get(field) for field in field_names}
+
+    if normalized["financials"]["water_pricing_unit"] not in _VALID_WATER_UNITS:
+        normalized["financials"]["water_pricing_unit"] = "unknown"
+
+    findings: list[dict[str, Any]] = []
+    raw_findings = raw.get("risk_findings")
+    if isinstance(raw_findings, list):
+        for item in raw_findings:
+            if not isinstance(item, dict):
+                continue
+            severity = item.get("severity")
+            if severity not in _VALID_SEVERITIES:
+                severity = "medium"
+            description = str(item.get("description") or "").strip()
+            if not description:
+                continue
+            evidence = item.get("evidence")
+            findings.append(
+                {
+                    "severity": severity,
+                    "description": description,
+                    "evidence": str(evidence).strip() if evidence is not None else None,
+                    "requires_verification": bool(item.get("requires_verification", False)),
+                }
+            )
+
+    normalized["risk_findings"] = findings
+    normalized["missing_information"] = compute_missing_information(normalized)
+    return normalized
+
+
+class RentalContractPipeline:
+    """Analyze room/apartment/commercial rental contract text into RentalContractAnalysis JSON."""
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        model: str = OCR_DEFAULT_MODEL,
+        base_url: str = OCR_API_BASE_URL,
+        timeout: float = 120.0,
+        reasoning_effort: str | None = None,
+        prompt_path: str | Path | None = None,
+    ) -> None:
+        self.api_key = api_key or os.getenv("OCR_API_KEY") or os.getenv("LLM_API_KEY")
+        if not self.api_key:
+            raise ValueError("Missing OCR_API_KEY (or LLM_API_KEY) in .env")
+        self.model = model
+        self.base_url = base_url.rstrip("/")
+        self.api_url = f"{self.base_url}/chat/completions"
+        self.timeout = timeout
+        self.reasoning_effort = reasoning_effort
+        self.prompt = Path(prompt_path or _PROMPT_PATH).read_text(encoding="utf-8").strip()
+
+    async def analyze_with_details(self, contract_text: str) -> dict[str, Any]:
+        text = contract_text.strip()
+        if not text:
+            return {
+                "summary": _normalize_summary({}),
+                "latency_s": 0.0,
+                "usage": None,
+                "model": self.model,
+            }
+
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": self.prompt},
+                {"role": "user", "content": text},
+            ],
+            "response_format": {"type": "json_object"},
+        }
+        if self.reasoning_effort is not None:
+            payload["reasoning_effort"] = self.reasoning_effort
+
+        start = time.perf_counter()
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            response = await client.post(
+                self.api_url,
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json=payload,
+            )
+            response.raise_for_status()
+            data = response.json()
+        latency_s = time.perf_counter() - start
+
+        if "error" in data:
+            err = data["error"]
+            message = err.get("message", str(err)) if isinstance(err, dict) else str(err)
+            raise RuntimeError(f"Rental contract analysis failed: {message}")
+
+        choice = data["choices"][0]
+        if choice.get("finish_reason") != "stop":
+            raise RuntimeError(
+                f"Model returned incomplete rental contract analysis (finish_reason={choice.get('finish_reason')})"
+            )
+
+        parsed = json.loads(choice["message"]["content"])
+        if not isinstance(parsed, dict):
+            raise ValueError("Rental contract analysis must be a JSON object")
+
+        return {
+            "summary": _normalize_summary(parsed),
+            "latency_s": latency_s,
+            "usage": data.get("usage"),
+            "model": data.get("model", self.model),
+        }
+
+    async def analyze(self, contract_text: str) -> dict[str, Any]:
+        details = await self.analyze_with_details(contract_text)
+        return details["summary"]
+
+    async def analyze_file(self, file_path: str | Path) -> dict[str, Any]:
+        text = await extract_contract_file_text(
+            file_path,
+            ocr_model=self.model,
+            ocr_base_url=self.base_url,
+            timeout=self.timeout,
+        )
+        return await self.analyze(text)
