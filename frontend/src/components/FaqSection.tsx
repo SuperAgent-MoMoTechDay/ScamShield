@@ -1,14 +1,19 @@
 import { useState } from "react";
 import { CaretDown } from "@phosphor-icons/react";
 import { FAQ_ITEMS } from "../data/content";
+import { useReveal } from "../hooks/useReveal";
 
 export function FaqSection() {
   const [openId, setOpenId] = useState<string | null>(FAQ_ITEMS[0].id);
+  const { ref, isVisible } = useReveal<HTMLElement>();
 
   return (
     <section
       id="cau-hoi-thuong-gap"
-      className="section-block"
+      ref={ref}
+      className={`section-block section-faq reveal-block ${
+        isVisible ? "is-visible" : ""
+      }`}
       aria-labelledby="faq-heading"
     >
       <div className="container faq-container">

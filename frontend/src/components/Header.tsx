@@ -1,16 +1,57 @@
 import { useEffect, useRef, useState } from "react";
-import { List, X } from "@phosphor-icons/react";
+import { List, SignOut, UserCircle, X } from "@phosphor-icons/react";
 import { NAV_LINKS } from "../data/content";
+import type { AuthSession } from "../api/auth";
 
 interface HeaderProps {
-  onJumpToDemo: () => void;
+  session: AuthSession | null;
+  onOpenAuth: (mode?: "login" | "register") => void;
+  onLogout: () => void;
 }
 
-export function Header({ onJumpToDemo }: HeaderProps) {
+export function Header({ session, onOpenAuth, onLogout }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const updateScroll = () => {
+      setIsScrolled(window.scrollY > 24);
+    };
+    updateScroll();
+    window.addEventListener("scroll", updateScroll, { passive: true });
+    return () => window.removeEventListener("scroll", updateScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(event.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAccountMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [accountMenuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -51,15 +92,24 @@ export function Header({ onJumpToDemo }: HeaderProps) {
     };
   }, [menuOpen]);
 
-  const handleMobileDemoClick = () => {
+  const handleMobileAuthClick = () => {
     setMenuOpen(false);
     requestAnimationFrame(() => {
-      onJumpToDemo();
+      onOpenAuth("login");
     });
   };
 
+  const handleMobileLogoutClick = () => {
+    setMenuOpen(false);
+    onLogout();
+  };
+
   return (
-    <header className="site-header">
+    <header
+      className={`site-header ${isScrolled ? "is-scrolled" : ""} ${
+        menuOpen ? "is-menu-open" : ""
+      }`}
+    >
       <div className="container header-inner">
         <a href="#top" className="wordmark" aria-label="ScamSheild trang chủ">
           <span className="wordmark-text">
@@ -80,13 +130,63 @@ export function Header({ onJumpToDemo }: HeaderProps) {
         </nav>
 
         <div className="header-actions">
-          <button
-            type="button"
-            className="btn btn-primary btn-sm header-cta"
-            onClick={onJumpToDemo}
-          >
-            Thử rà soát mẫu
-          </button>
+          {session ? (
+            <div ref={accountMenuRef} className="header-account-wrap">
+              <button
+                type="button"
+                className="btn btn-sm header-user-btn"
+                aria-expanded={accountMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setAccountMenuOpen((prev) => !prev)}
+              >
+                <UserCircle size={19} weight="fill" aria-hidden="true" />
+                <span className="header-user-name">{session.account.Name}</span>
+              </button>
+
+              {accountMenuOpen && (
+                <div
+                  className="header-account-popover"
+                  role="menu"
+                  aria-label="Thông tin tài khoản"
+                >
+                  <div className="account-popover-meta">
+                    <strong className="account-popover-name">
+                      {session.account.Name}
+                    </strong>
+                    <span className="account-popover-email">
+                      {session.account.Email}
+                    </span>
+                    <span className="account-popover-status">
+                      {session.account.PersonalCashflow
+                        ? "Đã lưu hồ sơ dòng tiền cá nhân"
+                        : "Chưa thiết lập hồ sơ dòng tiền"}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="account-logout-btn"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      onLogout();
+                    }}
+                  >
+                    <SignOut size={17} weight="bold" aria-hidden="true" />
+                    <span>Đăng xuất</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm header-cta"
+              onClick={() => onOpenAuth("login")}
+            >
+              Đăng nhập
+            </button>
+          )}
 
           <button
             ref={triggerRef}
@@ -150,13 +250,30 @@ export function Header({ onJumpToDemo }: HeaderProps) {
             </nav>
 
             <div className="mobile-drawer-footer">
-              <button
-                type="button"
-                className="btn btn-primary btn-full"
-                onClick={handleMobileDemoClick}
-              >
-                Thử rà soát mẫu
-              </button>
+              {session ? (
+                <div className="mobile-account-box">
+                  <div className="mobile-account-info">
+                    <strong>{session.account.Name}</strong>
+                    <span>{session.account.Email}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-full"
+                    onClick={handleMobileLogoutClick}
+                  >
+                    <SignOut size={17} weight="bold" aria-hidden="true" />
+                    <span>Đăng xuất</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-full"
+                  onClick={handleMobileAuthClick}
+                >
+                  Đăng nhập
+                </button>
+              )}
             </div>
           </div>
         </div>

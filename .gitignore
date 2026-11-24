@@ -1,4 +1,4 @@
-data
+/data
 /.venv
 # Virtual environment
 .venv/
@@ -38,8 +38,7 @@ wandb/
 *.ckpt
 
 # Dataset / generated data
-data/
-data/
+/data/
 *.parquet
 *.csv
 *.jsonl

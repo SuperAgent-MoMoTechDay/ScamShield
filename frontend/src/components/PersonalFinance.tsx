@@ -34,11 +34,13 @@ export function PersonalFinance() {
     <section
       id="tai-chinh-ca-nhan"
       ref={ref}
-      className={`section-block reveal-block ${isVisible ? "is-visible" : ""}`}
+      className={`section-block section-finance reveal-block ${
+        isVisible ? "is-visible" : ""
+      }`}
       aria-labelledby="finance-heading"
     >
-      <div className="container finance-layout">
-        <div className="finance-narrative">
+      <div className="container">
+        <div className="section-intro finance-intro">
           <h2 id="finance-heading" className="section-title">
             Biết dòng tiền chịu được bao nhiêu.
             <br />
@@ -49,32 +51,35 @@ export function PersonalFinance() {
             phòng của bạn. ScamSheild đặt khoản dự định xuống tiền cạnh 6 chỉ số
             dòng tiền cá nhân để đo sức chịu tải trước khi quyết định.
           </p>
-
-          <div className="finance-insight-card">
-            <div className="insight-header">
-              <LightbulbFilament size={18} weight="fill" aria-hidden="true" />
-              <span>Gợi ý từ số liệu đang hiển thị</span>
-            </div>
-            <p className="insight-body">{activePlan.recommendation}</p>
-          </div>
-
-          <div className="market-context-note">
-            <div className="market-note-head">
-              <TrendUp size={16} weight="bold" aria-hidden="true" />
-              <span>Tham chiếu bối cảnh thị trường theo ngày</span>
-            </div>
-            <p className="market-note-body">
-              Hệ thống tích hợp tra cứu thông tin cổ phiếu (HOSE, NASDAQ) và giá
-              vàng theo ngày giúp đối chiếu mặt bằng thị trường trước khi cân
-              nhắc lời mời đầu tư.
-            </p>
-          </div>
         </div>
 
-        <div
-          className="finance-preview-panel"
-          aria-label="Giao diện minh họa phân tích dòng tiền và sức chịu tải trước khi đầu tư"
-        >
+        <div className="finance-layout">
+          <div className="finance-narrative">
+            <div className="finance-insight-card">
+              <div className="insight-header">
+                <LightbulbFilament size={18} weight="fill" aria-hidden="true" />
+                <span>Gợi ý từ số liệu đang hiển thị</span>
+              </div>
+              <p className="insight-body">{activePlan.recommendation}</p>
+            </div>
+
+            <div className="market-context-note">
+              <div className="market-note-head">
+                <TrendUp size={16} weight="bold" aria-hidden="true" />
+                <span>Tham chiếu bối cảnh thị trường theo ngày</span>
+              </div>
+              <p className="market-note-body">
+                Hệ thống tích hợp tra cứu thông tin cổ phiếu (HOSE, NASDAQ) và
+                giá vàng theo ngày giúp đối chiếu mặt bằng thị trường trước khi
+                cân nhắc lời mời đầu tư.
+              </p>
+            </div>
+          </div>
+
+          <div
+            className="finance-preview-panel"
+            aria-label="Giao diện minh họa phân tích dòng tiền và sức chịu tải trước khi đầu tư"
+          >
           <div className="finance-panel-header">
             <div>
               <h3 className="finance-panel-title">
@@ -265,6 +270,7 @@ export function PersonalFinance() {
                   <dd>{formatVnd(CASHFLOW_OVERVIEW.monthlySurplus)}</dd>
                 </div>
               </dl>
+            </div>
             </div>
           </div>
         </div>

@@ -38,15 +38,21 @@ session = await accounts.register(
     personal_cashflow=None,
 )
 session = await accounts.login(email="user@example.com", password=password_input)
+session = await accounts.refresh_token(session["refreshToken"])
+profile = await accounts.get_profile(session["idToken"])
+profile = await accounts.update_personal_cashflow(session["idToken"], cashflow)
+profile = await accounts.update_profile(session["idToken"], name="Tên mới")
 ```
 
-Hai hàm trả về `uid`, `idToken`, `refreshToken`, `expiresIn` (giây, chuỗi theo
-Firebase), và `account` chứa 3 trường trên. Không ghi log session vì có token.
+Các hàm đăng ký/đăng nhập/làm mới token trả về `uid`, `idToken`, `refreshToken`,
+`expiresIn` (giây, chuỗi theo Firebase), và `account` chứa 3 trường trên. Các hàm
+đọc/cập nhật hồ sơ trả về `uid` và `account`. Không ghi log session vì có token.
 `FirebaseError` báo lỗi từ Firebase; lỗi dữ liệu đầu vào dùng `ValueError` hoặc
 `TypeError`. Đăng ký sẽ hủy Auth user vừa tạo nếu lưu hồ sơ thất bại; nếu cả bước
 hủy thất bại, lỗi yêu cầu kiểm tra Authentication trước khi thử lại. Mật khẩu
-không được lưu vào Firestore. Rules chỉ cho tạo và đọc hồ sơ đúng UID; không mở
-quyền liệt kê, cập nhật hay xóa hồ sơ.
+không được lưu vào Firestore. Rules chỉ cho tạo, đọc và cập nhật `Name`/`PersonalCashflow`
+của đúng UID (không đổi `Email`, không mở quyền liệt kê hay xóa hồ sơ). Lưu ý cần
+publish lại `firestore.rules` lên Firebase sau khi cập nhật rules.
 
 Kiểm tra không gọi Firebase thật:
 

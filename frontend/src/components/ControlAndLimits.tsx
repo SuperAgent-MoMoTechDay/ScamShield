@@ -1,10 +1,16 @@
 import { CONTROL_PRINCIPLES } from "../data/content";
+import { useReveal } from "../hooks/useReveal";
 
 export function ControlAndLimits() {
+  const { ref, isVisible } = useReveal<HTMLElement>();
+
   return (
     <section
       id="nguyen-tac"
-      className="section-block"
+      ref={ref}
+      className={`section-block section-principles reveal-block ${
+        isVisible ? "is-visible" : ""
+      }`}
       aria-labelledby="control-heading"
     >
       <div className="container control-grid">

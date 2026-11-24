@@ -30,7 +30,9 @@ export function ScamDemo({ demoHeadingRef }: ScamDemoProps) {
     <section
       id="trai-nghiem"
       ref={ref}
-      className={`section-block reveal-block ${isVisible ? "is-visible" : ""}`}
+      className={`section-block section-demo reveal-block ${
+        isVisible ? "is-visible" : ""
+      }`}
       aria-labelledby="demo-heading"
     >
       <div className="container">
