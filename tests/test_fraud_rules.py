@@ -2,20 +2,32 @@ from datetime import date
 import unittest
 
 from backend.DataContract.data_contracts import (
+    CompensationAndFeeInfo,
     ContractInfo,
     ContractInvestmentInfo,
+    EmploymentContractAnalysis,
+    EmploymentContractInfo,
+    EmploymentPartiesInfo,
+    EmploymentRiskTerms,
     InvestmentContractAnalysis,
     LegalInfo,
     PartiesInfo,
     PropertyInfo,
     RealEstateDocumentAnalysis,
+    RentalContractAnalysis,
+    RentalContractInfo,
+    RentalFinancialInfo,
+    RentalPartiesAndPropertyInfo,
+    RentalRiskTerms,
     ReturnInfo,
     RiskTerms,
 )
 from backend.FraudDetection.rules import (
     evaluate_document,
+    evaluate_employment_contract,
     evaluate_investment_contract,
     evaluate_real_estate,
+    evaluate_rental_contract,
 )
 
 
@@ -394,6 +406,264 @@ class TestInvestmentContractRules(unittest.TestCase):
             rule_ids,
             {"IC-P01", "IC-P02", "IC-R02", "IC-R05", "IC-K01", "IC-K07", "IC-K08"},
         )
+
+
+def _base_employment_contract(**overrides):
+    doc = {
+        "contract": {
+            "contract_type": "Hợp đồng lao động",
+            "signed_date": "2026-11-23",
+            "start_date": "2026-12-01",
+            "end_date": "2027-12-01",
+            "probation_days": 60,
+        },
+        "parties": {
+            "employer_name": "Công ty TNHH Công Nghệ Minh Quang",
+            "employer_tax_id": "0109876543",
+            "employee_name": "Nguyễn Thị B",
+            "job_title": "Nhân viên kinh doanh",
+            "work_location": "Quận 1, TP.HCM",
+        },
+        "compensation": {
+            "base_salary_vnd": 12000000,
+            "probation_salary_pct": 85.0,
+            "payment_schedule": "Ngày 05 hàng tháng",
+            "kpi_or_commission_terms": "Thưởng 3% doanh số vượt chỉ tiêu",
+            "upfront_fee_vnd": 0,
+            "upfront_fee_purpose": None,
+        },
+        "risk_terms": {
+            "retains_original_documents": False,
+            "training_repayment_clause": None,
+            "early_termination_penalty": None,
+            "notice_period_days": 30,
+            "non_compete_terms": None,
+        },
+        "risk_findings": [],
+        "missing_information": [],
+    }
+    for key, val in overrides.items():
+        if isinstance(val, dict) and isinstance(doc.get(key), dict):
+            doc[key].update(val)
+        else:
+            doc[key] = val
+    return doc
+
+
+def _base_rental_contract(**overrides):
+    doc = {
+        "contract": {
+            "contract_type": "Hợp đồng thuê phòng trọ",
+            "signed_date": "2026-11-23",
+            "start_date": "2026-12-01",
+            "end_date": "2027-12-01",
+            "duration_months": 12,
+        },
+        "parties_and_property": {
+            "landlord_name": "Trần Văn C",
+            "tenant_name": "Lê Thị D",
+            "payment_recipient_name": "Trần Văn C",
+            "property_address": "Số 18 ngõ 45 Cầu Giấy, Hà Nội",
+            "room_or_unit_code": "P302",
+            "area_m2": 25.0,
+            "landlord_ownership_proof": "GCN QSH nhà ở số AB123456",
+        },
+        "financials": {
+            "monthly_rent_vnd": 4000000,
+            "deposit_vnd": 4000000,
+            "payment_cycle_months": 1,
+            "electricity_rate_vnd_per_kwh": 3800,
+            "water_rate_vnd": 100000,
+            "water_pricing_unit": "per_person",
+            "other_service_fees": "Internet 100.000đ/tháng",
+            "rent_increase_terms": "Cố định trong suốt 12 tháng",
+        },
+        "risk_terms": {
+            "deposit_return_conditions": "Hoàn trả 100% tiền cọc trong 7 ngày sau khi bàn giao phòng",
+            "early_termination_penalty": "Báo trước 30 ngày để nhận lại tiền cọc",
+            "notice_period_days": 30,
+            "unilateral_eviction_terms": None,
+            "repair_responsibility": "Chủ nhà chịu chi phí sửa chữa hư hỏng kết cấu",
+            "sublease_allowed": False,
+        },
+        "risk_findings": [],
+        "missing_information": [],
+    }
+    for key, val in overrides.items():
+        if isinstance(val, dict) and isinstance(doc.get(key), dict):
+            doc[key].update(val)
+        else:
+            doc[key] = val
+    return doc
+
+
+class TestEmploymentContractRules(unittest.TestCase):
+    def test_clean_employment_contract_is_safe(self):
+        result = evaluate_document(_base_employment_contract())
+        self.assertEqual(result["pipeline_type"], "employment_contract")
+        self.assertEqual(result["verdict"], "SAFE")
+        self.assertEqual(result["risk_score"], 0)
+        self.assertEqual(result["triggered_rules"], [])
+
+    def test_upfront_fee_triggers_critical_override_and_dedup(self):
+        doc = _base_employment_contract(
+            compensation={
+                "upfront_fee_vnd": 1500000,
+                "upfront_fee_purpose": "Phí đồng phục và kích hoạt tài khoản nhận việc",
+            },
+            risk_findings=[
+                {
+                    "severity": "high",
+                    "description": "Yêu cầu ứng viên nộp tiền trước cho phí đồng phục và kích hoạt.",
+                    "evidence": "Đóng trước 1.500.000 VNĐ",
+                    "requires_verification": True,
+                }
+            ],
+        )
+        result = evaluate_employment_contract(doc)
+        rule_ids = {r["rule_id"] for r in result["triggered_rules"]}
+        self.assertEqual(rule_ids, {"EMP-F01"})
+        self.assertEqual(result["verdict"], "CRITICAL")
+        self.assertGreaterEqual(result["risk_score"], 80)
+        self.assertFalse(result["llm_risk_findings"][0]["counted_in_score"])
+
+    def test_retain_original_documents_and_harsh_termination_penalty(self):
+        doc = _base_employment_contract(
+            parties={"employer_name": None},
+            risk_terms={
+                "retains_original_documents": True,
+                "early_termination_penalty": "Nghỉ việc trước hạn bị phạt tiền 10.000.000 VNĐ và tịch thu toàn bộ lương.",
+            },
+        )
+        result = evaluate_employment_contract(doc)
+        rule_ids = {r["rule_id"] for r in result["triggered_rules"]}
+        self.assertEqual(rule_ids, {"EMP-L01", "EMP-R01", "EMP-P01"})
+        self.assertEqual(result["verdict"], "CRITICAL")
+
+    def test_conflicting_salary_null_and_probation_violations(self):
+        doc = _base_employment_contract(
+            contract={"probation_days": 90},
+            compensation={
+                "base_salary_vnd": None,
+                "probation_salary_pct": 70.0,
+            },
+            risk_findings=[
+                {
+                    "severity": "high",
+                    "description": "Mâu thuẫn mức lương cơ bản giữa Điều 2 (8 triệu) và Điều 5 (5 triệu).",
+                    "evidence": "Điều 2: 8.000.000đ; Điều 5: 5.000.000đ",
+                    "requires_verification": False,
+                }
+            ],
+        )
+        result = evaluate_employment_contract(doc)
+        rule_ids = {r["rule_id"] for r in result["triggered_rules"]}
+        self.assertEqual(rule_ids, {"EMP-C01", "EMP-C02", "EMP-L02"})
+        self.assertEqual(result["verdict"], "HIGH")
+        self.assertFalse(result["llm_risk_findings"][0]["counted_in_score"])
+
+    def test_employment_dataclass_input(self):
+        dc = EmploymentContractAnalysis(
+            contract=EmploymentContractInfo(
+                contract_type="Hợp đồng cộng tác viên",
+                probation_days=30,
+            ),
+            parties=EmploymentPartiesInfo(
+                employer_name="Công ty ABC",
+                employee_name="Nguyễn Văn E",
+            ),
+            compensation=CompensationAndFeeInfo(
+                base_salary_vnd=0,
+                probation_salary_pct=85.0,
+                upfront_fee_vnd=500000,
+                upfront_fee_purpose="Cọc nhận hàng gia công",
+            ),
+            risk_terms=EmploymentRiskTerms(retains_original_documents=True),
+        )
+        result = evaluate_document(dc)
+        self.assertEqual(result["pipeline_type"], "employment_contract")
+        rule_ids = {r["rule_id"] for r in result["triggered_rules"]}
+        self.assertEqual(rule_ids, {"EMP-F01", "EMP-L01", "EMP-C01"})
+        self.assertEqual(result["verdict"], "CRITICAL")
+
+
+class TestRentalContractRules(unittest.TestCase):
+    def test_clean_rental_contract_is_safe(self):
+        result = evaluate_document(_base_rental_contract())
+        self.assertEqual(result["pipeline_type"], "rental_contract")
+        self.assertEqual(result["verdict"], "SAFE")
+        self.assertEqual(result["risk_score"], 0)
+        self.assertEqual(result["triggered_rules"], [])
+
+    def test_high_deposit_and_excessive_electricity_rate(self):
+        doc = _base_rental_contract(
+            financials={
+                "monthly_rent_vnd": 3000000,
+                "deposit_vnd": 12000000,
+                "electricity_rate_vnd_per_kwh": 5500,
+            },
+            risk_terms={"deposit_return_conditions": None},
+            risk_findings=[
+                {
+                    "severity": "medium",
+                    "description": "Giá điện 5.500đ/kWh cao bất thường.",
+                    "evidence": "Điện 5.500đ/kWh",
+                    "requires_verification": False,
+                }
+            ],
+        )
+        result = evaluate_rental_contract(doc)
+        rule_ids = {r["rule_id"] for r in result["triggered_rules"]}
+        self.assertEqual(rule_ids, {"RNT-F02", "RNT-F03", "RNT-R01"})
+        self.assertEqual(result["verdict"], "HIGH")
+        self.assertFalse(result["llm_risk_findings"][0]["counted_in_score"])
+
+    def test_conflicting_rent_third_party_recipient_and_unilateral_eviction(self):
+        doc = _base_rental_contract(
+            parties_and_property={
+                "landlord_name": "Ông Nguyễn Văn X",
+                "tenant_name": None,
+                "payment_recipient_name": "Bà Trần Thị Y",
+            },
+            financials={
+                "monthly_rent_vnd": None,
+                "deposit_vnd": 5000000,
+                "electricity_rate_vnd_per_kwh": None,
+            },
+            risk_terms={
+                "unilateral_eviction_terms": "Chủ nhà có quyền đơn phương lấy lại phòng bất cứ lúc nào mà không bồi thường cọc.",
+            },
+        )
+        result = evaluate_rental_contract(doc)
+        rule_ids = {r["rule_id"] for r in result["triggered_rules"]}
+        self.assertEqual(rule_ids, {"RNT-P01", "RNT-P02", "RNT-F01", "RNT-F03", "RNT-R02"})
+        self.assertEqual(result["verdict"], "CRITICAL")
+
+    def test_rental_dataclass_input(self):
+        dc = RentalContractAnalysis(
+            contract=RentalContractInfo(
+                contract_type="Hợp đồng thuê căn hộ",
+                duration_months=12,
+            ),
+            parties_and_property=RentalPartiesAndPropertyInfo(
+                landlord_name="Chủ nhà A",
+                tenant_name="Người thuê B",
+                payment_recipient_name="Chủ nhà A",
+                property_address="Quận 7, TP.HCM",
+            ),
+            financials=RentalFinancialInfo(
+                monthly_rent_vnd=8000000,
+                deposit_vnd=8000000,
+                electricity_rate_vnd_per_kwh=3500,
+                water_pricing_unit="per_m3",
+            ),
+            risk_terms=RentalRiskTerms(
+                deposit_return_conditions="Trả đủ cọc sau khi thanh toán hết điện nước",
+            ),
+        )
+        result = evaluate_document(dc)
+        self.assertEqual(result["pipeline_type"], "rental_contract")
+        self.assertEqual(result["verdict"], "SAFE")
 
 
 if __name__ == "__main__":
