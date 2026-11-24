@@ -7,7 +7,9 @@ from typing import Any
 from dotenv import load_dotenv
 import httpx
 
+from backend.FraudDetection.rules.engine import evaluate_employment_contract
 from backend.document_extractor.ocr_llm import OCR_API_BASE_URL, OCR_DEFAULT_MODEL
+from backend.document_extractor.pipeline._company_verification import verify_summary_company
 from backend.document_extractor.pipeline._ocr_fallback import extract_contract_file_text
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -153,6 +155,8 @@ class EmploymentContractPipeline:
         timeout: float = 120.0,
         reasoning_effort: str | None = None,
         prompt_path: str | Path | None = None,
+        verify_company: bool = False,
+        web_search: Any = None,
     ) -> None:
         self.api_key = api_key or os.getenv("OCR_API_KEY") or os.getenv("LLM_API_KEY")
         if not self.api_key:
@@ -162,17 +166,31 @@ class EmploymentContractPipeline:
         self.api_url = f"{self.base_url}/chat/completions"
         self.timeout = timeout
         self.reasoning_effort = reasoning_effort
+        self.verify_company = verify_company
+        self.web_search = web_search
         self.prompt = Path(prompt_path or _PROMPT_PATH).read_text(encoding="utf-8").strip()
 
-    async def analyze_with_details(self, contract_text: str) -> dict[str, Any]:
+    async def analyze_with_details(
+        self,
+        contract_text: str,
+        *,
+        verify_company: bool | None = None,
+    ) -> dict[str, Any]:
+        should_verify = self.verify_company if verify_company is None else verify_company
         text = contract_text.strip()
         if not text:
-            return {
-                "summary": _normalize_summary({}),
+            summary = _normalize_summary({})
+            details: dict[str, Any] = {
+                "summary": summary,
                 "latency_s": 0.0,
                 "usage": None,
                 "model": self.model,
             }
+            if should_verify:
+                details["company_verification"] = None
+                details["company_verification_latency_s"] = 0.0
+                details["fraud_evaluation"] = evaluate_employment_contract(summary)
+            return details
 
         payload: dict[str, Any] = {
             "model": self.model,
@@ -211,16 +229,42 @@ class EmploymentContractPipeline:
         if not isinstance(parsed, dict):
             raise ValueError("Employment contract analysis must be a JSON object")
 
-        return {
-            "summary": _normalize_summary(parsed),
+        summary = _normalize_summary(parsed)
+        details = {
+            "summary": summary,
             "latency_s": latency_s,
             "usage": data.get("usage"),
             "model": data.get("model", self.model),
         }
+        if should_verify:
+            verify_start = time.perf_counter()
+            company_verification = await verify_summary_company(
+                summary, "employment_contract", web_search=self.web_search
+            )
+            details["company_verification"] = company_verification
+            details["company_verification_latency_s"] = time.perf_counter() - verify_start
+            details["fraud_evaluation"] = evaluate_employment_contract(
+                summary, company_verification=company_verification
+            )
+        return details
 
     async def analyze(self, contract_text: str) -> dict[str, Any]:
-        details = await self.analyze_with_details(contract_text)
+        details = await self.analyze_with_details(contract_text, verify_company=False)
         return details["summary"]
+
+    async def analyze_file_with_details(
+        self,
+        file_path: str | Path,
+        *,
+        verify_company: bool | None = None,
+    ) -> dict[str, Any]:
+        text = await extract_contract_file_text(
+            file_path,
+            ocr_model=self.model,
+            ocr_base_url=self.base_url,
+            timeout=self.timeout,
+        )
+        return await self.analyze_with_details(text, verify_company=verify_company)
 
     async def analyze_file(self, file_path: str | Path) -> dict[str, Any]:
         text = await extract_contract_file_text(

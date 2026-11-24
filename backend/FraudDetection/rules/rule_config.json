@@ -8,9 +8,23 @@
     },
     "max_score": 100,
     "critical_override_min_score": 80,
+    "high_override_min_score": 40,
     "critical_override_rule_ids": [
       "IC-R01",
-      "EMP-F01"
+      "EMP-F01",
+      "EXT-S01"
+    ],
+    "direct_red_flag_rule_ids": [
+      "RE-L01",
+      "RE-I05",
+      "IC-P03",
+      "EMP-L01",
+      "EMP-R01",
+      "RNT-P02",
+      "RNT-R02",
+      "EXT-E01",
+      "EXT-E02",
+      "EXT-S02"
     ],
     "core_conflict_high_count_override": 2,
     "core_conflict_rule_ids": [

@@ -688,5 +688,53 @@ class TestRentalContractRules(unittest.TestCase):
         self.assertEqual(result["verdict"], "SAFE")
 
 
+class TestBalancedHighOverride(unittest.TestCase):
+    def test_single_missing_info_high_stays_medium(self):
+        doc = _base_investment_contract(parties={"counterparty_tax_id": None})
+        result = evaluate_investment_contract(doc)
+        self.assertEqual([r["rule_id"] for r in result["triggered_rules"]], ["IC-P02"])
+        self.assertEqual(result["risk_score"], 25)
+        self.assertEqual(result["verdict"], "MEDIUM")
+
+    def test_single_llm_high_finding_stays_medium(self):
+        doc = _base_employment_contract(
+            risk_findings=[
+                {
+                    "severity": "high",
+                    "description": "Điều khoản thưởng KPI chưa lượng hóa cụ thể.",
+                    "evidence": "Thưởng theo đánh giá nội bộ.",
+                    "requires_verification": True,
+                }
+            ]
+        )
+        result = evaluate_employment_contract(doc)
+        self.assertEqual(result["triggered_rules"], [])
+        self.assertEqual(result["risk_score"], 25)
+        self.assertEqual(result["verdict"], "MEDIUM")
+
+    def test_single_direct_red_flag_escalates_to_high(self):
+        emp_doc = _base_employment_contract(risk_terms={"retains_original_documents": True})
+        emp_res = evaluate_employment_contract(emp_doc)
+        self.assertEqual([r["rule_id"] for r in emp_res["triggered_rules"]], ["EMP-L01"])
+        self.assertEqual(emp_res["risk_score"], 40)
+        self.assertEqual(emp_res["verdict"], "HIGH")
+
+        rent_doc = _base_rental_contract(
+            parties_and_property={"payment_recipient_name": "Bên Thứ Ba Thu Hộ"}
+        )
+        rent_res = evaluate_rental_contract(rent_doc)
+        self.assertEqual([r["rule_id"] for r in rent_res["triggered_rules"]], ["RNT-P02"])
+        self.assertEqual(rent_res["risk_score"], 40)
+        self.assertEqual(rent_res["verdict"], "HIGH")
+
+        inv_doc = _base_investment_contract(
+            parties={"payment_recipient_name": "Cá Nhân Nhận Hộ"}
+        )
+        inv_res = evaluate_investment_contract(inv_doc)
+        self.assertEqual([r["rule_id"] for r in inv_res["triggered_rules"]], ["IC-P03"])
+        self.assertEqual(inv_res["risk_score"], 40)
+        self.assertEqual(inv_res["verdict"], "HIGH")
+
+
 if __name__ == "__main__":
     unittest.main()
