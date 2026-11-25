@@ -144,6 +144,10 @@ class WebSearch:
         print("[WebSearch] usage:", data.get("usage"))
         return data["choices"][0]["message"]["content"]
 
+    async def search_query(self, prompt: str) -> str:
+        """Send a custom search prompt through the configured provider."""
+        return await self._request(prompt)
+
     async def search(self) -> str:
         today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date().isoformat()
         prompt = (
