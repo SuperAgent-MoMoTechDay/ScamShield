@@ -13,11 +13,19 @@ DEFAULT_DATA_DIR = Path(__file__).resolve().parent / "data"
 DEFAULT_FUNDAMENTALS_PATH = DEFAULT_DATA_DIR / "vn50_fundamentals.json"
 DEFAULT_OHLCV_PATH = DEFAULT_DATA_DIR / "vn50_ohlcv.parquet"
 DEFAULT_METADATA_PATH = DEFAULT_DATA_DIR / "snapshot_metadata.json"
+DEFAULT_SCORECARDS_PATH = DEFAULT_DATA_DIR / "vn50_scorecards.json"
 
 
 @lru_cache(maxsize=4)
 def load_fundamentals(path: Path = DEFAULT_FUNDAMENTALS_PATH) -> Dict[str, Any]:
     """Load the full VN50 fundamentals snapshot JSON."""
+    with Path(path).open("r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@lru_cache(maxsize=4)
+def load_scorecards(path: Path = DEFAULT_SCORECARDS_PATH) -> Dict[str, Any]:
+    """Load precomputed VN50 Fundamental Scorecards JSON."""
     with Path(path).open("r", encoding="utf-8") as f:
         return json.load(f)
 
@@ -45,6 +53,16 @@ def get_symbol_fundamentals(symbol: str, path: Path = DEFAULT_FUNDAMENTALS_PATH)
     if sym not in stocks:
         raise KeyError(f"Symbol '{sym}' not found in fundamentals snapshot.")
     return stocks[sym]
+
+
+def get_symbol_scorecard(symbol: str, path: Path = DEFAULT_SCORECARDS_PATH) -> Dict[str, Any]:
+    """Return precomputed Fundamental Scorecard dict for a single VN50 ticker."""
+    sym = symbol.strip().upper()
+    doc = load_scorecards(path)
+    cards = doc.get("scorecards") or {}
+    if sym not in cards:
+        raise KeyError(f"Symbol '{sym}' not found in scorecards snapshot.")
+    return cards[sym]
 
 
 def get_symbol_ohlcv(symbol: str, path: Path = DEFAULT_OHLCV_PATH) -> pd.DataFrame:

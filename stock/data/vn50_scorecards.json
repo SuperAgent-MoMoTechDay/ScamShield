@@ -1,0 +1,5404 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_ict": "2026-11-25T11:50:01.536725+07:00",
+  "as_of_date": "2026-11-23",
+  "source_snapshot": "vn50_fundamentals.json",
+  "symbol_count": 50,
+  "scoring_weights": {
+    "valuation_max": 25,
+    "profitability_max": 25,
+    "growth_max": 25,
+    "safety_max": 25,
+    "overall_max": 100
+  },
+  "regime_fallback_medians": {
+    "BANK": {
+      "median_pe": 6.88,
+      "median_pb": 1.17
+    },
+    "CORPORATE": {
+      "median_pe": 10.02,
+      "median_pb": 1.33
+    },
+    "SECURITIES": {
+      "median_pe": 13.88,
+      "median_pb": 1.4
+    }
+  },
+  "ranking": [
+    {
+      "rank": 1,
+      "symbol": "DCM",
+      "sector_vi": "Hóa chất & Phân bón",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 93.4,
+      "grade": "A",
+      "valuation_score": 21.9,
+      "profitability_score": 22.6,
+      "growth_score": 24.7,
+      "safety_score": 24.2
+    },
+    {
+      "rank": 2,
+      "symbol": "GMD",
+      "sector_vi": "Hàng không & Vận tải",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 91.5,
+      "grade": "A",
+      "valuation_score": 21.0,
+      "profitability_score": 22.5,
+      "growth_score": 24.8,
+      "safety_score": 23.2
+    },
+    {
+      "rank": 3,
+      "symbol": "BSR",
+      "sector_vi": "Dầu khí & Năng lượng",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 91.5,
+      "grade": "A",
+      "valuation_score": 21.1,
+      "profitability_score": 23.4,
+      "growth_score": 24.2,
+      "safety_score": 22.8
+    },
+    {
+      "rank": 4,
+      "symbol": "VNM",
+      "sector_vi": "Thực phẩm & Đồ uống",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 89.2,
+      "grade": "A",
+      "valuation_score": 20.6,
+      "profitability_score": 23.8,
+      "growth_score": 21.3,
+      "safety_score": 23.5
+    },
+    {
+      "rank": 5,
+      "symbol": "HAH",
+      "sector_vi": "Hàng không & Vận tải",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 89.0,
+      "grade": "A",
+      "valuation_score": 25.0,
+      "profitability_score": 24.9,
+      "growth_score": 16.9,
+      "safety_score": 22.2
+    },
+    {
+      "rank": 6,
+      "symbol": "CTG",
+      "sector_vi": "Ngân hàng",
+      "accounting_regime": "BANK",
+      "overall_score": 86.2,
+      "grade": "A",
+      "valuation_score": 22.6,
+      "profitability_score": 19.3,
+      "growth_score": 23.4,
+      "safety_score": 20.9
+    },
+    {
+      "rank": 7,
+      "symbol": "FPT",
+      "sector_vi": "Công nghệ thông tin",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 86.1,
+      "grade": "A",
+      "valuation_score": 25.0,
+      "profitability_score": 24.0,
+      "growth_score": 17.3,
+      "safety_score": 19.8
+    },
+    {
+      "rank": 8,
+      "symbol": "MBB",
+      "sector_vi": "Ngân hàng",
+      "accounting_regime": "BANK",
+      "overall_score": 84.8,
+      "grade": "A",
+      "valuation_score": 20.9,
+      "profitability_score": 23.3,
+      "growth_score": 24.6,
+      "safety_score": 16.0
+    },
+    {
+      "rank": 9,
+      "symbol": "MWG",
+      "sector_vi": "Bán lẻ",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 84.7,
+      "grade": "A",
+      "valuation_score": 23.8,
+      "profitability_score": 19.9,
+      "growth_score": 25.0,
+      "safety_score": 16.0
+    },
+    {
+      "rank": 10,
+      "symbol": "VHM",
+      "sector_vi": "Bất động sản",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 84.6,
+      "grade": "A",
+      "valuation_score": 17.4,
+      "profitability_score": 23.4,
+      "growth_score": 25.0,
+      "safety_score": 18.8
+    },
+    {
+      "rank": 11,
+      "symbol": "HPG",
+      "sector_vi": "Thép",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 84.6,
+      "grade": "A",
+      "valuation_score": 21.6,
+      "profitability_score": 19.7,
+      "growth_score": 25.0,
+      "safety_score": 18.3
+    },
+    {
+      "rank": 12,
+      "symbol": "QNS",
+      "sector_vi": "Thực phẩm & Đồ uống",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 83.3,
+      "grade": "A",
+      "valuation_score": 20.8,
+      "profitability_score": 21.1,
+      "growth_score": 16.4,
+      "safety_score": 25.0
+    },
+    {
+      "rank": 13,
+      "symbol": "GAS",
+      "sector_vi": "Dầu khí & Năng lượng",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 82.8,
+      "grade": "A",
+      "valuation_score": 16.7,
+      "profitability_score": 20.3,
+      "growth_score": 22.0,
+      "safety_score": 23.8
+    },
+    {
+      "rank": 14,
+      "symbol": "VCB",
+      "sector_vi": "Ngân hàng",
+      "accounting_regime": "BANK",
+      "overall_score": 81.6,
+      "grade": "A",
+      "valuation_score": 18.8,
+      "profitability_score": 18.2,
+      "growth_score": 19.6,
+      "safety_score": 25.0
+    },
+    {
+      "rank": 15,
+      "symbol": "TCB",
+      "sector_vi": "Ngân hàng",
+      "accounting_regime": "BANK",
+      "overall_score": 79.9,
+      "grade": "B+",
+      "valuation_score": 17.0,
+      "profitability_score": 19.7,
+      "growth_score": 23.1,
+      "safety_score": 20.1
+    },
+    {
+      "rank": 16,
+      "symbol": "POW",
+      "sector_vi": "Điện & Hạ tầng",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 79.3,
+      "grade": "B+",
+      "valuation_score": 22.1,
+      "profitability_score": 17.9,
+      "growth_score": 25.0,
+      "safety_score": 14.3
+    },
+    {
+      "rank": 17,
+      "symbol": "DPM",
+      "sector_vi": "Hóa chất & Phân bón",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 78.2,
+      "grade": "B+",
+      "valuation_score": 22.1,
+      "profitability_score": 14.7,
+      "growth_score": 16.5,
+      "safety_score": 24.9
+    },
+    {
+      "rank": 18,
+      "symbol": "PVS",
+      "sector_vi": "Dầu khí & Năng lượng",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 76.7,
+      "grade": "B+",
+      "valuation_score": 24.0,
+      "profitability_score": 11.8,
+      "growth_score": 18.7,
+      "safety_score": 22.2
+    },
+    {
+      "rank": 19,
+      "symbol": "SAB",
+      "sector_vi": "Thực phẩm & Đồ uống",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 76.1,
+      "grade": "B+",
+      "valuation_score": 17.4,
+      "profitability_score": 23.1,
+      "growth_score": 11.0,
+      "safety_score": 24.6
+    },
+    {
+      "rank": 20,
+      "symbol": "REE",
+      "sector_vi": "Điện & Hạ tầng",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 76.0,
+      "grade": "B+",
+      "valuation_score": 17.4,
+      "profitability_score": 16.7,
+      "growth_score": 18.2,
+      "safety_score": 23.7
+    },
+    {
+      "rank": 21,
+      "symbol": "ANV",
+      "sector_vi": "Thủy sản",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 75.5,
+      "grade": "B+",
+      "valuation_score": 24.1,
+      "profitability_score": 20.0,
+      "growth_score": 11.6,
+      "safety_score": 19.8
+    },
+    {
+      "rank": 22,
+      "symbol": "MSN",
+      "sector_vi": "Thực phẩm & Đồ uống",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 74.2,
+      "grade": "B+",
+      "valuation_score": 23.6,
+      "profitability_score": 19.9,
+      "growth_score": 25.0,
+      "safety_score": 5.7
+    },
+    {
+      "rank": 23,
+      "symbol": "SSI",
+      "sector_vi": "Chứng khoán",
+      "accounting_regime": "SECURITIES",
+      "overall_score": 74.0,
+      "grade": "B+",
+      "valuation_score": 20.1,
+      "profitability_score": 19.0,
+      "growth_score": 13.8,
+      "safety_score": 21.1
+    },
+    {
+      "rank": 24,
+      "symbol": "VND",
+      "sector_vi": "Chứng khoán",
+      "accounting_regime": "SECURITIES",
+      "overall_score": 73.8,
+      "grade": "B+",
+      "valuation_score": 22.5,
+      "profitability_score": 17.1,
+      "growth_score": 10.0,
+      "safety_score": 24.2
+    },
+    {
+      "rank": 25,
+      "symbol": "DIG",
+      "sector_vi": "Bất động sản",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 72.4,
+      "grade": "B+",
+      "valuation_score": 25.0,
+      "profitability_score": 8.2,
+      "growth_score": 14.5,
+      "safety_score": 24.7
+    },
+    {
+      "rank": 26,
+      "symbol": "VPB",
+      "sector_vi": "Ngân hàng",
+      "accounting_regime": "BANK",
+      "overall_score": 71.3,
+      "grade": "B+",
+      "valuation_score": 21.3,
+      "profitability_score": 20.8,
+      "growth_score": 22.8,
+      "safety_score": 6.4
+    },
+    {
+      "rank": 27,
+      "symbol": "PC1",
+      "sector_vi": "Điện & Hạ tầng",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 70.4,
+      "grade": "B+",
+      "valuation_score": 23.1,
+      "profitability_score": 15.5,
+      "growth_score": 14.5,
+      "safety_score": 17.3
+    },
+    {
+      "rank": 28,
+      "symbol": "PLX",
+      "sector_vi": "Dầu khí & Năng lượng",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 68.9,
+      "grade": "B+",
+      "valuation_score": 22.1,
+      "profitability_score": 9.9,
+      "growth_score": 24.2,
+      "safety_score": 12.7
+    },
+    {
+      "rank": 29,
+      "symbol": "BID",
+      "sector_vi": "Ngân hàng",
+      "accounting_regime": "BANK",
+      "overall_score": 68.5,
+      "grade": "B+",
+      "valuation_score": 22.7,
+      "profitability_score": 12.2,
+      "growth_score": 22.6,
+      "safety_score": 11.0
+    },
+    {
+      "rank": 30,
+      "symbol": "KDH",
+      "sector_vi": "Bất động sản",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 68.4,
+      "grade": "B+",
+      "valuation_score": 24.6,
+      "profitability_score": 12.6,
+      "growth_score": 11.2,
+      "safety_score": 20.0
+    },
+    {
+      "rank": 31,
+      "symbol": "DGC",
+      "sector_vi": "Hóa chất & Phân bón",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 66.7,
+      "grade": "B",
+      "valuation_score": 24.9,
+      "profitability_score": 17.6,
+      "growth_score": 1.2,
+      "safety_score": 23.0
+    },
+    {
+      "rank": 32,
+      "symbol": "ACB",
+      "sector_vi": "Ngân hàng",
+      "accounting_regime": "BANK",
+      "overall_score": 66.3,
+      "grade": "B",
+      "valuation_score": 17.6,
+      "profitability_score": 16.4,
+      "growth_score": 12.7,
+      "safety_score": 19.6
+    },
+    {
+      "rank": 33,
+      "symbol": "CMG",
+      "sector_vi": "Công nghệ thông tin",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 64.6,
+      "grade": "B",
+      "valuation_score": 25.0,
+      "profitability_score": 9.2,
+      "growth_score": 12.2,
+      "safety_score": 18.2
+    },
+    {
+      "rank": 34,
+      "symbol": "DHG",
+      "sector_vi": "Dược phẩm",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 64.5,
+      "grade": "B",
+      "valuation_score": 11.3,
+      "profitability_score": 22.6,
+      "growth_score": 7.0,
+      "safety_score": 23.6
+    },
+    {
+      "rank": 35,
+      "symbol": "KDC",
+      "sector_vi": "Thực phẩm & Đồ uống",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 61.2,
+      "grade": "B",
+      "valuation_score": 15.4,
+      "profitability_score": 11.5,
+      "growth_score": 20.1,
+      "safety_score": 14.2
+    },
+    {
+      "rank": 36,
+      "symbol": "FRT",
+      "sector_vi": "Bán lẻ",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 58.7,
+      "grade": "B",
+      "valuation_score": 14.0,
+      "profitability_score": 15.3,
+      "growth_score": 25.0,
+      "safety_score": 4.4
+    },
+    {
+      "rank": 37,
+      "symbol": "VIC",
+      "sector_vi": "Bất động sản",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 58.0,
+      "grade": "B",
+      "valuation_score": 3.6,
+      "profitability_score": 16.4,
+      "growth_score": 24.2,
+      "safety_score": 13.8
+    },
+    {
+      "rank": 38,
+      "symbol": "PNJ",
+      "sector_vi": "Bán lẻ",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 57.7,
+      "grade": "B",
+      "valuation_score": 25.0,
+      "profitability_score": 12.1,
+      "growth_score": 5.8,
+      "safety_score": 14.8
+    },
+    {
+      "rank": 39,
+      "symbol": "PVD",
+      "sector_vi": "Dầu khí & Năng lượng",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 56.7,
+      "grade": "B",
+      "valuation_score": 16.0,
+      "profitability_score": 5.0,
+      "growth_score": 12.4,
+      "safety_score": 23.3
+    },
+    {
+      "rank": 40,
+      "symbol": "VHC",
+      "sector_vi": "Thủy sản",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 55.9,
+      "grade": "B",
+      "valuation_score": 16.0,
+      "profitability_score": 15.2,
+      "growth_score": 3.8,
+      "safety_score": 20.9
+    },
+    {
+      "rank": 41,
+      "symbol": "VCI",
+      "sector_vi": "Chứng khoán",
+      "accounting_regime": "SECURITIES",
+      "overall_score": 54.1,
+      "grade": "C",
+      "valuation_score": 14.0,
+      "profitability_score": 13.2,
+      "growth_score": 15.7,
+      "safety_score": 11.2
+    },
+    {
+      "rank": 42,
+      "symbol": "KBC",
+      "sector_vi": "Bất động sản",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 52.6,
+      "grade": "C",
+      "valuation_score": 14.0,
+      "profitability_score": 9.7,
+      "growth_score": 20.7,
+      "safety_score": 8.2
+    },
+    {
+      "rank": 43,
+      "symbol": "NVL",
+      "sector_vi": "Bất động sản",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 52.0,
+      "grade": "C",
+      "valuation_score": 14.0,
+      "profitability_score": 13.8,
+      "growth_score": 15.3,
+      "safety_score": 8.9
+    },
+    {
+      "rank": 44,
+      "symbol": "HCM",
+      "sector_vi": "Chứng khoán",
+      "accounting_regime": "SECURITIES",
+      "overall_score": 50.4,
+      "grade": "C",
+      "valuation_score": 9.9,
+      "profitability_score": 10.9,
+      "growth_score": 10.3,
+      "safety_score": 19.3
+    },
+    {
+      "rank": 45,
+      "symbol": "NKG",
+      "sector_vi": "Thép",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 46.7,
+      "grade": "C",
+      "valuation_score": 12.3,
+      "profitability_score": 0.4,
+      "growth_score": 17.4,
+      "safety_score": 16.6
+    },
+    {
+      "rank": 46,
+      "symbol": "HSG",
+      "sector_vi": "Thép",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 46.6,
+      "grade": "C",
+      "valuation_score": 20.5,
+      "profitability_score": 2.9,
+      "growth_score": 7.1,
+      "safety_score": 16.1
+    },
+    {
+      "rank": 47,
+      "symbol": "HVN",
+      "sector_vi": "Hàng không & Vận tải",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 42.7,
+      "grade": "C",
+      "valuation_score": 5.4,
+      "profitability_score": 15.6,
+      "growth_score": 7.8,
+      "safety_score": 13.9
+    },
+    {
+      "rank": 48,
+      "symbol": "VJC",
+      "sector_vi": "Hàng không & Vận tải",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 40.8,
+      "grade": "C",
+      "valuation_score": 6.8,
+      "profitability_score": 4.1,
+      "growth_score": 21.9,
+      "safety_score": 8.0
+    },
+    {
+      "rank": 49,
+      "symbol": "DXG",
+      "sector_vi": "Bất động sản",
+      "accounting_regime": "CORPORATE",
+      "overall_score": 26.6,
+      "grade": "D",
+      "valuation_score": 7.8,
+      "profitability_score": 2.3,
+      "growth_score": 1.5,
+      "safety_score": 15.0
+    },
+    {
+      "rank": 50,
+      "symbol": "STB",
+      "sector_vi": "Ngân hàng",
+      "accounting_regime": "BANK",
+      "overall_score": 12.5,
+      "grade": "D",
+      "valuation_score": 1.8,
+      "profitability_score": 5.0,
+      "growth_score": 5.5,
+      "safety_score": 0.2
+    }
+  ],
+  "scorecards": {
+    "VCB": {
+      "symbol": "VCB",
+      "company_name_vi": "Ngân hàng Thương mại Cổ phần Ngoại thương Việt Nam",
+      "exchange": "HOSE",
+      "sector_vi": "Ngân hàng",
+      "sector_en": "Banks",
+      "accounting_regime": "BANK",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 50300.0,
+      "overall_score": 81.6,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 18.8,
+      "profitability_score": 18.2,
+      "growth_score": 19.6,
+      "safety_score": 25.0,
+      "key_ratios": {
+        "pe": 10.09,
+        "pb": 1.66,
+        "eps_ttm_vnd": 4985.98,
+        "roe_pct": 17.34,
+        "roa_pct": 1.61,
+        "net_profit_margin_pct": 45.16,
+        "debt_to_equity": null,
+        "current_ratio": null,
+        "revenue_yoy_pct": 40.88,
+        "revenue_ttm_yoy_pct": 30.12,
+        "net_profit_yoy_pct": 0.14,
+        "net_profit_ttm_yoy_pct": 18.65,
+        "cfo_ttm_vnd": 91395772000000.0,
+        "nim_pct": 2.9,
+        "npl_pct": 0.71,
+        "llr_pct": 243.17,
+        "cir_pct": 31.57,
+        "casa_pct": 33.07
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 10.09,
+          "pb": 1.66,
+          "sector_median_pe": 6.88,
+          "sector_median_pb": 1.17,
+          "hist_3y_median_pe": 14.91,
+          "hist_3y_median_pb": 2.55,
+          "blended_benchmark_pe": 10.89,
+          "blended_benchmark_pb": 1.86,
+          "pe_to_benchmark": 0.927,
+          "pb_to_benchmark": 0.892,
+          "pe_points": 10.29,
+          "pb_points": 8.54,
+          "raw_score": 18.83,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "BANK",
+          "roe_pct": 17.34,
+          "roa_pct": 1.61,
+          "nim_pct": 2.9,
+          "cir_pct": 31.57,
+          "casa_pct": 33.07,
+          "components": {
+            "roe_points": 7.17,
+            "roa_points": 3.74,
+            "nim_points": 4.12,
+            "cir_points": 1.18,
+            "casa_points": 2.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 40.88,
+          "revenue_ttm_yoy_pct": 30.12,
+          "net_profit_q_yoy_pct": 0.14,
+          "net_profit_ttm_yoy_pct": 18.65,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 2.42,
+            "net_profit_ttm_points": 7.16,
+            "revenue_points": 7.0,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "BANK",
+          "npl_pct": 0.71,
+          "llr_pct": 243.17,
+          "liabilities_to_equity": 9.571,
+          "components": {
+            "npl_points": 13.0,
+            "llr_points": 9.0,
+            "leverage_points": 2.96
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 14,
+      "rank_in_sector": 3,
+      "sector_size": 8
+    },
+    "BID": {
+      "symbol": "BID",
+      "company_name_vi": "Ngân hàng Thương mại Cổ phần Đầu tư và Phát triển Việt Nam",
+      "exchange": "HOSE",
+      "sector_vi": "Ngân hàng",
+      "sector_en": "Banks",
+      "accounting_regime": "BANK",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 30100.0,
+      "overall_score": 68.5,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 22.7,
+      "profitability_score": 12.2,
+      "growth_score": 22.6,
+      "safety_score": 11.0,
+      "key_ratios": {
+        "pe": 6.65,
+        "pb": 1.19,
+        "eps_ttm_vnd": 4452.64,
+        "roe_pct": 18.09,
+        "roa_pct": 1.01,
+        "net_profit_margin_pct": 35.48,
+        "debt_to_equity": null,
+        "current_ratio": null,
+        "revenue_yoy_pct": 9.7,
+        "revenue_ttm_yoy_pct": 11.5,
+        "net_profit_yoy_pct": 39.94,
+        "net_profit_ttm_yoy_pct": 31.39,
+        "cfo_ttm_vnd": 38616038000000.0,
+        "nim_pct": 2.1,
+        "npl_pct": 1.85,
+        "llr_pct": 73.43,
+        "cir_pct": 34.42,
+        "casa_pct": 20.61
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 6.65,
+          "pb": 1.19,
+          "sector_median_pe": 6.88,
+          "sector_median_pb": 1.17,
+          "hist_3y_median_pe": 10.68,
+          "hist_3y_median_pb": 1.79,
+          "blended_benchmark_pe": 8.78,
+          "blended_benchmark_pb": 1.48,
+          "pe_to_benchmark": 0.757,
+          "pb_to_benchmark": 0.804,
+          "pe_points": 13.07,
+          "pb_points": 9.67,
+          "raw_score": 22.73,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "BANK",
+          "roe_pct": 18.09,
+          "roa_pct": 1.01,
+          "nim_pct": 2.1,
+          "cir_pct": 34.42,
+          "casa_pct": 20.61,
+          "components": {
+            "roe_points": 7.54,
+            "roa_points": 1.79,
+            "nim_points": 1.13,
+            "cir_points": 0.84,
+            "casa_points": 0.86
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 9.7,
+          "revenue_ttm_yoy_pct": 11.5,
+          "net_profit_q_yoy_pct": 39.94,
+          "net_profit_ttm_yoy_pct": 31.39,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 8.59,
+            "revenue_points": 4.99,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "BANK",
+          "npl_pct": 1.85,
+          "llr_pct": 73.43,
+          "liabilities_to_equity": 16.207,
+          "components": {
+            "npl_points": 7.25,
+            "llr_points": 3.71,
+            "leverage_points": 0.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 29,
+      "rank_in_sector": 6,
+      "sector_size": 8
+    },
+    "CTG": {
+      "symbol": "CTG",
+      "company_name_vi": "Ngân hàng Thương mại Cổ phần Công thương Việt Nam",
+      "exchange": "HOSE",
+      "sector_vi": "Ngân hàng",
+      "sector_en": "Banks",
+      "accounting_regime": "BANK",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 30350.0,
+      "overall_score": 86.2,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 22.6,
+      "profitability_score": 19.3,
+      "growth_score": 23.4,
+      "safety_score": 20.9,
+      "key_ratios": {
+        "pe": 5.54,
+        "pb": 1.14,
+        "eps_ttm_vnd": 5479.48,
+        "roe_pct": 21.94,
+        "roa_pct": 1.47,
+        "net_profit_margin_pct": 41.09,
+        "debt_to_equity": null,
+        "current_ratio": null,
+        "revenue_yoy_pct": 27.35,
+        "revenue_ttm_yoy_pct": 21.62,
+        "net_profit_yoy_pct": 28.24,
+        "net_profit_ttm_yoy_pct": 27.67,
+        "cfo_ttm_vnd": 69241063000000.0,
+        "nim_pct": 2.81,
+        "npl_pct": 1.2,
+        "llr_pct": 160.4,
+        "cir_pct": 25.08,
+        "casa_pct": 23.38
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 5.54,
+          "pb": 1.14,
+          "sector_median_pe": 6.88,
+          "sector_median_pb": 1.17,
+          "hist_3y_median_pe": 8.84,
+          "hist_3y_median_pb": 1.42,
+          "blended_benchmark_pe": 7.86,
+          "blended_benchmark_pb": 1.29,
+          "pe_to_benchmark": 0.705,
+          "pb_to_benchmark": 0.884,
+          "pe_points": 13.92,
+          "pb_points": 8.64,
+          "raw_score": 22.56,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "BANK",
+          "roe_pct": 21.94,
+          "roa_pct": 1.47,
+          "nim_pct": 2.81,
+          "cir_pct": 25.08,
+          "casa_pct": 23.38,
+          "components": {
+            "roe_points": 9.0,
+            "roa_points": 3.4,
+            "nim_points": 3.79,
+            "cir_points": 1.99,
+            "casa_points": 1.14
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 27.35,
+          "revenue_ttm_yoy_pct": 21.62,
+          "net_profit_q_yoy_pct": 28.24,
+          "net_profit_ttm_yoy_pct": 27.67,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 5.49,
+            "net_profit_ttm_points": 8.18,
+            "revenue_points": 6.74,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "BANK",
+          "npl_pct": 1.2,
+          "llr_pct": 160.4,
+          "liabilities_to_equity": 13.228,
+          "components": {
+            "npl_points": 11.25,
+            "llr_points": 8.41,
+            "leverage_points": 1.19
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 6,
+      "rank_in_sector": 1,
+      "sector_size": 8
+    },
+    "TCB": {
+      "symbol": "TCB",
+      "company_name_vi": "Ngân hàng Thương mại Cổ phần Kỹ thương Việt Nam",
+      "exchange": "HOSE",
+      "sector_vi": "Ngân hàng",
+      "sector_en": "Banks",
+      "accounting_regime": "BANK",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 20750.0,
+      "overall_score": 79.9,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 17.0,
+      "profitability_score": 19.7,
+      "growth_score": 23.1,
+      "safety_score": 20.1,
+      "key_ratios": {
+        "pe": 7.7,
+        "pb": 1.18,
+        "eps_ttm_vnd": 2694.39,
+        "roe_pct": 15.22,
+        "roa_pct": 2.3,
+        "net_profit_margin_pct": 47.73,
+        "debt_to_equity": null,
+        "current_ratio": null,
+        "revenue_yoy_pct": 16.47,
+        "revenue_ttm_yoy_pct": 24.61,
+        "net_profit_yoy_pct": 23.73,
+        "net_profit_ttm_yoy_pct": 30.26,
+        "cfo_ttm_vnd": 30124692000000.0,
+        "nim_pct": 3.65,
+        "npl_pct": 1.27,
+        "llr_pct": 107.1,
+        "cir_pct": 31.92,
+        "casa_pct": 32.53
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 7.7,
+          "pb": 1.18,
+          "sector_median_pe": 6.88,
+          "sector_median_pb": 1.17,
+          "hist_3y_median_pe": 8.69,
+          "hist_3y_median_pb": 1.29,
+          "blended_benchmark_pe": 7.79,
+          "blended_benchmark_pb": 1.23,
+          "pe_to_benchmark": 0.988,
+          "pb_to_benchmark": 0.959,
+          "pe_points": 9.3,
+          "pb_points": 7.68,
+          "raw_score": 16.97,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "BANK",
+          "roe_pct": 15.22,
+          "roa_pct": 2.3,
+          "nim_pct": 3.65,
+          "cir_pct": 31.92,
+          "casa_pct": 32.53,
+          "components": {
+            "roe_points": 5.99,
+            "roa_points": 5.0,
+            "nim_points": 5.58,
+            "cir_points": 1.13,
+            "casa_points": 2.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 16.47,
+          "revenue_ttm_yoy_pct": 24.61,
+          "net_profit_q_yoy_pct": 23.73,
+          "net_profit_ttm_yoy_pct": 30.26,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 5.15,
+            "net_profit_ttm_points": 8.47,
+            "revenue_points": 6.48,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "BANK",
+          "npl_pct": 1.27,
+          "llr_pct": 107.1,
+          "liabilities_to_equity": 5.68,
+          "components": {
+            "npl_points": 10.84,
+            "llr_points": 6.23,
+            "leverage_points": 3.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 15,
+      "rank_in_sector": 4,
+      "sector_size": 8
+    },
+    "MBB": {
+      "symbol": "MBB",
+      "company_name_vi": "Ngân hàng Thương mại Cổ phần Quân đội",
+      "exchange": "HOSE",
+      "sector_vi": "Ngân hàng",
+      "sector_en": "Banks",
+      "accounting_regime": "BANK",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 18100.0,
+      "overall_score": 84.8,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 20.9,
+      "profitability_score": 23.3,
+      "growth_score": 24.6,
+      "safety_score": 16.0,
+      "key_ratios": {
+        "pe": 5.16,
+        "pb": 1.16,
+        "eps_ttm_vnd": 3232.44,
+        "roe_pct": 21.25,
+        "roa_pct": 1.92,
+        "net_profit_margin_pct": 41.47,
+        "debt_to_equity": null,
+        "current_ratio": null,
+        "revenue_yoy_pct": 35.23,
+        "revenue_ttm_yoy_pct": 21.25,
+        "net_profit_yoy_pct": 44.31,
+        "net_profit_ttm_yoy_pct": 33.93,
+        "cfo_ttm_vnd": 60170909000000.0,
+        "nim_pct": 3.92,
+        "npl_pct": 1.67,
+        "llr_pct": 84.67,
+        "cir_pct": 26.17,
+        "casa_pct": 34.24
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 5.16,
+          "pb": 1.16,
+          "sector_median_pe": 6.88,
+          "sector_median_pb": 1.17,
+          "hist_3y_median_pe": 6.29,
+          "hist_3y_median_pb": 1.38,
+          "blended_benchmark_pe": 6.58,
+          "blended_benchmark_pb": 1.27,
+          "pe_to_benchmark": 0.784,
+          "pb_to_benchmark": 0.913,
+          "pe_points": 12.63,
+          "pb_points": 8.27,
+          "raw_score": 20.89,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "BANK",
+          "roe_pct": 21.25,
+          "roa_pct": 1.92,
+          "nim_pct": 3.92,
+          "cir_pct": 26.17,
+          "casa_pct": 34.24,
+          "components": {
+            "roe_points": 9.0,
+            "roa_points": 4.4,
+            "nim_points": 6.03,
+            "cir_points": 1.85,
+            "casa_points": 2.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 35.23,
+          "revenue_ttm_yoy_pct": 21.25,
+          "net_profit_q_yoy_pct": 44.31,
+          "net_profit_ttm_yoy_pct": 33.93,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 8.88,
+            "revenue_points": 6.71,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "BANK",
+          "npl_pct": 1.67,
+          "llr_pct": 84.67,
+          "liabilities_to_equity": 10.197,
+          "components": {
+            "npl_points": 8.41,
+            "llr_points": 4.96,
+            "leverage_points": 2.65
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 8,
+      "rank_in_sector": 2,
+      "sector_size": 8
+    },
+    "ACB": {
+      "symbol": "ACB",
+      "company_name_vi": "Ngân hàng Thương mại Cổ phần Á Châu",
+      "exchange": "HOSE",
+      "sector_vi": "Ngân hàng",
+      "sector_en": "Banks",
+      "accounting_regime": "BANK",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 19750.0,
+      "overall_score": 66.3,
+      "grade": "B",
+      "rating_vi": "Trung tính - Khá",
+      "valuation_score": 17.6,
+      "profitability_score": 16.4,
+      "growth_score": 12.7,
+      "safety_score": 19.6,
+      "key_ratios": {
+        "pe": 7.12,
+        "pb": 1.1,
+        "eps_ttm_vnd": 2773.13,
+        "roe_pct": 16.23,
+        "roa_pct": 1.52,
+        "net_profit_margin_pct": 44.52,
+        "debt_to_equity": null,
+        "current_ratio": null,
+        "revenue_yoy_pct": 18.05,
+        "revenue_ttm_yoy_pct": 5.86,
+        "net_profit_yoy_pct": 9.77,
+        "net_profit_ttm_yoy_pct": -7.41,
+        "cfo_ttm_vnd": 3658918000000.0,
+        "nim_pct": 2.92,
+        "npl_pct": 1.19,
+        "llr_pct": 90.94,
+        "cir_pct": 31.17,
+        "casa_pct": 19.94
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 7.12,
+          "pb": 1.1,
+          "sector_median_pe": 6.88,
+          "sector_median_pb": 1.17,
+          "hist_3y_median_pe": 7.09,
+          "hist_3y_median_pb": 1.36,
+          "blended_benchmark_pe": 6.98,
+          "blended_benchmark_pb": 1.27,
+          "pe_to_benchmark": 1.02,
+          "pb_to_benchmark": 0.866,
+          "pe_points": 8.78,
+          "pb_points": 8.87,
+          "raw_score": 17.65,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "BANK",
+          "roe_pct": 16.23,
+          "roa_pct": 1.52,
+          "nim_pct": 2.92,
+          "cir_pct": 31.17,
+          "casa_pct": 19.94,
+          "components": {
+            "roe_points": 6.62,
+            "roa_points": 3.54,
+            "nim_points": 4.2,
+            "cir_points": 1.23,
+            "casa_points": 0.79
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 18.05,
+          "revenue_ttm_yoy_pct": 5.86,
+          "net_profit_q_yoy_pct": 9.77,
+          "net_profit_ttm_yoy_pct": -7.41,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 3.77,
+            "net_profit_ttm_points": 2.53,
+            "revenue_points": 4.88,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "BANK",
+          "npl_pct": 1.19,
+          "llr_pct": 90.94,
+          "liabilities_to_equity": 9.618,
+          "components": {
+            "npl_points": 11.31,
+            "llr_points": 5.33,
+            "leverage_points": 2.94
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 32,
+      "rank_in_sector": 7,
+      "sector_size": 8
+    },
+    "VPB": {
+      "symbol": "VPB",
+      "company_name_vi": "Ngân hàng Thương mại Cổ phần Việt Nam Thịnh Vượng",
+      "exchange": "HOSE",
+      "sector_vi": "Ngân hàng",
+      "sector_en": "Banks",
+      "accounting_regime": "BANK",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 20450.0,
+      "overall_score": 71.3,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 21.3,
+      "profitability_score": 20.8,
+      "growth_score": 22.8,
+      "safety_score": 6.4,
+      "key_ratios": {
+        "pe": 6.56,
+        "pb": 1.09,
+        "eps_ttm_vnd": 3118.41,
+        "roe_pct": 16.45,
+        "roa_pct": 2.17,
+        "net_profit_margin_pct": 35.48,
+        "debt_to_equity": null,
+        "current_ratio": null,
+        "revenue_yoy_pct": 9.66,
+        "revenue_ttm_yoy_pct": 25.77,
+        "net_profit_yoy_pct": 18.8,
+        "net_profit_ttm_yoy_pct": 51.01,
+        "cfo_ttm_vnd": 63315381000000.0,
+        "nim_pct": 5.09,
+        "npl_pct": 3.12,
+        "llr_pct": 53.99,
+        "cir_pct": 21.77,
+        "casa_pct": 13.61
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 6.56,
+          "pb": 1.09,
+          "sector_median_pe": 6.88,
+          "sector_median_pb": 1.17,
+          "hist_3y_median_pe": 10.59,
+          "hist_3y_median_pb": 1.19,
+          "blended_benchmark_pe": 8.73,
+          "blended_benchmark_pb": 1.18,
+          "pe_to_benchmark": 0.751,
+          "pb_to_benchmark": 0.924,
+          "pe_points": 13.17,
+          "pb_points": 8.13,
+          "raw_score": 21.29,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "BANK",
+          "roe_pct": 16.45,
+          "roa_pct": 2.17,
+          "nim_pct": 5.09,
+          "cir_pct": 21.77,
+          "casa_pct": 13.61,
+          "components": {
+            "roe_points": 6.72,
+            "roa_points": 4.94,
+            "nim_points": 7.0,
+            "cir_points": 2.0,
+            "casa_points": 0.16
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 9.66,
+          "revenue_ttm_yoy_pct": 25.77,
+          "net_profit_q_yoy_pct": 18.8,
+          "net_profit_ttm_yoy_pct": 51.01,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 4.79,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 6.05,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "BANK",
+          "npl_pct": 3.12,
+          "llr_pct": 53.99,
+          "liabilities_to_equity": 7.051,
+          "components": {
+            "npl_points": 1.84,
+            "llr_points": 1.55,
+            "leverage_points": 3.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 26,
+      "rank_in_sector": 5,
+      "sector_size": 8
+    },
+    "STB": {
+      "symbol": "STB",
+      "company_name_vi": "Ngân hàng Thương mại Cổ phần Sài Gòn Tài Lộc",
+      "exchange": "HOSE",
+      "sector_vi": "Ngân hàng",
+      "sector_en": "Banks",
+      "accounting_regime": "BANK",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 69700.0,
+      "overall_score": 12.5,
+      "grade": "D",
+      "rating_vi": "Rủi ro cao",
+      "valuation_score": 1.8,
+      "profitability_score": 5.0,
+      "growth_score": 5.5,
+      "safety_score": 0.2,
+      "key_ratios": {
+        "pe": 86.15,
+        "pb": 2.05,
+        "eps_ttm_vnd": 809.09,
+        "roe_pct": 2.46,
+        "roa_pct": 0.16,
+        "net_profit_margin_pct": 4.3,
+        "debt_to_equity": null,
+        "current_ratio": null,
+        "revenue_yoy_pct": 17.16,
+        "revenue_ttm_yoy_pct": 11.7,
+        "net_profit_yoy_pct": -53.58,
+        "net_profit_ttm_yoy_pct": -87.59,
+        "cfo_ttm_vnd": 74990355000000.0,
+        "nim_pct": 2.48,
+        "npl_pct": 7.33,
+        "llr_pct": 34.83,
+        "cir_pct": 27.36,
+        "casa_pct": 19.3
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 86.15,
+          "pb": 2.05,
+          "sector_median_pe": 6.88,
+          "sector_median_pb": 1.17,
+          "hist_3y_median_pe": 8.3,
+          "hist_3y_median_pb": 1.59,
+          "blended_benchmark_pe": 7.59,
+          "blended_benchmark_pb": 1.38,
+          "pe_to_benchmark": 11.35,
+          "pb_to_benchmark": 1.486,
+          "pe_points": 0.0,
+          "pb_points": 1.82,
+          "raw_score": 1.82,
+          "valuation_label": "EXPENSIVE"
+        },
+        "profitability": {
+          "regime": "BANK",
+          "roe_pct": 2.46,
+          "roa_pct": 0.16,
+          "nim_pct": 2.48,
+          "cir_pct": 27.36,
+          "casa_pct": 19.3,
+          "components": {
+            "roe_points": 0.0,
+            "roa_points": 0.0,
+            "nim_points": 2.55,
+            "cir_points": 1.71,
+            "casa_points": 0.73
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 17.16,
+          "revenue_ttm_yoy_pct": 11.7,
+          "net_profit_q_yoy_pct": -53.58,
+          "net_profit_ttm_yoy_pct": -87.59,
+          "consistent_positive_quarters_last_4": 0,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 0.0,
+            "revenue_points": 5.51,
+            "consistency_points": 0.0
+          }
+        },
+        "safety": {
+          "regime": "BANK",
+          "npl_pct": 7.33,
+          "llr_pct": 34.83,
+          "liabilities_to_equity": 15.487,
+          "components": {
+            "npl_points": 0.0,
+            "llr_points": 0.0,
+            "leverage_points": 0.22
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 50,
+      "rank_in_sector": 8,
+      "sector_size": 8
+    },
+    "FPT": {
+      "symbol": "FPT",
+      "company_name_vi": "Công ty Cổ phần FPT",
+      "exchange": "HOSE",
+      "sector_vi": "Công nghệ thông tin",
+      "sector_en": "Technology",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 46850.0,
+      "overall_score": 86.1,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 25.0,
+      "profitability_score": 24.0,
+      "growth_score": 17.3,
+      "safety_score": 19.8,
+      "key_ratios": {
+        "pe": 8.55,
+        "pb": 2.06,
+        "eps_ttm_vnd": 5455.51,
+        "roe_pct": 26.02,
+        "roa_pct": 13.46,
+        "net_profit_margin_pct": 17.88,
+        "debt_to_equity": 0.377,
+        "current_ratio": 1.65,
+        "revenue_yoy_pct": -20.05,
+        "revenue_ttm_yoy_pct": -10.74,
+        "net_profit_yoy_pct": 11.84,
+        "net_profit_ttm_yoy_pct": 14.8,
+        "cfo_ttm_vnd": 5060428466417.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 8.55,
+          "pb": 2.06,
+          "sector_median_pe": 9.21,
+          "sector_median_pb": 1.6,
+          "hist_3y_median_pe": 20.25,
+          "hist_3y_median_pb": 5.24,
+          "blended_benchmark_pe": 14.73,
+          "blended_benchmark_pb": 3.42,
+          "pe_to_benchmark": 0.58,
+          "pb_to_benchmark": 0.602,
+          "pe_points": 14.0,
+          "pb_points": 11.0,
+          "raw_score": 25.0,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 26.02,
+          "roa_pct": 13.46,
+          "net_profit_margin_pct": 17.88,
+          "components": {
+            "roe_points": 12.0,
+            "roa_points": 6.81,
+            "net_margin_points": 5.18
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -20.05,
+          "revenue_ttm_yoy_pct": -10.74,
+          "net_profit_q_yoy_pct": 11.84,
+          "net_profit_ttm_yoy_pct": 14.8,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 4.06,
+            "net_profit_ttm_points": 6.71,
+            "revenue_points": 3.5,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.377,
+          "current_ratio": 1.65,
+          "cfo_ttm_vnd": 5060428466417.0,
+          "cfo_to_net_profit_ttm": 0.49,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 9.36,
+            "cfo_quality_points": 6.46,
+            "current_ratio_points": 4.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [
+        "DECONSOLIDATION_GUARD: Doanh thu giảm nhưng LNST mẹ tăng >10% cả Quý & TTM kèm mở rộng biên LN -> giữ sàn điểm Doanh thu 3.5/7."
+      ],
+      "rank_vn50": 7,
+      "rank_in_sector": 1,
+      "sector_size": 2
+    },
+    "CMG": {
+      "symbol": "CMG",
+      "company_name_vi": "Công ty Cổ phần Tập đoàn Công nghệ CMC",
+      "exchange": "HOSE",
+      "sector_vi": "Công nghệ thông tin",
+      "sector_en": "Technology",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 16650.0,
+      "overall_score": 64.6,
+      "grade": "B",
+      "rating_vi": "Trung tính - Khá",
+      "valuation_score": 25.0,
+      "profitability_score": 9.2,
+      "growth_score": 12.2,
+      "safety_score": 18.2,
+      "key_ratios": {
+        "pe": 9.87,
+        "pb": 1.15,
+        "eps_ttm_vnd": 1686.94,
+        "roe_pct": 11.94,
+        "roa_pct": 3.71,
+        "net_profit_margin_pct": 5.12,
+        "debt_to_equity": 0.901,
+        "current_ratio": 1.35,
+        "revenue_yoy_pct": 6.58,
+        "revenue_ttm_yoy_pct": 11.09,
+        "net_profit_yoy_pct": -1.17,
+        "net_profit_ttm_yoy_pct": 0.56,
+        "cfo_ttm_vnd": 668317073787.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 9.87,
+          "pb": 1.15,
+          "sector_median_pe": 9.21,
+          "sector_median_pb": 1.6,
+          "hist_3y_median_pe": 22.25,
+          "hist_3y_median_pb": 2.65,
+          "blended_benchmark_pe": 15.73,
+          "blended_benchmark_pb": 2.12,
+          "pe_to_benchmark": 0.627,
+          "pb_to_benchmark": 0.542,
+          "pe_points": 14.0,
+          "pb_points": 11.0,
+          "raw_score": 25.0,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 11.94,
+          "roa_pct": 3.71,
+          "net_profit_margin_pct": 5.12,
+          "components": {
+            "roe_points": 5.96,
+            "roa_points": 2.03,
+            "net_margin_points": 1.25
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 6.58,
+          "revenue_ttm_yoy_pct": 11.09,
+          "net_profit_q_yoy_pct": -1.17,
+          "net_profit_ttm_yoy_pct": 0.56,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 2.29,
+            "net_profit_ttm_points": 3.72,
+            "revenue_points": 4.67,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.901,
+          "current_ratio": 1.35,
+          "cfo_ttm_vnd": 668317073787.0,
+          "cfo_to_net_profit_ttm": 1.7,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 5.24,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 3.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 33,
+      "rank_in_sector": 2,
+      "sector_size": 2
+    },
+    "VIC": {
+      "symbol": "VIC",
+      "company_name_vi": "Tập đoàn Vingroup - Công ty CP",
+      "exchange": "HOSE",
+      "sector_vi": "Bất động sản",
+      "sector_en": "Real Estate",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 245700.0,
+      "overall_score": 58.0,
+      "grade": "B",
+      "rating_vi": "Trung tính - Khá",
+      "valuation_score": 3.6,
+      "profitability_score": 16.4,
+      "growth_score": 24.2,
+      "safety_score": 13.8,
+      "key_ratios": {
+        "pe": 44.21,
+        "pb": 9.87,
+        "eps_ttm_vnd": 5541.48,
+        "roe_pct": 26.06,
+        "roa_pct": 3.29,
+        "net_profit_margin_pct": 8.82,
+        "debt_to_equity": 1.65,
+        "current_ratio": 1.26,
+        "revenue_yoy_pct": 284.77,
+        "revenue_ttm_yoy_pct": 130.96,
+        "net_profit_yoy_pct": 3391.83,
+        "net_profit_ttm_yoy_pct": 384.91,
+        "cfo_ttm_vnd": 147084935000000.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 44.21,
+          "pb": 9.87,
+          "sector_median_pe": 12.73,
+          "sector_median_pb": 0.96,
+          "hist_3y_median_pe": 53.14,
+          "hist_3y_median_pb": 4.33,
+          "blended_benchmark_pe": 32.94,
+          "blended_benchmark_pb": 2.65,
+          "pe_to_benchmark": 1.342,
+          "pb_to_benchmark": 3.725,
+          "pe_points": 3.63,
+          "pb_points": 0.0,
+          "raw_score": 3.63,
+          "valuation_label": "EXPENSIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 26.06,
+          "roa_pct": 3.29,
+          "net_profit_margin_pct": 8.82,
+          "components": {
+            "roe_points": 12.0,
+            "roa_points": 1.72,
+            "net_margin_points": 2.73
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 284.77,
+          "revenue_ttm_yoy_pct": 130.96,
+          "net_profit_q_yoy_pct": 3391.83,
+          "net_profit_ttm_yoy_pct": 384.91,
+          "consistent_positive_quarters_last_4": 3,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 7.0,
+            "consistency_points": 2.25
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 1.65,
+          "current_ratio": 1.26,
+          "cfo_ttm_vnd": 147084935000000.0,
+          "cfo_to_net_profit_ttm": 3.42,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 1.05,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 2.7
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 37,
+      "rank_in_sector": 4,
+      "sector_size": 7
+    },
+    "VHM": {
+      "symbol": "VHM",
+      "company_name_vi": "Công ty Cổ phần Vinhomes",
+      "exchange": "HOSE",
+      "sector_vi": "Bất động sản",
+      "sector_en": "Real Estate",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 61500.0,
+      "overall_score": 84.6,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 17.4,
+      "profitability_score": 23.4,
+      "growth_score": 25.0,
+      "safety_score": 18.8,
+      "key_ratios": {
+        "pe": 5.11,
+        "pb": 1.76,
+        "eps_ttm_vnd": 12038.66,
+        "roe_pct": 37.65,
+        "roa_pct": 9.61,
+        "net_profit_margin_pct": 33.82,
+        "debt_to_equity": 0.782,
+        "current_ratio": 1.26,
+        "revenue_yoy_pct": 419.88,
+        "revenue_ttm_yoy_pct": 264.96,
+        "net_profit_yoy_pct": 453.22,
+        "net_profit_ttm_yoy_pct": 272.62,
+        "cfo_ttm_vnd": 179350656000000.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 5.11,
+          "pb": 1.76,
+          "sector_median_pe": 12.73,
+          "sector_median_pb": 0.96,
+          "hist_3y_median_pe": 8.27,
+          "hist_3y_median_pb": 1.77,
+          "blended_benchmark_pe": 10.5,
+          "blended_benchmark_pb": 1.36,
+          "pe_to_benchmark": 0.487,
+          "pb_to_benchmark": 1.294,
+          "pe_points": 14.0,
+          "pb_points": 3.45,
+          "raw_score": 17.45,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 37.65,
+          "roa_pct": 9.61,
+          "net_profit_margin_pct": 33.82,
+          "components": {
+            "roe_points": 12.0,
+            "roa_points": 5.43,
+            "net_margin_points": 6.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 419.88,
+          "revenue_ttm_yoy_pct": 264.96,
+          "net_profit_q_yoy_pct": 453.22,
+          "net_profit_ttm_yoy_pct": 272.62,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 7.0,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.782,
+          "current_ratio": 1.26,
+          "cfo_ttm_vnd": 179350656000000.0,
+          "cfo_to_net_profit_ttm": 1.81,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 6.13,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 2.7
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 10,
+      "rank_in_sector": 1,
+      "sector_size": 7
+    },
+    "NVL": {
+      "symbol": "NVL",
+      "company_name_vi": "Công ty Cổ phần Tập đoàn Đầu tư Địa ốc No Va",
+      "exchange": "HOSE",
+      "sector_vi": "Bất động sản",
+      "sector_en": "Real Estate",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 9890.0,
+      "overall_score": 52.0,
+      "grade": "C",
+      "rating_vi": "Thận trọng",
+      "valuation_score": 14.0,
+      "profitability_score": 13.8,
+      "growth_score": 15.3,
+      "safety_score": 8.9,
+      "key_ratios": {
+        "pe": 3.93,
+        "pb": 0.55,
+        "eps_ttm_vnd": 1937.68,
+        "roe_pct": 13.1,
+        "roa_pct": 2.44,
+        "net_profit_margin_pct": 55.63,
+        "debt_to_equity": 1.092,
+        "current_ratio": 2.14,
+        "revenue_yoy_pct": 204.2,
+        "revenue_ttm_yoy_pct": 15.79,
+        "net_profit_yoy_pct": null,
+        "net_profit_ttm_yoy_pct": null,
+        "cfo_ttm_vnd": -2426849245696.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 3.93,
+          "pb": 0.55,
+          "sector_median_pe": 12.73,
+          "sector_median_pb": 0.96,
+          "hist_3y_median_pe": 19.79,
+          "hist_3y_median_pb": 0.68,
+          "blended_benchmark_pe": 16.26,
+          "blended_benchmark_pb": 0.82,
+          "pe_to_benchmark": 0.242,
+          "pb_to_benchmark": 0.671,
+          "pe_points": 14.0,
+          "pb_points": 11.0,
+          "raw_score": 25.0,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 13.1,
+          "roa_pct": 2.44,
+          "net_profit_margin_pct": 55.63,
+          "components": {
+            "roe_points": 6.73,
+            "roa_points": 1.08,
+            "net_margin_points": 6.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 204.2,
+          "revenue_ttm_yoy_pct": 15.79,
+          "net_profit_q_yoy_pct": null,
+          "net_profit_ttm_yoy_pct": null,
+          "consistent_positive_quarters_last_4": 0,
+          "components": {
+            "net_profit_q_points": 3.6,
+            "net_profit_ttm_points": 5.4,
+            "revenue_points": 6.29,
+            "consistency_points": 0.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 1.092,
+          "current_ratio": 2.14,
+          "cfo_ttm_vnd": -2426849245696.0,
+          "cfo_to_net_profit_ttm": null,
+          "consecutive_negative_cfo_quarters": 3,
+          "components": {
+            "debt_to_equity_points": 3.95,
+            "cfo_quality_points": 0.0,
+            "current_ratio_points": 4.92
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [
+        "VALUE_TRAP_CAP: Khóa trần điểm Định giá ở 14/25 (CFO_TTM âm kèm Nợ vay/VCSH > 1.0).",
+        "TURNAROUND_Q: Đảo chiều từ lỗ sang lãi theo quý (chấm trung tính-khá, tránh ảo giác nền âm).",
+        "TURNAROUND_TTM: Đảo chiều từ lỗ sang lãi 4 quý trượt (TTM)."
+      ],
+      "rank_vn50": 43,
+      "rank_in_sector": 6,
+      "sector_size": 7
+    },
+    "KDH": {
+      "symbol": "KDH",
+      "company_name_vi": "Công ty Cổ phần Đầu tư và Kinh doanh nhà Khang Điền",
+      "exchange": "HOSE",
+      "sector_vi": "Bất động sản",
+      "sector_en": "Real Estate",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 15350.0,
+      "overall_score": 68.4,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 24.6,
+      "profitability_score": 12.6,
+      "growth_score": 11.2,
+      "safety_score": 20.0,
+      "key_ratios": {
+        "pe": 11.17,
+        "pb": 1.01,
+        "eps_ttm_vnd": 1363.03,
+        "roe_pct": 9.09,
+        "roa_pct": 4.33,
+        "net_profit_margin_pct": 90.18,
+        "debt_to_equity": 0.882,
+        "current_ratio": 7.2,
+        "revenue_yoy_pct": -96.23,
+        "revenue_ttm_yoy_pct": -53.58,
+        "net_profit_yoy_pct": -25.5,
+        "net_profit_ttm_yoy_pct": 77.75,
+        "cfo_ttm_vnd": 1740615805000.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 11.17,
+          "pb": 1.01,
+          "sector_median_pe": 12.73,
+          "sector_median_pb": 0.96,
+          "hist_3y_median_pe": 34.37,
+          "hist_3y_median_pb": 1.81,
+          "blended_benchmark_pe": 23.55,
+          "blended_benchmark_pb": 1.39,
+          "pe_to_benchmark": 0.474,
+          "pb_to_benchmark": 0.727,
+          "pe_points": 14.0,
+          "pb_points": 10.65,
+          "raw_score": 24.65,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 9.09,
+          "roa_pct": 4.33,
+          "net_profit_margin_pct": 90.18,
+          "components": {
+            "roe_points": 4.06,
+            "roa_points": 2.5,
+            "net_margin_points": 6.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -96.23,
+          "revenue_ttm_yoy_pct": -53.58,
+          "net_profit_q_yoy_pct": -25.5,
+          "net_profit_ttm_yoy_pct": 77.75,
+          "consistent_positive_quarters_last_4": 3,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 0.0,
+            "consistency_points": 2.25
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.882,
+          "current_ratio": 7.2,
+          "cfo_ttm_vnd": 1740615805000.0,
+          "cfo_to_net_profit_ttm": 1.03,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 5.38,
+            "cfo_quality_points": 9.65,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 30,
+      "rank_in_sector": 3,
+      "sector_size": 7
+    },
+    "DIG": {
+      "symbol": "DIG",
+      "company_name_vi": "Tổng Công ty Cổ phần Đầu tư Phát triển Xây dựng",
+      "exchange": "HOSE",
+      "sector_vi": "Bất động sản",
+      "sector_en": "Real Estate",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 9880.0,
+      "overall_score": 72.4,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 25.0,
+      "profitability_score": 8.2,
+      "growth_score": 14.5,
+      "safety_score": 24.7,
+      "key_ratios": {
+        "pe": 12.73,
+        "pb": 0.82,
+        "eps_ttm_vnd": 748.8,
+        "roe_pct": 6.28,
+        "roa_pct": 3.28,
+        "net_profit_margin_pct": 13.5,
+        "debt_to_equity": 0.123,
+        "current_ratio": 1.98,
+        "revenue_yoy_pct": -43.15,
+        "revenue_ttm_yoy_pct": 102.58,
+        "net_profit_yoy_pct": -63.59,
+        "net_profit_ttm_yoy_pct": 85.33,
+        "cfo_ttm_vnd": 3732333514108.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 12.73,
+          "pb": 0.82,
+          "sector_median_pe": 12.73,
+          "sector_median_pb": 0.96,
+          "hist_3y_median_pe": 61.86,
+          "hist_3y_median_pb": 1.39,
+          "blended_benchmark_pe": 37.3,
+          "blended_benchmark_pb": 1.17,
+          "pe_to_benchmark": 0.341,
+          "pb_to_benchmark": 0.701,
+          "pe_points": 14.0,
+          "pb_points": 10.99,
+          "raw_score": 24.99,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 6.28,
+          "roa_pct": 3.28,
+          "net_profit_margin_pct": 13.5,
+          "components": {
+            "roe_points": 2.19,
+            "roa_points": 1.71,
+            "net_margin_points": 4.3
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -43.15,
+          "revenue_ttm_yoy_pct": 102.58,
+          "net_profit_q_yoy_pct": -63.59,
+          "net_profit_ttm_yoy_pct": 85.33,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 4.0,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.123,
+          "current_ratio": 1.98,
+          "cfo_ttm_vnd": 3732333514108.0,
+          "cfo_to_net_profit_ttm": 5.9,
+          "consecutive_negative_cfo_quarters": 1,
+          "components": {
+            "debt_to_equity_points": 10.0,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 4.72
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 25,
+      "rank_in_sector": 2,
+      "sector_size": 7
+    },
+    "DXG": {
+      "symbol": "DXG",
+      "company_name_vi": "Công ty Cổ phần Bluemarq Group",
+      "exchange": "HOSE",
+      "sector_vi": "Bất động sản",
+      "sector_en": "Real Estate",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 10850.0,
+      "overall_score": 26.6,
+      "grade": "D",
+      "rating_vi": "Rủi ro cao",
+      "valuation_score": 7.8,
+      "profitability_score": 2.3,
+      "growth_score": 1.5,
+      "safety_score": 15.0,
+      "key_ratios": {
+        "pe": 118.4,
+        "pb": 0.96,
+        "eps_ttm_vnd": 90.34,
+        "roe_pct": 0.8,
+        "roa_pct": 0.29,
+        "net_profit_margin_pct": 7.85,
+        "debt_to_equity": 0.264,
+        "current_ratio": 2.23,
+        "revenue_yoy_pct": -36.1,
+        "revenue_ttm_yoy_pct": -0.73,
+        "net_profit_yoy_pct": -83.58,
+        "net_profit_ttm_yoy_pct": -70.13,
+        "cfo_ttm_vnd": -666812360819.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 118.4,
+          "pb": 0.96,
+          "sector_median_pe": 12.73,
+          "sector_median_pb": 0.96,
+          "hist_3y_median_pe": 61.3,
+          "hist_3y_median_pb": 1.06,
+          "blended_benchmark_pe": 37.02,
+          "blended_benchmark_pb": 1.01,
+          "pe_to_benchmark": 3.198,
+          "pb_to_benchmark": 0.95,
+          "pe_points": 0.0,
+          "pb_points": 7.79,
+          "raw_score": 7.79,
+          "valuation_label": "EXPENSIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 0.8,
+          "roa_pct": 0.29,
+          "net_profit_margin_pct": 7.85,
+          "components": {
+            "roe_points": 0.0,
+            "roa_points": 0.0,
+            "net_margin_points": 2.34
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -36.1,
+          "revenue_ttm_yoy_pct": -0.73,
+          "net_profit_q_yoy_pct": -83.58,
+          "net_profit_ttm_yoy_pct": -70.13,
+          "consistent_positive_quarters_last_4": 0,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 0.0,
+            "revenue_points": 1.54,
+            "consistency_points": 0.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.264,
+          "current_ratio": 2.23,
+          "cfo_ttm_vnd": -666812360819.0,
+          "cfo_to_net_profit_ttm": null,
+          "consecutive_negative_cfo_quarters": 2,
+          "components": {
+            "debt_to_equity_points": 10.0,
+            "cfo_quality_points": 0.0,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 49,
+      "rank_in_sector": 7,
+      "sector_size": 7
+    },
+    "KBC": {
+      "symbol": "KBC",
+      "company_name_vi": "Tổng Công ty Phát triển Đô thị Kinh Bắc - CTCP",
+      "exchange": "HOSE",
+      "sector_vi": "Bất động sản",
+      "sector_en": "Real Estate",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 26500.0,
+      "overall_score": 52.6,
+      "grade": "C",
+      "rating_vi": "Thận trọng",
+      "valuation_score": 14.0,
+      "profitability_score": 9.7,
+      "growth_score": 20.7,
+      "safety_score": 8.2,
+      "key_ratios": {
+        "pe": 14.25,
+        "pb": 0.96,
+        "eps_ttm_vnd": 1859.25,
+        "roe_pct": 6.95,
+        "roa_pct": 2.4,
+        "net_profit_margin_pct": 27.26,
+        "debt_to_equity": 1.211,
+        "current_ratio": 4.52,
+        "revenue_yoy_pct": 136.57,
+        "revenue_ttm_yoy_pct": 18.86,
+        "net_profit_yoy_pct": 196.56,
+        "net_profit_ttm_yoy_pct": 14.77,
+        "cfo_ttm_vnd": -9394064020077.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 14.25,
+          "pb": 0.96,
+          "sector_median_pe": 12.73,
+          "sector_median_pb": 0.96,
+          "hist_3y_median_pe": 19.29,
+          "hist_3y_median_pb": 1.18,
+          "blended_benchmark_pe": 16.01,
+          "blended_benchmark_pb": 1.07,
+          "pe_to_benchmark": 0.89,
+          "pb_to_benchmark": 0.897,
+          "pe_points": 10.9,
+          "pb_points": 8.47,
+          "raw_score": 19.37,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 6.95,
+          "roa_pct": 2.4,
+          "net_profit_margin_pct": 27.26,
+          "components": {
+            "roe_points": 2.63,
+            "roa_points": 1.05,
+            "net_margin_points": 6.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 136.57,
+          "revenue_ttm_yoy_pct": 18.86,
+          "net_profit_q_yoy_pct": 196.56,
+          "net_profit_ttm_yoy_pct": 14.77,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 6.7,
+            "revenue_points": 6.53,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 1.211,
+          "current_ratio": 4.52,
+          "cfo_ttm_vnd": -9394064020077.0,
+          "cfo_to_net_profit_ttm": null,
+          "consecutive_negative_cfo_quarters": 10,
+          "components": {
+            "debt_to_equity_points": 3.23,
+            "cfo_quality_points": 0.0,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [
+        "VALUE_TRAP_CAP: Khóa trần điểm Định giá ở 14/25 (CFO_TTM âm kèm Nợ vay/VCSH > 1.0)."
+      ],
+      "rank_vn50": 42,
+      "rank_in_sector": 5,
+      "sector_size": 7
+    },
+    "MWG": {
+      "symbol": "MWG",
+      "company_name_vi": "Công ty Cổ phần Đầu tư Thế Giới Di Động",
+      "exchange": "HOSE",
+      "sector_vi": "Bán lẻ",
+      "sector_en": "Retail",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 70900.0,
+      "overall_score": 84.7,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 23.8,
+      "profitability_score": 19.9,
+      "growth_score": 25.0,
+      "safety_score": 16.0,
+      "key_ratios": {
+        "pe": 9.38,
+        "pb": 2.22,
+        "eps_ttm_vnd": 7576.09,
+        "roe_pct": 29.65,
+        "roa_pct": 11.76,
+        "net_profit_margin_pct": 6.16,
+        "debt_to_equity": 0.53,
+        "current_ratio": 1.83,
+        "revenue_yoy_pct": 32.02,
+        "revenue_ttm_yoy_pct": 28.32,
+        "net_profit_yoy_pct": 74.73,
+        "net_profit_ttm_yoy_pct": 92.36,
+        "cfo_ttm_vnd": 2431694915725.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 9.38,
+          "pb": 2.22,
+          "sector_median_pe": 9.38,
+          "sector_median_pb": 2.22,
+          "hist_3y_median_pe": 22.44,
+          "hist_3y_median_pb": 3.36,
+          "blended_benchmark_pe": 15.91,
+          "blended_benchmark_pb": 2.79,
+          "pe_to_benchmark": 0.59,
+          "pb_to_benchmark": 0.796,
+          "pe_points": 14.0,
+          "pb_points": 9.77,
+          "raw_score": 23.77,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 29.65,
+          "roa_pct": 11.76,
+          "net_profit_margin_pct": 6.16,
+          "components": {
+            "roe_points": 12.0,
+            "roa_points": 6.2,
+            "net_margin_points": 1.66
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 32.02,
+          "revenue_ttm_yoy_pct": 28.32,
+          "net_profit_q_yoy_pct": 74.73,
+          "net_profit_ttm_yoy_pct": 92.36,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 7.0,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.53,
+          "current_ratio": 1.83,
+          "cfo_ttm_vnd": 2431694915725.0,
+          "cfo_to_net_profit_ttm": 0.22,
+          "consecutive_negative_cfo_quarters": 1,
+          "components": {
+            "debt_to_equity_points": 8.08,
+            "cfo_quality_points": 5.38,
+            "current_ratio_points": 4.54
+          },
+          "filing_penalty": 2.0,
+          "has_restatement_or_adjustment": true,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [
+        "FILING_RESTATEMENT_PENALTY: Trừ 2.0đ An toàn do BCTC kỳ gần nhất có bản điều chỉnh/đính chính."
+      ],
+      "rank_vn50": 9,
+      "rank_in_sector": 1,
+      "sector_size": 3
+    },
+    "FRT": {
+      "symbol": "FRT",
+      "company_name_vi": "Công ty Cổ phần Bán lẻ Kỹ thuật số FPT",
+      "exchange": "HOSE",
+      "sector_vi": "Bán lẻ",
+      "sector_en": "Retail",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 148000.0,
+      "overall_score": 58.7,
+      "grade": "B",
+      "rating_vi": "Trung tính - Khá",
+      "valuation_score": 14.0,
+      "profitability_score": 15.3,
+      "growth_score": 25.0,
+      "safety_score": 4.4,
+      "key_ratios": {
+        "pe": 19.48,
+        "pb": 5.05,
+        "eps_ttm_vnd": 7598.23,
+        "roe_pct": 29.11,
+        "roa_pct": 5.05,
+        "net_profit_margin_pct": 2.74,
+        "debt_to_equity": 2.181,
+        "current_ratio": 1.19,
+        "revenue_yoy_pct": 33.72,
+        "revenue_ttm_yoy_pct": 32.69,
+        "net_profit_yoy_pct": 101.31,
+        "net_profit_ttm_yoy_pct": 120.4,
+        "cfo_ttm_vnd": -1153098527683.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 19.48,
+          "pb": 5.05,
+          "sector_median_pe": 9.38,
+          "sector_median_pb": 2.22,
+          "hist_3y_median_pe": 36.2,
+          "hist_3y_median_pb": 9.52,
+          "blended_benchmark_pe": 22.79,
+          "blended_benchmark_pb": 5.87,
+          "pe_to_benchmark": 0.855,
+          "pb_to_benchmark": 0.86,
+          "pe_points": 11.47,
+          "pb_points": 8.95,
+          "raw_score": 20.41,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 29.11,
+          "roa_pct": 5.05,
+          "net_profit_margin_pct": 2.74,
+          "components": {
+            "roe_points": 12.0,
+            "roa_points": 3.04,
+            "net_margin_points": 0.3
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 33.72,
+          "revenue_ttm_yoy_pct": 32.69,
+          "net_profit_q_yoy_pct": 101.31,
+          "net_profit_ttm_yoy_pct": 120.4,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 7.0,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 2.181,
+          "current_ratio": 1.19,
+          "cfo_ttm_vnd": -1153098527683.0,
+          "cfo_to_net_profit_ttm": null,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 0.0,
+            "cfo_quality_points": 2.0,
+            "current_ratio_points": 2.42
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [
+        "VALUE_TRAP_CAP: Khóa trần điểm Định giá ở 14/25 (CFO_TTM âm kèm Nợ vay/VCSH > 1.0)."
+      ],
+      "rank_vn50": 36,
+      "rank_in_sector": 2,
+      "sector_size": 3
+    },
+    "PNJ": {
+      "symbol": "PNJ",
+      "company_name_vi": "Công ty Cổ phần Vàng bạc Đá quý Phú Nhuận",
+      "exchange": "HOSE",
+      "sector_vi": "Bán lẻ",
+      "sector_en": "Retail",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 12600.0,
+      "overall_score": 57.7,
+      "grade": "B",
+      "rating_vi": "Trung tính - Khá",
+      "valuation_score": 25.0,
+      "profitability_score": 12.1,
+      "growth_score": 5.8,
+      "safety_score": 14.8,
+      "key_ratios": {
+        "pe": 3.82,
+        "pb": 0.49,
+        "eps_ttm_vnd": 3302.05,
+        "roe_pct": 12.45,
+        "roa_pct": 8.29,
+        "net_profit_margin_pct": 3.99,
+        "debt_to_equity": 0.327,
+        "current_ratio": 2.63,
+        "revenue_yoy_pct": -14.02,
+        "revenue_ttm_yoy_pct": 24.73,
+        "net_profit_yoy_pct": -151.82,
+        "net_profit_ttm_yoy_pct": -27.83,
+        "cfo_ttm_vnd": -2578025259625.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 3.82,
+          "pb": 0.49,
+          "sector_median_pe": 9.38,
+          "sector_median_pb": 2.22,
+          "hist_3y_median_pe": 14.1,
+          "hist_3y_median_pb": 2.67,
+          "blended_benchmark_pe": 11.74,
+          "blended_benchmark_pb": 2.45,
+          "pe_to_benchmark": 0.325,
+          "pb_to_benchmark": 0.2,
+          "pe_points": 14.0,
+          "pb_points": 11.0,
+          "raw_score": 25.0,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 12.45,
+          "roa_pct": 8.29,
+          "net_profit_margin_pct": 3.99,
+          "components": {
+            "roe_points": 6.3,
+            "roa_points": 4.96,
+            "net_margin_points": 0.8
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -14.02,
+          "revenue_ttm_yoy_pct": 24.73,
+          "net_profit_q_yoy_pct": -151.82,
+          "net_profit_ttm_yoy_pct": -27.83,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 0.0,
+            "revenue_points": 4.34,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.327,
+          "current_ratio": 2.63,
+          "cfo_ttm_vnd": -2578025259625.0,
+          "cfo_to_net_profit_ttm": null,
+          "consecutive_negative_cfo_quarters": 2,
+          "components": {
+            "debt_to_equity_points": 9.78,
+            "cfo_quality_points": 0.0,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 38,
+      "rank_in_sector": 3,
+      "sector_size": 3
+    },
+    "VNM": {
+      "symbol": "VNM",
+      "company_name_vi": "Công ty Cổ phần Sữa Việt Nam",
+      "exchange": "HOSE",
+      "sector_vi": "Thực phẩm & Đồ uống",
+      "sector_en": "Food & Beverage",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 52300.0,
+      "overall_score": 89.2,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 20.6,
+      "profitability_score": 23.8,
+      "growth_score": 21.3,
+      "safety_score": 23.5,
+      "key_ratios": {
+        "pe": 9.59,
+        "pb": 3.17,
+        "eps_ttm_vnd": 5454.8,
+        "roe_pct": 35.11,
+        "roa_pct": 20.35,
+        "net_profit_margin_pct": 16.22,
+        "debt_to_equity": 0.222,
+        "current_ratio": 2.11,
+        "revenue_yoy_pct": 8.92,
+        "revenue_ttm_yoy_pct": 13.54,
+        "net_profit_yoy_pct": 17.31,
+        "net_profit_ttm_yoy_pct": 31.14,
+        "cfo_ttm_vnd": 9484764412174.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 9.59,
+          "pb": 3.17,
+          "sector_median_pe": 11.07,
+          "sector_median_pb": 2.48,
+          "hist_3y_median_pe": 14.0,
+          "hist_3y_median_pb": 4.09,
+          "blended_benchmark_pe": 12.54,
+          "blended_benchmark_pb": 3.29,
+          "pe_to_benchmark": 0.765,
+          "pb_to_benchmark": 0.964,
+          "pe_points": 12.94,
+          "pb_points": 7.61,
+          "raw_score": 20.55,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 35.11,
+          "roa_pct": 20.35,
+          "net_profit_margin_pct": 16.22,
+          "components": {
+            "roe_points": 12.0,
+            "roa_points": 7.0,
+            "net_margin_points": 4.84
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 8.92,
+          "revenue_ttm_yoy_pct": 13.54,
+          "net_profit_q_yoy_pct": 17.31,
+          "net_profit_ttm_yoy_pct": 31.14,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 4.67,
+            "net_profit_ttm_points": 8.57,
+            "revenue_points": 5.1,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.222,
+          "current_ratio": 2.11,
+          "cfo_ttm_vnd": 9484764412174.0,
+          "cfo_to_net_profit_ttm": 0.83,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 10.0,
+            "cfo_quality_points": 8.65,
+            "current_ratio_points": 4.89
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 4,
+      "rank_in_sector": 1,
+      "sector_size": 5
+    },
+    "MSN": {
+      "symbol": "MSN",
+      "company_name_vi": "Công ty Cổ phần Tập đoàn Masan",
+      "exchange": "HOSE",
+      "sector_vi": "Thực phẩm & Đồ uống",
+      "sector_en": "Food & Beverage",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 69100.0,
+      "overall_score": 74.2,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 23.6,
+      "profitability_score": 19.9,
+      "growth_score": 25.0,
+      "safety_score": 5.7,
+      "key_ratios": {
+        "pe": 11.07,
+        "pb": 2.31,
+        "eps_ttm_vnd": 6516.01,
+        "roe_pct": 24.45,
+        "roa_pct": 6.88,
+        "net_profit_margin_pct": 11.23,
+        "debt_to_equity": 1.299,
+        "current_ratio": 0.81,
+        "revenue_yoy_pct": 74.74,
+        "revenue_ttm_yoy_pct": 38.59,
+        "net_profit_yoy_pct": 203.72,
+        "net_profit_ttm_yoy_pct": 186.16,
+        "cfo_ttm_vnd": 1272689000000.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 11.07,
+          "pb": 2.31,
+          "sector_median_pe": 11.07,
+          "sector_median_pb": 2.48,
+          "hist_3y_median_pe": 40.1,
+          "hist_3y_median_pb": 3.21,
+          "blended_benchmark_pe": 25.59,
+          "blended_benchmark_pb": 2.84,
+          "pe_to_benchmark": 0.433,
+          "pb_to_benchmark": 0.813,
+          "pe_points": 14.0,
+          "pb_points": 9.55,
+          "raw_score": 23.55,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 24.45,
+          "roa_pct": 6.88,
+          "net_profit_margin_pct": 11.23,
+          "components": {
+            "roe_points": 11.78,
+            "roa_points": 4.41,
+            "net_margin_points": 3.69
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 74.74,
+          "revenue_ttm_yoy_pct": 38.59,
+          "net_profit_q_yoy_pct": 203.72,
+          "net_profit_ttm_yoy_pct": 186.16,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 7.0,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 1.299,
+          "current_ratio": 0.81,
+          "cfo_ttm_vnd": 1272689000000.0,
+          "cfo_to_net_profit_ttm": 0.13,
+          "consecutive_negative_cfo_quarters": 2,
+          "components": {
+            "debt_to_equity_points": 2.71,
+            "cfo_quality_points": 3.02,
+            "current_ratio_points": 0.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 22,
+      "rank_in_sector": 4,
+      "sector_size": 5
+    },
+    "SAB": {
+      "symbol": "SAB",
+      "company_name_vi": "Tổng Công ty Cổ phần Bia - Rượu - Nước Giải khát Sài Gòn",
+      "exchange": "HOSE",
+      "sector_vi": "Thực phẩm & Đồ uống",
+      "sector_en": "Food & Beverage",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 43000.0,
+      "overall_score": 76.1,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 17.4,
+      "profitability_score": 23.1,
+      "growth_score": 11.0,
+      "safety_score": 24.6,
+      "key_ratios": {
+        "pe": 11.87,
+        "pb": 2.66,
+        "eps_ttm_vnd": 3622.65,
+        "roe_pct": 22.18,
+        "roa_pct": 14.85,
+        "net_profit_margin_pct": 18.16,
+        "debt_to_equity": 0.012,
+        "current_ratio": 3.19,
+        "revenue_yoy_pct": 3.85,
+        "revenue_ttm_yoy_pct": -4.0,
+        "net_profit_yoy_pct": -9.43,
+        "net_profit_ttm_yoy_pct": 7.39,
+        "cfo_ttm_vnd": 4671573302449.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 11.87,
+          "pb": 2.66,
+          "sector_median_pe": 11.07,
+          "sector_median_pb": 2.48,
+          "hist_3y_median_pe": 14.67,
+          "hist_3y_median_pb": 2.8,
+          "blended_benchmark_pe": 12.87,
+          "blended_benchmark_pb": 2.64,
+          "pe_to_benchmark": 0.922,
+          "pb_to_benchmark": 1.008,
+          "pe_points": 10.37,
+          "pb_points": 7.05,
+          "raw_score": 17.42,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 22.18,
+          "roa_pct": 14.85,
+          "net_profit_margin_pct": 18.16,
+          "components": {
+            "roe_points": 10.87,
+            "roa_points": 7.0,
+            "net_margin_points": 5.23
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 3.85,
+          "revenue_ttm_yoy_pct": -4.0,
+          "net_profit_q_yoy_pct": -9.43,
+          "net_profit_ttm_yoy_pct": 7.39,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 1.49,
+            "net_profit_ttm_points": 5.15,
+            "revenue_points": 2.82,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.012,
+          "current_ratio": 3.19,
+          "cfo_ttm_vnd": 4671573302449.0,
+          "cfo_to_net_profit_ttm": 1.01,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 10.0,
+            "cfo_quality_points": 9.55,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 19,
+      "rank_in_sector": 3,
+      "sector_size": 5
+    },
+    "KDC": {
+      "symbol": "KDC",
+      "company_name_vi": "Công ty Cổ phần Tập đoàn KIDO",
+      "exchange": "HOSE",
+      "sector_vi": "Thực phẩm & Đồ uống",
+      "sector_en": "Food & Beverage",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 50000.0,
+      "overall_score": 61.2,
+      "grade": "B",
+      "rating_vi": "Trung tính - Khá",
+      "valuation_score": 15.4,
+      "profitability_score": 11.5,
+      "growth_score": 20.1,
+      "safety_score": 14.2,
+      "key_ratios": {
+        "pe": 19.77,
+        "pb": 2.48,
+        "eps_ttm_vnd": 2621.82,
+        "roe_pct": 11.48,
+        "roa_pct": 5.49,
+        "net_profit_margin_pct": 8.29,
+        "debt_to_equity": 0.687,
+        "current_ratio": 1.05,
+        "revenue_yoy_pct": 5.81,
+        "revenue_ttm_yoy_pct": 2.73,
+        "net_profit_yoy_pct": 319.27,
+        "net_profit_ttm_yoy_pct": 791.97,
+        "cfo_ttm_vnd": 287836623299.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 19.77,
+          "pb": 2.48,
+          "sector_median_pe": 11.07,
+          "sector_median_pb": 2.48,
+          "hist_3y_median_pe": 26.88,
+          "hist_3y_median_pb": 2.42,
+          "blended_benchmark_pe": 18.98,
+          "blended_benchmark_pb": 2.45,
+          "pe_to_benchmark": 1.042,
+          "pb_to_benchmark": 1.012,
+          "pe_points": 8.43,
+          "pb_points": 7.0,
+          "raw_score": 15.43,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 11.48,
+          "roa_pct": 5.49,
+          "net_profit_margin_pct": 8.29,
+          "components": {
+            "roe_points": 5.65,
+            "roa_points": 3.37,
+            "net_margin_points": 2.52
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 5.81,
+          "revenue_ttm_yoy_pct": 2.73,
+          "net_profit_q_yoy_pct": 319.27,
+          "net_profit_ttm_yoy_pct": 791.97,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 3.63,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.687,
+          "current_ratio": 1.05,
+          "cfo_ttm_vnd": 287836623299.0,
+          "cfo_to_net_profit_ttm": 0.4,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 6.85,
+            "cfo_quality_points": 6.1,
+            "current_ratio_points": 1.25
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 35,
+      "rank_in_sector": 5,
+      "sector_size": 5
+    },
+    "QNS": {
+      "symbol": "QNS",
+      "company_name_vi": "Công ty Cổ phần Đường Quảng Ngãi",
+      "exchange": "UPCOM",
+      "sector_vi": "Thực phẩm & Đồ uống",
+      "sector_en": "Food & Beverage",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 47800.0,
+      "overall_score": 83.3,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 20.8,
+      "profitability_score": 21.1,
+      "growth_score": 16.4,
+      "safety_score": 25.0,
+      "key_ratios": {
+        "pe": 8.73,
+        "pb": 1.62,
+        "eps_ttm_vnd": 5454.23,
+        "roe_pct": 18.74,
+        "roa_pct": 13.06,
+        "net_profit_margin_pct": 16.95,
+        "debt_to_equity": 0.295,
+        "current_ratio": 2.48,
+        "revenue_yoy_pct": 14.46,
+        "revenue_ttm_yoy_pct": 17.74,
+        "net_profit_yoy_pct": 18.08,
+        "net_profit_ttm_yoy_pct": 3.34,
+        "cfo_ttm_vnd": 2314072695296.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 8.73,
+          "pb": 1.62,
+          "sector_median_pe": 11.07,
+          "sector_median_pb": 2.48,
+          "hist_3y_median_pe": 8.25,
+          "hist_3y_median_pb": 1.73,
+          "blended_benchmark_pe": 9.66,
+          "blended_benchmark_pb": 2.1,
+          "pe_to_benchmark": 0.904,
+          "pb_to_benchmark": 0.771,
+          "pe_points": 10.67,
+          "pb_points": 10.09,
+          "raw_score": 20.76,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 18.74,
+          "roa_pct": 13.06,
+          "net_profit_margin_pct": 16.95,
+          "components": {
+            "roe_points": 9.5,
+            "roa_points": 6.66,
+            "net_margin_points": 4.99
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 14.46,
+          "revenue_ttm_yoy_pct": 17.74,
+          "net_profit_q_yoy_pct": 18.08,
+          "net_profit_ttm_yoy_pct": 3.34,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 4.73,
+            "net_profit_ttm_points": 4.3,
+            "revenue_points": 5.83,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.295,
+          "current_ratio": 2.48,
+          "cfo_ttm_vnd": 2314072695296.0,
+          "cfo_to_net_profit_ttm": 1.15,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 10.0,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 12,
+      "rank_in_sector": 2,
+      "sector_size": 5
+    },
+    "HPG": {
+      "symbol": "HPG",
+      "company_name_vi": "Công ty Cổ phần Tập đoàn Hòa Phát",
+      "exchange": "HOSE",
+      "sector_vi": "Thép",
+      "sector_en": "Steel",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 20400.0,
+      "overall_score": 84.6,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 21.6,
+      "profitability_score": 19.7,
+      "growth_score": 25.0,
+      "safety_score": 18.3,
+      "key_ratios": {
+        "pe": 6.28,
+        "pb": 1.16,
+        "eps_ttm_vnd": 3250.81,
+        "roe_pct": 19.69,
+        "roa_pct": 10.17,
+        "net_profit_margin_pct": 12.77,
+        "debt_to_equity": 0.707,
+        "current_ratio": 1.11,
+        "revenue_yoy_pct": 70.88,
+        "revenue_ttm_yoy_pct": 49.86,
+        "net_profit_yoy_pct": 106.04,
+        "net_profit_ttm_yoy_pct": 90.63,
+        "cfo_ttm_vnd": 29500627281843.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 6.28,
+          "pb": 1.16,
+          "sector_median_pe": 13.15,
+          "sector_median_pb": 0.77,
+          "hist_3y_median_pe": 14.23,
+          "hist_3y_median_pb": 1.63,
+          "blended_benchmark_pe": 13.69,
+          "blended_benchmark_pb": 1.2,
+          "pe_to_benchmark": 0.459,
+          "pb_to_benchmark": 0.967,
+          "pe_points": 14.0,
+          "pb_points": 7.57,
+          "raw_score": 21.57,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 19.69,
+          "roa_pct": 10.17,
+          "net_profit_margin_pct": 12.77,
+          "components": {
+            "roe_points": 9.88,
+            "roa_points": 5.63,
+            "net_margin_points": 4.15
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 70.88,
+          "revenue_ttm_yoy_pct": 49.86,
+          "net_profit_q_yoy_pct": 106.04,
+          "net_profit_ttm_yoy_pct": 90.63,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 7.0,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.707,
+          "current_ratio": 1.11,
+          "cfo_ttm_vnd": 29500627281843.0,
+          "cfo_to_net_profit_ttm": 1.07,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 6.7,
+            "cfo_quality_points": 9.85,
+            "current_ratio_points": 1.75
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 11,
+      "rank_in_sector": 1,
+      "sector_size": 3
+    },
+    "HSG": {
+      "symbol": "HSG",
+      "company_name_vi": "Công ty Cổ phần Tập đoàn Hoa Sen",
+      "exchange": "HOSE",
+      "sector_vi": "Thép",
+      "sector_en": "Steel",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 10150.0,
+      "overall_score": 46.6,
+      "grade": "C",
+      "rating_vi": "Thận trọng",
+      "valuation_score": 20.5,
+      "profitability_score": 2.9,
+      "growth_score": 7.1,
+      "safety_score": 16.1,
+      "key_ratios": {
+        "pe": 13.15,
+        "pb": 0.69,
+        "eps_ttm_vnd": 772.06,
+        "roe_pct": 5.35,
+        "roa_pct": 2.79,
+        "net_profit_margin_pct": 1.65,
+        "debt_to_equity": 0.61,
+        "current_ratio": 1.26,
+        "revenue_yoy_pct": 24.27,
+        "revenue_ttm_yoy_pct": 3.28,
+        "net_profit_yoy_pct": -37.43,
+        "net_profit_ttm_yoy_pct": -15.21,
+        "cfo_ttm_vnd": 225118272784.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 13.15,
+          "pb": 0.69,
+          "sector_median_pe": 13.15,
+          "sector_median_pb": 0.77,
+          "hist_3y_median_pe": 16.52,
+          "hist_3y_median_pb": 0.93,
+          "blended_benchmark_pe": 14.84,
+          "blended_benchmark_pb": 0.85,
+          "pe_to_benchmark": 0.886,
+          "pb_to_benchmark": 0.812,
+          "pe_points": 10.96,
+          "pb_points": 9.56,
+          "raw_score": 20.52,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 5.35,
+          "roa_pct": 2.79,
+          "net_profit_margin_pct": 1.65,
+          "components": {
+            "roe_points": 1.57,
+            "roa_points": 1.34,
+            "net_margin_points": 0.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 24.27,
+          "revenue_ttm_yoy_pct": 3.28,
+          "net_profit_q_yoy_pct": -37.43,
+          "net_profit_ttm_yoy_pct": -15.21,
+          "consistent_positive_quarters_last_4": 1,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 1.41,
+            "revenue_points": 4.94,
+            "consistency_points": 0.75
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.61,
+          "current_ratio": 1.26,
+          "cfo_ttm_vnd": 225118272784.0,
+          "cfo_to_net_profit_ttm": 0.36,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 7.42,
+            "cfo_quality_points": 5.94,
+            "current_ratio_points": 2.7
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 46,
+      "rank_in_sector": 3,
+      "sector_size": 3
+    },
+    "NKG": {
+      "symbol": "NKG",
+      "company_name_vi": "Công ty Cổ phần Thép Nam Kim",
+      "exchange": "HOSE",
+      "sector_vi": "Thép",
+      "sector_en": "Steel",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 12150.0,
+      "overall_score": 46.7,
+      "grade": "C",
+      "rating_vi": "Thận trọng",
+      "valuation_score": 12.3,
+      "profitability_score": 0.4,
+      "growth_score": 17.4,
+      "safety_score": 16.6,
+      "key_ratios": {
+        "pe": 24.59,
+        "pb": 0.77,
+        "eps_ttm_vnd": 494.09,
+        "roe_pct": 3.17,
+        "roa_pct": 1.37,
+        "net_profit_margin_pct": 1.51,
+        "debt_to_equity": 1.11,
+        "current_ratio": 1.27,
+        "revenue_yoy_pct": 45.03,
+        "revenue_ttm_yoy_pct": -0.75,
+        "net_profit_yoy_pct": 154.79,
+        "net_profit_ttm_yoy_pct": 8.14,
+        "cfo_ttm_vnd": 1541707309722.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 24.59,
+          "pb": 0.77,
+          "sector_median_pe": 13.15,
+          "sector_median_pb": 0.77,
+          "hist_3y_median_pe": 25.05,
+          "hist_3y_median_pb": 0.85,
+          "blended_benchmark_pe": 19.1,
+          "blended_benchmark_pb": 0.81,
+          "pe_to_benchmark": 1.287,
+          "pb_to_benchmark": 0.951,
+          "pe_points": 4.51,
+          "pb_points": 7.78,
+          "raw_score": 12.29,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 3.17,
+          "roa_pct": 1.37,
+          "net_profit_margin_pct": 1.51,
+          "components": {
+            "roe_points": 0.11,
+            "roa_points": 0.28,
+            "net_margin_points": 0.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 45.03,
+          "revenue_ttm_yoy_pct": -0.75,
+          "net_profit_q_yoy_pct": 154.79,
+          "net_profit_ttm_yoy_pct": 8.14,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 5.31,
+            "revenue_points": 4.54,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 1.11,
+          "current_ratio": 1.27,
+          "cfo_ttm_vnd": 1541707309722.0,
+          "cfo_to_net_profit_ttm": 6.34,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 3.84,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 2.73
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 45,
+      "rank_in_sector": 2,
+      "sector_size": 3
+    },
+    "DGC": {
+      "symbol": "DGC",
+      "company_name_vi": "Công ty Cổ phần Tập đoàn Hóa chất Đức Giang",
+      "exchange": "HOSE",
+      "sector_vi": "Hóa chất & Phân bón",
+      "sector_en": "Chemicals & Fertilizers",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 30550.0,
+      "overall_score": 66.7,
+      "grade": "B",
+      "rating_vi": "Trung tính - Khá",
+      "valuation_score": 24.9,
+      "profitability_score": 17.6,
+      "growth_score": 1.2,
+      "safety_score": 23.0,
+      "key_ratios": {
+        "pe": 6.26,
+        "pb": 0.89,
+        "eps_ttm_vnd": 4882.52,
+        "roe_pct": 12.49,
+        "roa_pct": 10.1,
+        "net_profit_margin_pct": 20.42,
+        "debt_to_equity": 0.103,
+        "current_ratio": 4.33,
+        "revenue_yoy_pct": -12.33,
+        "revenue_ttm_yoy_pct": -10.87,
+        "net_profit_yoy_pct": -36.38,
+        "net_profit_ttm_yoy_pct": -41.14,
+        "cfo_ttm_vnd": 1354354399205.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 6.26,
+          "pb": 0.89,
+          "sector_median_pe": 6.26,
+          "sector_median_pb": 1.1,
+          "hist_3y_median_pe": 11.57,
+          "hist_3y_median_pb": 2.5,
+          "blended_benchmark_pe": 8.91,
+          "blended_benchmark_pb": 1.8,
+          "pe_to_benchmark": 0.703,
+          "pb_to_benchmark": 0.494,
+          "pe_points": 13.95,
+          "pb_points": 11.0,
+          "raw_score": 24.95,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 12.49,
+          "roa_pct": 10.1,
+          "net_profit_margin_pct": 20.42,
+          "components": {
+            "roe_points": 6.33,
+            "roa_points": 5.61,
+            "net_margin_points": 5.68
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -12.33,
+          "revenue_ttm_yoy_pct": -10.87,
+          "net_profit_q_yoy_pct": -36.38,
+          "net_profit_ttm_yoy_pct": -41.14,
+          "consistent_positive_quarters_last_4": 0,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 0.0,
+            "revenue_points": 1.19,
+            "consistency_points": 0.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.103,
+          "current_ratio": 4.33,
+          "cfo_ttm_vnd": 1354354399205.0,
+          "cfo_to_net_profit_ttm": 0.73,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 10.0,
+            "cfo_quality_points": 8.03,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 31,
+      "rank_in_sector": 3,
+      "sector_size": 3
+    },
+    "DPM": {
+      "symbol": "DPM",
+      "company_name_vi": "Tổng Công ty Phân bón và Hóa chất Dầu khí - Công ty Cổ phần",
+      "exchange": "HOSE",
+      "sector_vi": "Hóa chất & Phân bón",
+      "sector_en": "Chemicals & Fertilizers",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 18300.0,
+      "overall_score": 78.2,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 22.1,
+      "profitability_score": 14.7,
+      "growth_score": 16.5,
+      "safety_score": 24.9,
+      "key_ratios": {
+        "pe": 7.89,
+        "pb": 1.1,
+        "eps_ttm_vnd": 2319.56,
+        "roe_pct": 13.82,
+        "roa_pct": 8.66,
+        "net_profit_margin_pct": 7.96,
+        "debt_to_equity": 0.317,
+        "current_ratio": 2.3,
+        "revenue_yoy_pct": 10.71,
+        "revenue_ttm_yoy_pct": 23.52,
+        "net_profit_yoy_pct": -82.92,
+        "net_profit_ttm_yoy_pct": 91.34,
+        "cfo_ttm_vnd": 1952711466061.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 7.89,
+          "pb": 1.1,
+          "sector_median_pe": 6.26,
+          "sector_median_pb": 1.1,
+          "hist_3y_median_pe": 20.55,
+          "hist_3y_median_pb": 1.27,
+          "blended_benchmark_pe": 13.41,
+          "blended_benchmark_pb": 1.19,
+          "pe_to_benchmark": 0.588,
+          "pb_to_benchmark": 0.924,
+          "pe_points": 14.0,
+          "pb_points": 8.13,
+          "raw_score": 22.13,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 13.82,
+          "roa_pct": 8.66,
+          "net_profit_margin_pct": 7.96,
+          "components": {
+            "roe_points": 7.21,
+            "roa_points": 5.09,
+            "net_margin_points": 2.38
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 10.71,
+          "revenue_ttm_yoy_pct": 23.52,
+          "net_profit_q_yoy_pct": -82.92,
+          "net_profit_ttm_yoy_pct": 91.34,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 6.02,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.317,
+          "current_ratio": 2.3,
+          "cfo_ttm_vnd": 1952711466061.0,
+          "cfo_to_net_profit_ttm": 1.24,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 9.86,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 17,
+      "rank_in_sector": 2,
+      "sector_size": 3
+    },
+    "DCM": {
+      "symbol": "DCM",
+      "company_name_vi": "Công ty Cổ phần - Tổng Công ty Phân bón Dầu Khí Cà Mau",
+      "exchange": "HOSE",
+      "sector_vi": "Hóa chất & Phân bón",
+      "sector_en": "Chemicals & Fertilizers",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 30550.0,
+      "overall_score": 93.4,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 21.9,
+      "profitability_score": 22.6,
+      "growth_score": 24.7,
+      "safety_score": 24.2,
+      "key_ratios": {
+        "pe": 5.95,
+        "pb": 1.36,
+        "eps_ttm_vnd": 5131.61,
+        "roe_pct": 23.84,
+        "roa_pct": 13.9,
+        "net_profit_margin_pct": 12.4,
+        "debt_to_equity": 0.228,
+        "current_ratio": 2.38,
+        "revenue_yoy_pct": 92.14,
+        "revenue_ttm_yoy_pct": 31.76,
+        "net_profit_yoy_pct": 31.1,
+        "net_profit_ttm_yoy_pct": 43.43,
+        "cfo_ttm_vnd": 2552087894243.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 5.95,
+          "pb": 1.36,
+          "sector_median_pe": 6.26,
+          "sector_median_pb": 1.1,
+          "hist_3y_median_pe": 11.54,
+          "hist_3y_median_pb": 1.79,
+          "blended_benchmark_pe": 8.9,
+          "blended_benchmark_pb": 1.45,
+          "pe_to_benchmark": 0.669,
+          "pb_to_benchmark": 0.938,
+          "pe_points": 14.0,
+          "pb_points": 7.95,
+          "raw_score": 21.95,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 23.84,
+          "roa_pct": 13.9,
+          "net_profit_margin_pct": 12.4,
+          "components": {
+            "roe_points": 11.54,
+            "roa_points": 6.96,
+            "net_margin_points": 4.08
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 92.14,
+          "revenue_ttm_yoy_pct": 31.76,
+          "net_profit_q_yoy_pct": 31.1,
+          "net_profit_ttm_yoy_pct": 43.43,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 5.71,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 7.0,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.228,
+          "current_ratio": 2.38,
+          "cfo_ttm_vnd": 2552087894243.0,
+          "cfo_to_net_profit_ttm": 0.94,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 10.0,
+            "cfo_quality_points": 9.2,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 1,
+      "rank_in_sector": 1,
+      "sector_size": 3
+    },
+    "GAS": {
+      "symbol": "GAS",
+      "company_name_vi": "Tổng Công ty Khí Việt Nam - Công ty Cổ phần",
+      "exchange": "HOSE",
+      "sector_vi": "Dầu khí & Năng lượng",
+      "sector_en": "Oil & Gas",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 69300.0,
+      "overall_score": 82.8,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 16.7,
+      "profitability_score": 20.3,
+      "growth_score": 22.0,
+      "safety_score": 23.8,
+      "key_ratios": {
+        "pe": 11.34,
+        "pb": 2.28,
+        "eps_ttm_vnd": 6109.64,
+        "roe_pct": 21.25,
+        "roa_pct": 14.95,
+        "net_profit_margin_pct": 9.1,
+        "debt_to_equity": 0.057,
+        "current_ratio": 3.37,
+        "revenue_yoy_pct": 11.26,
+        "revenue_ttm_yoy_pct": 41.47,
+        "net_profit_yoy_pct": 79.53,
+        "net_profit_ttm_yoy_pct": 21.86,
+        "cfo_ttm_vnd": 12561790584733.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 11.34,
+          "pb": 2.28,
+          "sector_median_pe": 10.16,
+          "sector_median_pb": 1.41,
+          "hist_3y_median_pe": 15.48,
+          "hist_3y_median_pb": 2.69,
+          "blended_benchmark_pe": 12.82,
+          "blended_benchmark_pb": 2.05,
+          "pe_to_benchmark": 0.885,
+          "pb_to_benchmark": 1.112,
+          "pe_points": 10.98,
+          "pb_points": 5.74,
+          "raw_score": 16.72,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 21.25,
+          "roa_pct": 14.95,
+          "net_profit_margin_pct": 9.1,
+          "components": {
+            "roe_points": 10.5,
+            "roa_points": 7.0,
+            "net_margin_points": 2.84
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 11.26,
+          "revenue_ttm_yoy_pct": 41.47,
+          "net_profit_q_yoy_pct": 79.53,
+          "net_profit_ttm_yoy_pct": 21.86,
+          "consistent_positive_quarters_last_4": 3,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 7.52,
+            "revenue_points": 6.19,
+            "consistency_points": 2.25
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.057,
+          "current_ratio": 3.37,
+          "cfo_ttm_vnd": 12561790584733.0,
+          "cfo_to_net_profit_ttm": 0.85,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 10.0,
+            "cfo_quality_points": 8.75,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 13,
+      "rank_in_sector": 2,
+      "sector_size": 5
+    },
+    "PLX": {
+      "symbol": "PLX",
+      "company_name_vi": "Tập đoàn Xăng dầu Việt Nam",
+      "exchange": "HOSE",
+      "sector_vi": "Dầu khí & Năng lượng",
+      "sector_en": "Oil & Gas",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 30700.0,
+      "overall_score": 68.9,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 22.1,
+      "profitability_score": 9.9,
+      "growth_score": 24.2,
+      "safety_score": 12.7,
+      "key_ratios": {
+        "pe": 10.16,
+        "pb": 1.42,
+        "eps_ttm_vnd": 2969.67,
+        "roe_pct": 14.58,
+        "roa_pct": 3.95,
+        "net_profit_margin_pct": 0.98,
+        "debt_to_equity": 0.868,
+        "current_ratio": 1.07,
+        "revenue_yoy_pct": 65.59,
+        "revenue_ttm_yoy_pct": 52.17,
+        "net_profit_yoy_pct": 103.2,
+        "net_profit_ttm_yoy_pct": 44.68,
+        "cfo_ttm_vnd": 2658926722530.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 10.16,
+          "pb": 1.42,
+          "sector_median_pe": 10.16,
+          "sector_median_pb": 1.41,
+          "hist_3y_median_pe": 17.47,
+          "hist_3y_median_pb": 1.83,
+          "blended_benchmark_pe": 13.81,
+          "blended_benchmark_pb": 1.62,
+          "pe_to_benchmark": 0.736,
+          "pb_to_benchmark": 0.877,
+          "pe_points": 13.41,
+          "pb_points": 8.73,
+          "raw_score": 22.14,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 14.58,
+          "roa_pct": 3.95,
+          "net_profit_margin_pct": 0.98,
+          "components": {
+            "roe_points": 7.72,
+            "roa_points": 2.21,
+            "net_margin_points": 0.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 65.59,
+          "revenue_ttm_yoy_pct": 52.17,
+          "net_profit_q_yoy_pct": 103.2,
+          "net_profit_ttm_yoy_pct": 44.68,
+          "consistent_positive_quarters_last_4": 3,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 7.0,
+            "consistency_points": 2.25
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.868,
+          "current_ratio": 1.07,
+          "cfo_ttm_vnd": 2658926722530.0,
+          "cfo_to_net_profit_ttm": 0.69,
+          "consecutive_negative_cfo_quarters": 2,
+          "components": {
+            "debt_to_equity_points": 5.49,
+            "cfo_quality_points": 5.77,
+            "current_ratio_points": 1.42
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 28,
+      "rank_in_sector": 4,
+      "sector_size": 5
+    },
+    "PVD": {
+      "symbol": "PVD",
+      "company_name_vi": "Tổng Công ty Cổ phần Khoan và Dịch vụ khoan Dầu khí",
+      "exchange": "HOSE",
+      "sector_vi": "Dầu khí & Năng lượng",
+      "sector_en": "Oil & Gas",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 16300.0,
+      "overall_score": 56.7,
+      "grade": "B",
+      "rating_vi": "Trung tính - Khá",
+      "valuation_score": 16.0,
+      "profitability_score": 5.0,
+      "growth_score": 12.4,
+      "safety_score": 23.3,
+      "key_ratios": {
+        "pe": 16.71,
+        "pb": 0.88,
+        "eps_ttm_vnd": 975.73,
+        "roe_pct": 5.28,
+        "roa_pct": 3.07,
+        "net_profit_margin_pct": 6.71,
+        "debt_to_equity": 0.357,
+        "current_ratio": 1.58,
+        "revenue_yoy_pct": 25.01,
+        "revenue_ttm_yoy_pct": 50.05,
+        "net_profit_yoy_pct": -74.51,
+        "net_profit_ttm_yoy_pct": 1.67,
+        "cfo_ttm_vnd": 1218338598505.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 16.71,
+          "pb": 0.88,
+          "sector_median_pe": 10.16,
+          "sector_median_pb": 1.41,
+          "hist_3y_median_pe": 17.14,
+          "hist_3y_median_pb": 0.96,
+          "blended_benchmark_pe": 13.65,
+          "blended_benchmark_pb": 1.19,
+          "pe_to_benchmark": 1.224,
+          "pb_to_benchmark": 0.739,
+          "pe_points": 5.52,
+          "pb_points": 10.5,
+          "raw_score": 16.02,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 5.28,
+          "roa_pct": 3.07,
+          "net_profit_margin_pct": 6.71,
+          "components": {
+            "roe_points": 1.52,
+            "roa_points": 1.55,
+            "net_margin_points": 1.88
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 25.01,
+          "revenue_ttm_yoy_pct": 50.05,
+          "net_profit_q_yoy_pct": -74.51,
+          "net_profit_ttm_yoy_pct": 1.67,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 3.95,
+            "revenue_points": 7.0,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.357,
+          "current_ratio": 1.58,
+          "cfo_ttm_vnd": 1218338598505.0,
+          "cfo_to_net_profit_ttm": 1.35,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 9.53,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 3.77
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 39,
+      "rank_in_sector": 5,
+      "sector_size": 5
+    },
+    "PVS": {
+      "symbol": "PVS",
+      "company_name_vi": "Tổng Công ty Cổ phần Dịch vụ Kỹ thuật Dầu khí Việt Nam",
+      "exchange": "HNX",
+      "sector_vi": "Dầu khí & Năng lượng",
+      "sector_en": "Oil & Gas",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 26900.0,
+      "overall_score": 76.7,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 24.0,
+      "profitability_score": 11.8,
+      "growth_score": 18.7,
+      "safety_score": 22.2,
+      "key_ratios": {
+        "pe": 7.87,
+        "pb": 1.05,
+        "eps_ttm_vnd": 3417.45,
+        "roe_pct": 13.64,
+        "roa_pct": 5.04,
+        "net_profit_margin_pct": 6.16,
+        "debt_to_equity": 0.105,
+        "current_ratio": 1.54,
+        "revenue_yoy_pct": 9.86,
+        "revenue_ttm_yoy_pct": 14.99,
+        "net_profit_yoy_pct": -2.73,
+        "net_profit_ttm_yoy_pct": 44.63,
+        "cfo_ttm_vnd": 1700345330831.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 7.87,
+          "pb": 1.05,
+          "sector_median_pe": 10.16,
+          "sector_median_pb": 1.41,
+          "hist_3y_median_pe": 13.04,
+          "hist_3y_median_pb": 1.29,
+          "blended_benchmark_pe": 11.6,
+          "blended_benchmark_pb": 1.35,
+          "pe_to_benchmark": 0.678,
+          "pb_to_benchmark": 0.778,
+          "pe_points": 14.0,
+          "pb_points": 10.0,
+          "raw_score": 24.0,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 13.64,
+          "roa_pct": 5.04,
+          "net_profit_margin_pct": 6.16,
+          "components": {
+            "roe_points": 7.09,
+            "roa_points": 3.03,
+            "net_margin_points": 1.66
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 9.86,
+          "revenue_ttm_yoy_pct": 14.99,
+          "net_profit_q_yoy_pct": -2.73,
+          "net_profit_ttm_yoy_pct": 44.63,
+          "consistent_positive_quarters_last_4": 3,
+          "components": {
+            "net_profit_q_points": 2.14,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 5.29,
+            "consistency_points": 2.25
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.105,
+          "current_ratio": 1.54,
+          "cfo_ttm_vnd": 1700345330831.0,
+          "cfo_to_net_profit_ttm": 0.81,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 10.0,
+            "cfo_quality_points": 8.55,
+            "current_ratio_points": 3.63
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 18,
+      "rank_in_sector": 3,
+      "sector_size": 5
+    },
+    "BSR": {
+      "symbol": "BSR",
+      "company_name_vi": "Công ty Cổ phần - Tổng Công ty Lọc Hoá dầu Việt Nam",
+      "exchange": "HOSE",
+      "sector_vi": "Dầu khí & Năng lượng",
+      "sector_en": "Oil & Gas",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 23500.0,
+      "overall_score": 91.5,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 21.1,
+      "profitability_score": 23.4,
+      "growth_score": 24.2,
+      "safety_score": 22.8,
+      "key_ratios": {
+        "pe": 4.21,
+        "pb": 1.41,
+        "eps_ttm_vnd": 5583.95,
+        "roe_pct": 38.94,
+        "roa_pct": 26.78,
+        "net_profit_margin_pct": 13.85,
+        "debt_to_equity": 0.162,
+        "current_ratio": 2.98,
+        "revenue_yoy_pct": 68.83,
+        "revenue_ttm_yoy_pct": 44.25,
+        "net_profit_yoy_pct": 888.16,
+        "net_profit_ttm_yoy_pct": 1252.16,
+        "cfo_ttm_vnd": 19511699407398.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 4.21,
+          "pb": 1.41,
+          "sector_median_pe": 10.16,
+          "sector_median_pb": 1.41,
+          "hist_3y_median_pe": 9.81,
+          "hist_3y_median_pb": 1.41,
+          "blended_benchmark_pe": 9.98,
+          "blended_benchmark_pb": 1.41,
+          "pe_to_benchmark": 0.422,
+          "pb_to_benchmark": 1.0,
+          "pe_points": 14.0,
+          "pb_points": 7.15,
+          "raw_score": 21.15,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 38.94,
+          "roa_pct": 26.78,
+          "net_profit_margin_pct": 13.85,
+          "components": {
+            "roe_points": 12.0,
+            "roa_points": 7.0,
+            "net_margin_points": 4.37
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 68.83,
+          "revenue_ttm_yoy_pct": 44.25,
+          "net_profit_q_yoy_pct": 888.16,
+          "net_profit_ttm_yoy_pct": 1252.16,
+          "consistent_positive_quarters_last_4": 3,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 7.0,
+            "consistency_points": 2.25
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.162,
+          "current_ratio": 2.98,
+          "cfo_ttm_vnd": 19511699407398.0,
+          "cfo_to_net_profit_ttm": 0.7,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 10.0,
+            "cfo_quality_points": 7.83,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 3,
+      "rank_in_sector": 1,
+      "sector_size": 5
+    },
+    "SSI": {
+      "symbol": "SSI",
+      "company_name_vi": "Công ty Cổ phần Chứng khoán SSI",
+      "exchange": "HOSE",
+      "sector_vi": "Chứng khoán",
+      "sector_en": "Securities",
+      "accounting_regime": "SECURITIES",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 19750.0,
+      "overall_score": 74.0,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 20.1,
+      "profitability_score": 19.0,
+      "growth_score": 13.8,
+      "safety_score": 21.1,
+      "key_ratios": {
+        "pe": 12.7,
+        "pb": 1.51,
+        "eps_ttm_vnd": 1483.56,
+        "roe_pct": 11.78,
+        "roa_pct": 4.72,
+        "net_profit_margin_pct": 33.57,
+        "debt_to_equity": 1.319,
+        "current_ratio": 1.63,
+        "revenue_yoy_pct": -24.15,
+        "revenue_ttm_yoy_pct": 14.86,
+        "net_profit_yoy_pct": -23.74,
+        "net_profit_ttm_yoy_pct": 27.97,
+        "cfo_ttm_vnd": 13753283286010.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 12.7,
+          "pb": 1.51,
+          "sector_median_pe": 13.88,
+          "sector_median_pb": 1.4,
+          "hist_3y_median_pe": 16.41,
+          "hist_3y_median_pb": 1.94,
+          "blended_benchmark_pe": 15.14,
+          "blended_benchmark_pb": 1.67,
+          "pe_to_benchmark": 0.839,
+          "pb_to_benchmark": 0.904,
+          "pe_points": 11.73,
+          "pb_points": 8.38,
+          "raw_score": 20.11,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "SECURITIES",
+          "roe_pct": 11.78,
+          "roa_pct": 4.72,
+          "net_profit_margin_pct": 33.57,
+          "components": {
+            "roe_points": 7.89,
+            "roa_points": 4.48,
+            "net_margin_points": 6.66
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -24.15,
+          "revenue_ttm_yoy_pct": 14.86,
+          "net_profit_q_yoy_pct": -23.74,
+          "net_profit_ttm_yoy_pct": 27.97,
+          "consistent_positive_quarters_last_4": 3,
+          "components": {
+            "net_profit_q_points": 0.12,
+            "net_profit_ttm_points": 8.21,
+            "revenue_points": 3.22,
+            "consistency_points": 2.25
+          }
+        },
+        "safety": {
+          "regime": "SECURITIES",
+          "debt_to_equity": 1.319,
+          "current_ratio": 1.63,
+          "cfo_ttm_vnd": 13753283286010.0,
+          "cfo_to_net_profit_ttm": 3.09,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 7.17,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 3.93
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 23,
+      "rank_in_sector": 1,
+      "sector_size": 4
+    },
+    "VND": {
+      "symbol": "VND",
+      "company_name_vi": "Công ty Cổ phần Chứng khoán VNDIRECT",
+      "exchange": "HOSE",
+      "sector_vi": "Chứng khoán",
+      "sector_en": "Securities",
+      "accounting_regime": "SECURITIES",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 14450.0,
+      "overall_score": 73.8,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 22.5,
+      "profitability_score": 17.1,
+      "growth_score": 10.0,
+      "safety_score": 24.2,
+      "key_ratios": {
+        "pe": 10.48,
+        "pb": 1.01,
+        "eps_ttm_vnd": 1379.06,
+        "roe_pct": 9.82,
+        "roa_pct": 4.3,
+        "net_profit_margin_pct": 30.79,
+        "debt_to_equity": 0.92,
+        "current_ratio": 2.05,
+        "revenue_yoy_pct": -22.56,
+        "revenue_ttm_yoy_pct": 6.12,
+        "net_profit_yoy_pct": -64.54,
+        "net_profit_ttm_yoy_pct": 8.69,
+        "cfo_ttm_vnd": 11424098686471.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 10.48,
+          "pb": 1.01,
+          "sector_median_pe": 13.88,
+          "sector_median_pb": 1.4,
+          "hist_3y_median_pe": 12.25,
+          "hist_3y_median_pb": 1.24,
+          "blended_benchmark_pe": 13.07,
+          "blended_benchmark_pb": 1.32,
+          "pe_to_benchmark": 0.802,
+          "pb_to_benchmark": 0.765,
+          "pe_points": 12.33,
+          "pb_points": 10.17,
+          "raw_score": 22.5,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "SECURITIES",
+          "roe_pct": 9.82,
+          "roa_pct": 4.3,
+          "net_profit_margin_pct": 30.79,
+          "components": {
+            "roe_points": 6.79,
+            "roa_points": 4.2,
+            "net_margin_points": 6.08
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -22.56,
+          "revenue_ttm_yoy_pct": 6.12,
+          "net_profit_q_yoy_pct": -64.54,
+          "net_profit_ttm_yoy_pct": 8.69,
+          "consistent_positive_quarters_last_4": 3,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 5.42,
+            "revenue_points": 2.31,
+            "consistency_points": 2.25
+          }
+        },
+        "safety": {
+          "regime": "SECURITIES",
+          "debt_to_equity": 0.92,
+          "current_ratio": 2.05,
+          "cfo_ttm_vnd": 11424098686471.0,
+          "cfo_to_net_profit_ttm": 5.44,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 9.35,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 4.81
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": true
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 24,
+      "rank_in_sector": 2,
+      "sector_size": 4
+    },
+    "HCM": {
+      "symbol": "HCM",
+      "company_name_vi": "Công ty Cổ phần Chứng khoán Thành phố Hồ Chí Minh",
+      "exchange": "HOSE",
+      "sector_vi": "Chứng khoán",
+      "sector_en": "Securities",
+      "accounting_regime": "SECURITIES",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 23000.0,
+      "overall_score": 50.4,
+      "grade": "C",
+      "rating_vi": "Thận trọng",
+      "valuation_score": 9.9,
+      "profitability_score": 10.9,
+      "growth_score": 10.3,
+      "safety_score": 19.3,
+      "key_ratios": {
+        "pe": 21.86,
+        "pb": 1.81,
+        "eps_ttm_vnd": 860.17,
+        "roe_pct": 8.13,
+        "roa_pct": 2.76,
+        "net_profit_margin_pct": 22.08,
+        "debt_to_equity": 1.548,
+        "current_ratio": 1.5,
+        "revenue_yoy_pct": -25.31,
+        "revenue_ttm_yoy_pct": 8.62,
+        "net_profit_yoy_pct": -32.53,
+        "net_profit_ttm_yoy_pct": 8.6,
+        "cfo_ttm_vnd": 2169095564040.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 21.86,
+          "pb": 1.81,
+          "sector_median_pe": 13.88,
+          "sector_median_pb": 1.4,
+          "hist_3y_median_pe": 18.87,
+          "hist_3y_median_pb": 1.96,
+          "blended_benchmark_pe": 16.38,
+          "blended_benchmark_pb": 1.68,
+          "pe_to_benchmark": 1.335,
+          "pb_to_benchmark": 1.077,
+          "pe_points": 3.74,
+          "pb_points": 6.18,
+          "raw_score": 9.92,
+          "valuation_label": "EXPENSIVE"
+        },
+        "profitability": {
+          "regime": "SECURITIES",
+          "roe_pct": 8.13,
+          "roa_pct": 2.76,
+          "net_profit_margin_pct": 22.08,
+          "components": {
+            "roe_points": 4.82,
+            "roa_points": 2.35,
+            "net_margin_points": 3.69
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -25.31,
+          "revenue_ttm_yoy_pct": 8.62,
+          "net_profit_q_yoy_pct": -32.53,
+          "net_profit_ttm_yoy_pct": 8.6,
+          "consistent_positive_quarters_last_4": 3,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 5.41,
+            "revenue_points": 2.61,
+            "consistency_points": 2.25
+          }
+        },
+        "safety": {
+          "regime": "SECURITIES",
+          "debt_to_equity": 1.548,
+          "current_ratio": 1.5,
+          "cfo_ttm_vnd": 2169095564040.0,
+          "cfo_to_net_profit_ttm": 1.84,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 5.78,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 3.5
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": true
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 44,
+      "rank_in_sector": 4,
+      "sector_size": 4
+    },
+    "VCI": {
+      "symbol": "VCI",
+      "company_name_vi": "Công ty Cổ phần Chứng khoán Vietcap",
+      "exchange": "HOSE",
+      "sector_vi": "Chứng khoán",
+      "sector_en": "Securities",
+      "accounting_regime": "SECURITIES",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 18800.0,
+      "overall_score": 54.1,
+      "grade": "C",
+      "rating_vi": "Thận trọng",
+      "valuation_score": 14.0,
+      "profitability_score": 13.2,
+      "growth_score": 15.7,
+      "safety_score": 11.2,
+      "key_ratios": {
+        "pe": 15.05,
+        "pb": 1.28,
+        "eps_ttm_vnd": 1216.47,
+        "roe_pct": 8.08,
+        "roa_pct": 3.66,
+        "net_profit_margin_pct": 25.89,
+        "debt_to_equity": 1.34,
+        "current_ratio": 1.71,
+        "revenue_yoy_pct": -9.6,
+        "revenue_ttm_yoy_pct": 21.57,
+        "net_profit_yoy_pct": -12.58,
+        "net_profit_ttm_yoy_pct": 25.44,
+        "cfo_ttm_vnd": -9736911475624.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 15.05,
+          "pb": 1.28,
+          "sector_median_pe": 13.88,
+          "sector_median_pb": 1.4,
+          "hist_3y_median_pe": 23.52,
+          "hist_3y_median_pb": 1.92,
+          "blended_benchmark_pe": 18.7,
+          "blended_benchmark_pb": 1.66,
+          "pe_to_benchmark": 0.805,
+          "pb_to_benchmark": 0.771,
+          "pe_points": 12.29,
+          "pb_points": 10.09,
+          "raw_score": 22.37,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "SECURITIES",
+          "roe_pct": 8.08,
+          "roa_pct": 3.66,
+          "net_profit_margin_pct": 25.89,
+          "components": {
+            "roe_points": 4.76,
+            "roa_points": 3.55,
+            "net_margin_points": 4.86
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -9.6,
+          "revenue_ttm_yoy_pct": 21.57,
+          "net_profit_q_yoy_pct": -12.58,
+          "net_profit_ttm_yoy_pct": 25.44,
+          "consistent_positive_quarters_last_4": 3,
+          "components": {
+            "net_profit_q_points": 1.19,
+            "net_profit_ttm_points": 7.92,
+            "revenue_points": 4.36,
+            "consistency_points": 2.25
+          }
+        },
+        "safety": {
+          "regime": "SECURITIES",
+          "debt_to_equity": 1.34,
+          "current_ratio": 1.71,
+          "cfo_ttm_vnd": -9736911475624.0,
+          "cfo_to_net_profit_ttm": null,
+          "consecutive_negative_cfo_quarters": 6,
+          "components": {
+            "debt_to_equity_points": 7.05,
+            "cfo_quality_points": 0.0,
+            "current_ratio_points": 4.2
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": true
+        }
+      },
+      "guards_triggered": [
+        "VALUE_TRAP_CAP: Khóa trần điểm Định giá ở 14/25 (CFO_TTM âm kèm Nợ vay/VCSH > 1.0)."
+      ],
+      "rank_vn50": 41,
+      "rank_in_sector": 3,
+      "sector_size": 4
+    },
+    "VJC": {
+      "symbol": "VJC",
+      "company_name_vi": "Công ty Cổ phần Hàng không Vietjet",
+      "exchange": "HOSE",
+      "sector_vi": "Hàng không & Vận tải",
+      "sector_en": "Aviation & Logistics",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 137300.0,
+      "overall_score": 40.8,
+      "grade": "C",
+      "rating_vi": "Thận trọng",
+      "valuation_score": 6.8,
+      "profitability_score": 4.1,
+      "growth_score": 21.9,
+      "safety_score": 8.0,
+      "key_ratios": {
+        "pe": 47.91,
+        "pb": 3.98,
+        "eps_ttm_vnd": 2866.01,
+        "roe_pct": 8.51,
+        "roa_pct": 1.51,
+        "net_profit_margin_pct": 2.15,
+        "debt_to_equity": 2.77,
+        "current_ratio": 1.12,
+        "revenue_yoy_pct": 34.95,
+        "revenue_ttm_yoy_pct": 42.81,
+        "net_profit_yoy_pct": 8.55,
+        "net_profit_ttm_yoy_pct": 36.66,
+        "cfo_ttm_vnd": 1657445595795.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 47.91,
+          "pb": 3.98,
+          "sector_median_pe": 15.27,
+          "sector_median_pb": 3.17,
+          "hist_3y_median_pe": 45.26,
+          "hist_3y_median_pb": 3.77,
+          "blended_benchmark_pe": 30.27,
+          "blended_benchmark_pb": 3.47,
+          "pe_to_benchmark": 1.583,
+          "pb_to_benchmark": 1.147,
+          "pe_points": 1.46,
+          "pb_points": 5.3,
+          "raw_score": 6.76,
+          "valuation_label": "EXPENSIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 8.51,
+          "roa_pct": 1.51,
+          "net_profit_margin_pct": 2.15,
+          "components": {
+            "roe_points": 3.67,
+            "roa_points": 0.38,
+            "net_margin_points": 0.06
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 34.95,
+          "revenue_ttm_yoy_pct": 42.81,
+          "net_profit_q_yoy_pct": 8.55,
+          "net_profit_ttm_yoy_pct": 36.66,
+          "consistent_positive_quarters_last_4": 3,
+          "components": {
+            "net_profit_q_points": 3.6,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 7.0,
+            "consistency_points": 2.25
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 2.77,
+          "current_ratio": 1.12,
+          "cfo_ttm_vnd": 1657445595795.0,
+          "cfo_to_net_profit_ttm": 0.75,
+          "consecutive_negative_cfo_quarters": 2,
+          "components": {
+            "debt_to_equity_points": 0.0,
+            "cfo_quality_points": 6.17,
+            "current_ratio_points": 1.83
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 48,
+      "rank_in_sector": 4,
+      "sector_size": 4
+    },
+    "HVN": {
+      "symbol": "HVN",
+      "company_name_vi": "Tổng Công ty Hàng không Việt Nam - CTCP",
+      "exchange": "HOSE",
+      "sector_vi": "Hàng không & Vận tải",
+      "sector_en": "Aviation & Logistics",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 23750.0,
+      "overall_score": 42.7,
+      "grade": "C",
+      "rating_vi": "Thận trọng",
+      "valuation_score": 5.4,
+      "profitability_score": 15.6,
+      "growth_score": 7.8,
+      "safety_score": 13.9,
+      "key_ratios": {
+        "pe": 18.15,
+        "pb": 7.9,
+        "eps_ttm_vnd": 1308.48,
+        "roe_pct": 46.46,
+        "roa_pct": 5.17,
+        "net_profit_margin_pct": 3.14,
+        "debt_to_equity": 1.107,
+        "current_ratio": 0.63,
+        "revenue_yoy_pct": 28.67,
+        "revenue_ttm_yoy_pct": 26.66,
+        "net_profit_yoy_pct": -76.55,
+        "net_profit_ttm_yoy_pct": -51.97,
+        "cfo_ttm_vnd": 11497808454313.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 18.15,
+          "pb": 7.9,
+          "sector_median_pe": 15.27,
+          "sector_median_pb": 3.17,
+          "hist_3y_median_pe": 10.9,
+          "hist_3y_median_pb": 7.9,
+          "blended_benchmark_pe": 13.09,
+          "blended_benchmark_pb": 5.54,
+          "pe_to_benchmark": 1.387,
+          "pb_to_benchmark": 1.426,
+          "pe_points": 3.18,
+          "pb_points": 2.23,
+          "raw_score": 5.4,
+          "valuation_label": "EXPENSIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 46.46,
+          "roa_pct": 5.17,
+          "net_profit_margin_pct": 3.14,
+          "components": {
+            "roe_points": 12.0,
+            "roa_points": 3.13,
+            "net_margin_points": 0.46
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 28.67,
+          "revenue_ttm_yoy_pct": 26.66,
+          "net_profit_q_yoy_pct": -76.55,
+          "net_profit_ttm_yoy_pct": -51.97,
+          "consistent_positive_quarters_last_4": 1,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 0.0,
+            "revenue_points": 7.0,
+            "consistency_points": 0.75
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 1.107,
+          "current_ratio": 0.63,
+          "cfo_ttm_vnd": 11497808454313.0,
+          "cfo_to_net_profit_ttm": 2.82,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 3.86,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 0.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 47,
+      "rank_in_sector": 3,
+      "sector_size": 4
+    },
+    "GMD": {
+      "symbol": "GMD",
+      "company_name_vi": "Công ty Cổ phần Tập đoàn Gemadept",
+      "exchange": "HOSE",
+      "sector_vi": "Hàng không & Vận tải",
+      "sector_en": "Aviation & Logistics",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 51900.0,
+      "overall_score": 91.5,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 21.0,
+      "profitability_score": 22.5,
+      "growth_score": 24.8,
+      "safety_score": 23.2,
+      "key_ratios": {
+        "pe": 12.4,
+        "pb": 2.37,
+        "eps_ttm_vnd": 4149.59,
+        "roe_pct": 19.69,
+        "roa_pct": 12.89,
+        "net_profit_margin_pct": 46.3,
+        "debt_to_equity": 0.162,
+        "current_ratio": 2.38,
+        "revenue_yoy_pct": 41.61,
+        "revenue_ttm_yoy_pct": 22.74,
+        "net_profit_yoy_pct": 40.83,
+        "net_profit_ttm_yoy_pct": 93.28,
+        "cfo_ttm_vnd": 2055502823607.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 12.4,
+          "pb": 2.37,
+          "sector_median_pe": 15.27,
+          "sector_median_pb": 3.17,
+          "hist_3y_median_pe": 14.88,
+          "hist_3y_median_pb": 2.39,
+          "blended_benchmark_pe": 15.07,
+          "blended_benchmark_pb": 2.78,
+          "pe_to_benchmark": 0.823,
+          "pb_to_benchmark": 0.853,
+          "pe_points": 11.99,
+          "pb_points": 9.04,
+          "raw_score": 21.03,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 19.69,
+          "roa_pct": 12.89,
+          "net_profit_margin_pct": 46.3,
+          "components": {
+            "roe_points": 9.88,
+            "roa_points": 6.6,
+            "net_margin_points": 6.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 41.61,
+          "revenue_ttm_yoy_pct": 22.74,
+          "net_profit_q_yoy_pct": 40.83,
+          "net_profit_ttm_yoy_pct": 93.28,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 6.83,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.162,
+          "current_ratio": 2.38,
+          "cfo_ttm_vnd": 2055502823607.0,
+          "cfo_to_net_profit_ttm": 0.76,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 10.0,
+            "cfo_quality_points": 8.23,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 2,
+      "rank_in_sector": 1,
+      "sector_size": 4
+    },
+    "HAH": {
+      "symbol": "HAH",
+      "company_name_vi": "Công ty Cổ phần Vận tải và Xếp dỡ Hải An",
+      "exchange": "HOSE",
+      "sector_vi": "Hàng không & Vận tải",
+      "sector_en": "Aviation & Logistics",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 46200.0,
+      "overall_score": 89.0,
+      "grade": "A",
+      "rating_vi": "Rất mạnh",
+      "valuation_score": 25.0,
+      "profitability_score": 24.9,
+      "growth_score": 16.9,
+      "safety_score": 22.2,
+      "key_ratios": {
+        "pe": 6.36,
+        "pb": 1.62,
+        "eps_ttm_vnd": 6819.38,
+        "roe_pct": 25.9,
+        "roa_pct": 13.68,
+        "net_profit_margin_pct": 27.98,
+        "debt_to_equity": 0.4,
+        "current_ratio": 1.36,
+        "revenue_yoy_pct": 5.31,
+        "revenue_ttm_yoy_pct": 10.3,
+        "net_profit_yoy_pct": 8.05,
+        "net_profit_ttm_yoy_pct": 10.95,
+        "cfo_ttm_vnd": 2101064150082.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 6.36,
+          "pb": 1.62,
+          "sector_median_pe": 15.27,
+          "sector_median_pb": 3.17,
+          "hist_3y_median_pe": 9.28,
+          "hist_3y_median_pb": 2.0,
+          "blended_benchmark_pe": 12.27,
+          "blended_benchmark_pb": 2.58,
+          "pe_to_benchmark": 0.518,
+          "pb_to_benchmark": 0.628,
+          "pe_points": 14.0,
+          "pb_points": 11.0,
+          "raw_score": 25.0,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 25.9,
+          "roa_pct": 13.68,
+          "net_profit_margin_pct": 27.98,
+          "components": {
+            "roe_points": 12.0,
+            "roa_points": 6.89,
+            "net_margin_points": 6.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 5.31,
+          "revenue_ttm_yoy_pct": 10.3,
+          "net_profit_q_yoy_pct": 8.05,
+          "net_profit_ttm_yoy_pct": 10.95,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 3.53,
+            "net_profit_ttm_points": 5.9,
+            "revenue_points": 4.47,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.4,
+          "current_ratio": 1.36,
+          "cfo_ttm_vnd": 2101064150082.0,
+          "cfo_to_net_profit_ttm": 1.61,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 9.17,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 3.03
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 5,
+      "rank_in_sector": 2,
+      "sector_size": 4
+    },
+    "REE": {
+      "symbol": "REE",
+      "company_name_vi": "Công ty Cổ phần Cơ điện Lạnh",
+      "exchange": "HOSE",
+      "sector_vi": "Điện & Hạ tầng",
+      "sector_en": "Utilities & Infrastructure",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 46500.0,
+      "overall_score": 76.0,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 17.4,
+      "profitability_score": 16.7,
+      "growth_score": 18.2,
+      "safety_score": 23.7,
+      "key_ratios": {
+        "pe": 10.52,
+        "pb": 1.29,
+        "eps_ttm_vnd": 4416.96,
+        "roe_pct": 12.76,
+        "roa_pct": 6.62,
+        "net_profit_margin_pct": 30.93,
+        "debt_to_equity": 0.435,
+        "current_ratio": 2.08,
+        "revenue_yoy_pct": 28.11,
+        "revenue_ttm_yoy_pct": 16.63,
+        "net_profit_yoy_pct": 16.87,
+        "net_profit_ttm_yoy_pct": 6.44,
+        "cfo_ttm_vnd": 4309472908535.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 10.52,
+          "pb": 1.29,
+          "sector_median_pe": 6.95,
+          "sector_median_pb": 1.11,
+          "hist_3y_median_pe": 14.37,
+          "hist_3y_median_pb": 1.67,
+          "blended_benchmark_pe": 10.66,
+          "blended_benchmark_pb": 1.39,
+          "pe_to_benchmark": 0.987,
+          "pb_to_benchmark": 0.928,
+          "pe_points": 9.31,
+          "pb_points": 8.07,
+          "raw_score": 17.39,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 12.76,
+          "roa_pct": 6.62,
+          "net_profit_margin_pct": 30.93,
+          "components": {
+            "roe_points": 6.51,
+            "roa_points": 4.21,
+            "net_margin_points": 6.0
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 28.11,
+          "revenue_ttm_yoy_pct": 16.63,
+          "net_profit_q_yoy_pct": 16.87,
+          "net_profit_ttm_yoy_pct": 6.44,
+          "consistent_positive_quarters_last_4": 3,
+          "components": {
+            "net_profit_q_points": 4.64,
+            "net_profit_ttm_points": 4.95,
+            "revenue_points": 6.36,
+            "consistency_points": 2.25
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.435,
+          "current_ratio": 2.08,
+          "cfo_ttm_vnd": 4309472908535.0,
+          "cfo_to_net_profit_ttm": 1.57,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 8.88,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 4.85
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 20,
+      "rank_in_sector": 2,
+      "sector_size": 3
+    },
+    "POW": {
+      "symbol": "POW",
+      "company_name_vi": "Tổng Công ty Điện lực Dầu khí Việt Nam - CTCP",
+      "exchange": "HOSE",
+      "sector_vi": "Điện & Hạ tầng",
+      "sector_en": "Utilities & Infrastructure",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 13700.0,
+      "overall_score": 79.3,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 22.1,
+      "profitability_score": 17.9,
+      "growth_score": 25.0,
+      "safety_score": 14.3,
+      "key_ratios": {
+        "pe": 5.82,
+        "pb": 0.97,
+        "eps_ttm_vnd": 2283.15,
+        "roe_pct": 17.87,
+        "roa_pct": 7.02,
+        "net_profit_margin_pct": 13.25,
+        "debt_to_equity": 0.809,
+        "current_ratio": 1.38,
+        "revenue_yoy_pct": 113.52,
+        "revenue_ttm_yoy_pct": 71.37,
+        "net_profit_yoy_pct": 129.78,
+        "net_profit_ttm_yoy_pct": 268.14,
+        "cfo_ttm_vnd": 1418956980486.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 5.82,
+          "pb": 0.97,
+          "sector_median_pe": 6.95,
+          "sector_median_pb": 1.11,
+          "hist_3y_median_pe": 22.07,
+          "hist_3y_median_pb": 0.99,
+          "blended_benchmark_pe": 14.51,
+          "blended_benchmark_pb": 1.05,
+          "pe_to_benchmark": 0.401,
+          "pb_to_benchmark": 0.924,
+          "pe_points": 14.0,
+          "pb_points": 8.13,
+          "raw_score": 22.13,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 17.87,
+          "roa_pct": 7.02,
+          "net_profit_margin_pct": 13.25,
+          "components": {
+            "roe_points": 9.15,
+            "roa_points": 4.51,
+            "net_margin_points": 4.25
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 113.52,
+          "revenue_ttm_yoy_pct": 71.37,
+          "net_profit_q_yoy_pct": 129.78,
+          "net_profit_ttm_yoy_pct": 268.14,
+          "consistent_positive_quarters_last_4": 4,
+          "components": {
+            "net_profit_q_points": 6.0,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 7.0,
+            "consistency_points": 3.0
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.809,
+          "current_ratio": 1.38,
+          "cfo_ttm_vnd": 1418956980486.0,
+          "cfo_to_net_profit_ttm": 0.2,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 5.93,
+            "cfo_quality_points": 5.3,
+            "current_ratio_points": 3.1
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 16,
+      "rank_in_sector": 1,
+      "sector_size": 3
+    },
+    "PC1": {
+      "symbol": "PC1",
+      "company_name_vi": "Công ty Cổ phần Tập đoàn PC1",
+      "exchange": "HOSE",
+      "sector_vi": "Điện & Hạ tầng",
+      "sector_en": "Utilities & Infrastructure",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 16350.0,
+      "overall_score": 70.4,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 23.1,
+      "profitability_score": 15.5,
+      "growth_score": 14.5,
+      "safety_score": 17.3,
+      "key_ratios": {
+        "pe": 6.95,
+        "pb": 1.11,
+        "eps_ttm_vnd": 2351.84,
+        "roe_pct": 16.59,
+        "roa_pct": 4.53,
+        "net_profit_margin_pct": 13.06,
+        "debt_to_equity": 1.14,
+        "current_ratio": 1.55,
+        "revenue_yoy_pct": -20.1,
+        "revenue_ttm_yoy_pct": 11.41,
+        "net_profit_yoy_pct": -14.32,
+        "net_profit_ttm_yoy_pct": 96.35,
+        "cfo_ttm_vnd": 2748619348018.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 6.95,
+          "pb": 1.11,
+          "sector_median_pe": 6.95,
+          "sector_median_pb": 1.11,
+          "hist_3y_median_pe": 17.01,
+          "hist_3y_median_pb": 1.51,
+          "blended_benchmark_pe": 11.98,
+          "blended_benchmark_pb": 1.31,
+          "pe_to_benchmark": 0.58,
+          "pb_to_benchmark": 0.847,
+          "pe_points": 14.0,
+          "pb_points": 9.11,
+          "raw_score": 23.11,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 16.59,
+          "roa_pct": 4.53,
+          "net_profit_margin_pct": 13.06,
+          "components": {
+            "roe_points": 8.64,
+            "roa_points": 2.65,
+            "net_margin_points": 4.21
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -20.1,
+          "revenue_ttm_yoy_pct": 11.41,
+          "net_profit_q_yoy_pct": -14.32,
+          "net_profit_ttm_yoy_pct": 96.35,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 1.03,
+            "net_profit_ttm_points": 9.0,
+            "revenue_points": 2.93,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 1.14,
+          "current_ratio": 1.55,
+          "cfo_ttm_vnd": 2748619348018.0,
+          "cfo_to_net_profit_ttm": 2.47,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 3.66,
+            "cfo_quality_points": 10.0,
+            "current_ratio_points": 3.67
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 27,
+      "rank_in_sector": 3,
+      "sector_size": 3
+    },
+    "VHC": {
+      "symbol": "VHC",
+      "company_name_vi": "Công ty Cổ phần Vĩnh Hoàn",
+      "exchange": "HOSE",
+      "sector_vi": "Thủy sản",
+      "sector_en": "Seafood",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 50200.0,
+      "overall_score": 55.9,
+      "grade": "B",
+      "rating_vi": "Trung tính - Khá",
+      "valuation_score": 16.0,
+      "profitability_score": 15.2,
+      "growth_score": 3.8,
+      "safety_score": 20.9,
+      "key_ratios": {
+        "pe": 9.12,
+        "pb": 1.1,
+        "eps_ttm_vnd": 5881.55,
+        "roe_pct": 12.81,
+        "roa_pct": 8.95,
+        "net_profit_margin_pct": 10.62,
+        "debt_to_equity": 0.316,
+        "current_ratio": 2.51,
+        "revenue_yoy_pct": -4.45,
+        "revenue_ttm_yoy_pct": -0.96,
+        "net_profit_yoy_pct": -50.78,
+        "net_profit_ttm_yoy_pct": -20.97,
+        "cfo_ttm_vnd": 472441883273.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 9.12,
+          "pb": 1.1,
+          "sector_median_pe": 7.18,
+          "sector_median_pb": 1.06,
+          "hist_3y_median_pe": 9.38,
+          "hist_3y_median_pb": 1.4,
+          "blended_benchmark_pe": 8.28,
+          "blended_benchmark_pb": 1.23,
+          "pe_to_benchmark": 1.101,
+          "pb_to_benchmark": 0.894,
+          "pe_points": 7.48,
+          "pb_points": 8.51,
+          "raw_score": 15.99,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 12.81,
+          "roa_pct": 8.95,
+          "net_profit_margin_pct": 10.62,
+          "components": {
+            "roe_points": 6.54,
+            "roa_points": 5.2,
+            "net_margin_points": 3.45
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -4.45,
+          "revenue_ttm_yoy_pct": -0.96,
+          "net_profit_q_yoy_pct": -50.78,
+          "net_profit_ttm_yoy_pct": -20.97,
+          "consistent_positive_quarters_last_4": 1,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 0.58,
+            "revenue_points": 2.46,
+            "consistency_points": 0.75
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.316,
+          "current_ratio": 2.51,
+          "cfo_ttm_vnd": 472441883273.0,
+          "cfo_to_net_profit_ttm": 0.38,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 9.87,
+            "cfo_quality_points": 6.02,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 40,
+      "rank_in_sector": 2,
+      "sector_size": 2
+    },
+    "ANV": {
+      "symbol": "ANV",
+      "company_name_vi": "Công ty Cổ phần Nam Việt",
+      "exchange": "HOSE",
+      "sector_vi": "Thủy sản",
+      "sector_en": "Seafood",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 15550.0,
+      "overall_score": 75.5,
+      "grade": "B+",
+      "rating_vi": "Tích cực",
+      "valuation_score": 24.1,
+      "profitability_score": 20.0,
+      "growth_score": 11.6,
+      "safety_score": 19.8,
+      "key_ratios": {
+        "pe": 5.25,
+        "pb": 1.02,
+        "eps_ttm_vnd": 2961.27,
+        "roe_pct": 20.79,
+        "roa_pct": 12.57,
+        "net_profit_margin_pct": 9.89,
+        "debt_to_equity": 0.492,
+        "current_ratio": 1.64,
+        "revenue_yoy_pct": 3.54,
+        "revenue_ttm_yoy_pct": 28.66,
+        "net_profit_yoy_pct": -27.0,
+        "net_profit_ttm_yoy_pct": 4.67,
+        "cfo_ttm_vnd": 502743097168.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 5.25,
+          "pb": 1.02,
+          "sector_median_pe": 7.18,
+          "sector_median_pb": 1.06,
+          "hist_3y_median_pe": 13.25,
+          "hist_3y_median_pb": 1.61,
+          "blended_benchmark_pe": 10.21,
+          "blended_benchmark_pb": 1.33,
+          "pe_to_benchmark": 0.514,
+          "pb_to_benchmark": 0.767,
+          "pe_points": 14.0,
+          "pb_points": 10.14,
+          "raw_score": 24.14,
+          "valuation_label": "ATTRACTIVE"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 20.79,
+          "roa_pct": 12.57,
+          "net_profit_margin_pct": 9.89,
+          "components": {
+            "roe_points": 10.32,
+            "roa_points": 6.49,
+            "net_margin_points": 3.16
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": 3.54,
+          "revenue_ttm_yoy_pct": 28.66,
+          "net_profit_q_yoy_pct": -27.0,
+          "net_profit_ttm_yoy_pct": 4.67,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 4.58,
+            "revenue_points": 5.51,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.492,
+          "current_ratio": 1.64,
+          "cfo_ttm_vnd": 502743097168.0,
+          "cfo_to_net_profit_ttm": 0.64,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 8.4,
+            "cfo_quality_points": 7.43,
+            "current_ratio_points": 3.97
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": false
+        }
+      },
+      "guards_triggered": [],
+      "rank_vn50": 21,
+      "rank_in_sector": 1,
+      "sector_size": 2
+    },
+    "DHG": {
+      "symbol": "DHG",
+      "company_name_vi": "Công ty Cổ phần Dược Hậu Giang",
+      "exchange": "HOSE",
+      "sector_vi": "Dược phẩm",
+      "sector_en": "Pharmaceuticals",
+      "accounting_regime": "CORPORATE",
+      "latest_period": "2026Q3",
+      "current_price_vnd": 83700.0,
+      "overall_score": 64.5,
+      "grade": "B",
+      "rating_vi": "Trung tính - Khá",
+      "valuation_score": 11.3,
+      "profitability_score": 22.6,
+      "growth_score": 7.0,
+      "safety_score": 23.6,
+      "key_ratios": {
+        "pe": 12.84,
+        "pb": 3.11,
+        "eps_ttm_vnd": 6519.63,
+        "roe_pct": 21.98,
+        "roa_pct": 17.19,
+        "net_profit_margin_pct": 16.0,
+        "debt_to_equity": 0.0,
+        "current_ratio": 3.84,
+        "revenue_yoy_pct": -10.69,
+        "revenue_ttm_yoy_pct": 6.9,
+        "net_profit_yoy_pct": -53.02,
+        "net_profit_ttm_yoy_pct": -7.15,
+        "cfo_ttm_vnd": 705389403833.0
+      },
+      "pillar_details": {
+        "valuation": {
+          "pe": 12.84,
+          "pb": 3.11,
+          "sector_median_pe": 10.02,
+          "sector_median_pb": 1.33,
+          "hist_3y_median_pe": 15.36,
+          "hist_3y_median_pb": 3.12,
+          "blended_benchmark_pe": 12.69,
+          "blended_benchmark_pb": 2.23,
+          "pe_to_benchmark": 1.012,
+          "pb_to_benchmark": 1.395,
+          "pe_points": 8.91,
+          "pb_points": 2.44,
+          "raw_score": 11.35,
+          "valuation_label": "FAIR"
+        },
+        "profitability": {
+          "regime": "CORPORATE",
+          "roe_pct": 21.98,
+          "roa_pct": 17.19,
+          "net_profit_margin_pct": 16.0,
+          "components": {
+            "roe_points": 10.79,
+            "roa_points": 7.0,
+            "net_margin_points": 4.8
+          }
+        },
+        "growth": {
+          "revenue_q_yoy_pct": -10.69,
+          "revenue_ttm_yoy_pct": 6.9,
+          "net_profit_q_yoy_pct": -53.02,
+          "net_profit_ttm_yoy_pct": -7.15,
+          "consistent_positive_quarters_last_4": 2,
+          "components": {
+            "net_profit_q_points": 0.0,
+            "net_profit_ttm_points": 2.57,
+            "revenue_points": 2.96,
+            "consistency_points": 1.5
+          }
+        },
+        "safety": {
+          "regime": "CORPORATE",
+          "debt_to_equity": 0.0,
+          "current_ratio": 3.84,
+          "cfo_ttm_vnd": 705389403833.0,
+          "cfo_to_net_profit_ttm": 0.83,
+          "consecutive_negative_cfo_quarters": 0,
+          "components": {
+            "debt_to_equity_points": 10.0,
+            "cfo_quality_points": 8.65,
+            "current_ratio_points": 5.0
+          },
+          "filing_penalty": 0.0,
+          "has_restatement_or_adjustment": false,
+          "is_standalone_only": true
+        }
+      },
+      "guards_triggered": [
+        "SECTOR_FALLBACK: Ngành 'Dược phẩm' chỉ có 1 mã trong VN50, dùng trung vị nhóm CORPORATE."
+      ],
+      "rank_vn50": 34,
+      "rank_in_sector": 1,
+      "sector_size": 1
+    }
+  }
+}
