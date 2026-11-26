@@ -13,17 +13,20 @@ Thiết kế tối ưu cho trải nghiệm Frontend hiển thị từng bước 
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
+import logging
 import time
 from collections import OrderedDict
-from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Tuple
+from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Set, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from backend.Database import FirebaseError, UserAccount
+from backend.Database import FirebaseError, MarketInfo, UserAccount
+from backend.web_search import WebSearch
 from backend.stock.loader import (
     get_symbol_ohlcv,
     load_fundamentals,
@@ -56,8 +59,12 @@ from .schemas import (
 )
 
 stock_router = APIRouter(prefix="/api/stock", tags=["Stock Advisory"])
+logger = logging.getLogger("backend.APIs.stock_router")
 
 _optional_bearer = HTTPBearer(auto_error=False)
+
+# Tập giữ reference các tác vụ lưu Firebase chạy nền (fire-and-forget, không chặn response)
+_BACKGROUND_TASKS: Set[asyncio.Task[Any]] = set()
 
 # In-memory TTL cache cho Bước 4 (AI Memo) để gọi lại cùng bối cảnh trả về < 1ms
 _MEMO_CACHE_TTL_S = 1800.0
@@ -150,11 +157,145 @@ def get_optional_user_account() -> UserAccount | None:
         return None
 
 
+def get_optional_market_info() -> MarketInfo | None:
+    try:
+        return MarketInfo()
+    except ValueError:
+        return None
+
+
+def get_optional_web_search() -> WebSearch | None:
+    try:
+        return WebSearch()
+    except ValueError:
+        return None
+
+
 def get_memo_generator_factory() -> Callable[[Optional[str]], StockMemoGenerator]:
     def _factory(reasoning_effort: Optional[str]) -> StockMemoGenerator:
         return StockMemoGenerator(reasoning_effort=reasoning_effort)
 
     return _factory
+
+
+def _schedule_background_stock_save(
+    market: MarketInfo,
+    symbol: str,
+    exchange: str,
+    stock_info: str,
+) -> asyncio.Task[Any]:
+    """Lưu tin tức cổ phiếu lên Firestore ở nền (chạy song song với Bước 4, không chặn trả kết quả)."""
+    async def _persist() -> None:
+        try:
+            await market.save_stock_info(symbol, stock_info, exchange=exchange)
+        except Exception as exc:
+            logger.warning("Background Firestore save failed for %s:%s: %s", exchange, symbol, exc)
+
+    task = asyncio.create_task(_persist())
+    _BACKGROUND_TASKS.add(task)
+    task.add_done_callback(_BACKGROUND_TASKS.discard)
+    return task
+
+
+async def wait_for_background_saves() -> None:
+    """Chờ tất cả tác vụ lưu Firebase chạy nền hoàn tất (hữu ích cho unit test / shutdown)."""
+    if not _BACKGROUND_TASKS:
+        return
+    await asyncio.gather(*list(_BACKGROUND_TASKS), return_exceptions=True)
+
+
+async def _fetch_today_stock_news(
+    *,
+    symbol: str,
+    exchange: str,
+    market: Optional[MarketInfo],
+    web_search: Optional[WebSearch],
+) -> Tuple[Optional[str], str, bool]:
+    """Kiểm tra cache hôm nay trên Firebase -> nếu chưa có thì gọi WebSearch.
+
+    Returns:
+        `(news_text, news_source, needs_firebase_save)`
+    """
+    if market is not None:
+        try:
+            cached = await market.get_cached_stock_info(symbol, exchange=exchange)
+            if cached is not None and cached.stock_info.strip():
+                return cached.stock_info.strip(), "firebase_cache", False
+        except Exception as exc:
+            logger.warning("Firestore StockInfo read failed for %s:%s (%s); falling back to WebSearch.", exchange, symbol, exc)
+
+    if web_search is not None:
+        try:
+            content = await web_search.search_with_input(f"{exchange}:{symbol}")
+            if isinstance(content, str) and content.strip():
+                return content.strip(), "web_search", True
+        except Exception as exc:
+            logger.warning("WebSearch failed for %s:%s: %s", exchange, symbol, exc)
+
+    return None, "unavailable", False
+
+
+def _start_news_prefetch_task(
+    *,
+    symbol: str,
+    exchange: str,
+    payload_news_context: Optional[str],
+    include_web_search: bool,
+    market: Optional[MarketInfo],
+    web_search: Optional[WebSearch],
+) -> Optional[asyncio.Task[Tuple[Optional[str], str, bool]]]:
+    """Khởi chạy ngay tác vụ async tra cứu Firebase/WebSearch từ đầu request để triệt tiêu độ trễ."""
+    if payload_news_context is not None and payload_news_context.strip():
+        return None
+    if not include_web_search:
+        return None
+    if market is None and web_search is None:
+        return None
+    return asyncio.create_task(
+        _fetch_today_stock_news(
+            symbol=symbol,
+            exchange=exchange,
+            market=market,
+            web_search=web_search,
+        )
+    )
+
+
+async def _cancel_task_if_pending(task: Optional[asyncio.Task[Any]]) -> None:
+    if task is not None and not task.done():
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            pass
+
+
+async def _finalize_prefetched_news(
+    *,
+    symbol: str,
+    exchange: str,
+    payload_news_context: Optional[str],
+    include_web_search: bool,
+    news_task: Optional[asyncio.Task[Tuple[Optional[str], str, bool]]],
+    market: Optional[MarketInfo],
+) -> Tuple[Optional[str], str, bool]:
+    """Thu nhận kết quả tin tức đã chạy async từ đầu và bắn lưu Firebase song song nếu mới WebSearch."""
+    if payload_news_context is not None and payload_news_context.strip():
+        return payload_news_context.strip(), "request_body", False
+    if not include_web_search:
+        return None, "skipped", False
+    if news_task is None:
+        return None, "unavailable", False
+
+    news_text, news_source, needs_save = await news_task
+    save_scheduled = False
+    if needs_save and news_text and market is not None:
+        # Bắn lưu lên Firestore song song ngay lúc bước vào Function 4 -> KHÔNG chờ khi trả response!
+        _schedule_background_stock_save(market, symbol, exchange, news_text)
+        save_scheduled = True
+    return news_text, news_source, save_scheduled
 
 
 async def _resolve_personal_cashflow(
@@ -477,68 +618,97 @@ async def run_step_memo(
     payload: StockMemoStepRequest,
     bearer_token: str | None = Depends(get_optional_bearer_token),
     accounts: UserAccount | None = Depends(get_optional_user_account),
+    market: MarketInfo | None = Depends(get_optional_market_info),
+    web_search: WebSearch | None = Depends(get_optional_web_search),
     generator_factory: Callable[[Optional[str]], StockMemoGenerator] = Depends(get_memo_generator_factory),
 ) -> Dict[str, Any]:
     sym = _validate_vn50_symbol(payload.symbol)
-    cashflow_dict, _ = await _resolve_personal_cashflow(
-        payload_cashflow=payload.personal_cashflow,
-        use_saved_cashflow=payload.use_saved_cashflow,
-        bearer_token=bearer_token,
-        accounts=accounts,
-    )
-    amount = _resolve_intended_investment(cashflow_dict, payload.intended_investment_vnd)
+    exchange = VN50_BY_SYMBOL[sym].exchange
 
-    t0 = time.perf_counter()
-    quant = _step1_quant(
-        sym,
-        recompute_live=payload.recompute_live,
-        quant_path=DEFAULT_QUANT_PATH,
-        ohlcv_path=DEFAULT_OHLCV_PATH,
-    )
-    fundamentals, scorecard = _step2_fundamental_scorecard(
-        sym,
-        recompute_live=payload.recompute_live,
-        fundamentals_path=DEFAULT_FUNDAMENTALS_PATH,
-        scorecards_path=DEFAULT_SCORECARDS_PATH,
+    # Khởi chạy async tra cứu Firebase / WebSearch NGAY TỪ ĐẦU request
+    news_task = _start_news_prefetch_task(
+        symbol=sym,
+        exchange=exchange,
+        payload_news_context=payload.news_context,
+        include_web_search=payload.include_web_search,
+        market=market,
+        web_search=web_search,
     )
     try:
-        suitability = _step3_suitability_and_rules(
-            fundamentals=fundamentals,
-            scorecard=scorecard,
-            quant=quant,
-            intended_investment_vnd=amount,
-            personal_cashflow=cashflow_dict,
-            income_drop_pct=float(payload.income_drop_pct),
-            expense_increase_pct=float(payload.expense_increase_pct),
-            minimum_reserve_months=int(payload.minimum_reserve_months),
+        cashflow_dict, _ = await _resolve_personal_cashflow(
+            payload_cashflow=payload.personal_cashflow,
+            use_saved_cashflow=payload.use_saved_cashflow,
+            bearer_token=bearer_token,
+            accounts=accounts,
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
+        amount = _resolve_intended_investment(cashflow_dict, payload.intended_investment_vnd)
 
-    try:
-        memo, cached = await _run_memo_with_cache(
+        t0 = time.perf_counter()
+        quant = _step1_quant(
+            sym,
+            recompute_live=payload.recompute_live,
+            quant_path=DEFAULT_QUANT_PATH,
+            ohlcv_path=DEFAULT_OHLCV_PATH,
+        )
+        fundamentals, scorecard = _step2_fundamental_scorecard(
+            sym,
+            recompute_live=payload.recompute_live,
+            fundamentals_path=DEFAULT_FUNDAMENTALS_PATH,
+            scorecards_path=DEFAULT_SCORECARDS_PATH,
+        )
+        try:
+            suitability = _step3_suitability_and_rules(
+                fundamentals=fundamentals,
+                scorecard=scorecard,
+                quant=quant,
+                intended_investment_vnd=amount,
+                personal_cashflow=cashflow_dict,
+                income_drop_pct=float(payload.income_drop_pct),
+                expense_increase_pct=float(payload.expense_increase_pct),
+                minimum_reserve_months=int(payload.minimum_reserve_months),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
+
+        # Chờ kết quả tin tức đã chạy async từ đầu + bắn lưu Firebase song song ngay trước Bước 4
+        resolved_news, news_source, news_save_scheduled = await _finalize_prefetched_news(
             symbol=sym,
-            fundamentals=fundamentals,
-            scorecard=scorecard,
-            quant=quant,
-            suitability=suitability,
-            news_context=payload.news_context,
-            reasoning_effort=payload.reasoning_effort,
-            generator_factory=generator_factory,
+            exchange=exchange,
+            payload_news_context=payload.news_context,
+            include_web_search=payload.include_web_search,
+            news_task=news_task,
+            market=market,
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from None
-    except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"AI Memo generation failed: {exc}") from None
+        news_task = None
 
-    return {
-        **STEP_DEFINITIONS[3],
-        "total_steps": 4,
-        "status": "done",
-        "cached": cached,
-        "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
-        "data": {"symbol": sym, "ai_memo": memo},
-    }
+        try:
+            memo, cached = await _run_memo_with_cache(
+                symbol=sym,
+                fundamentals=fundamentals,
+                scorecard=scorecard,
+                quant=quant,
+                suitability=suitability,
+                news_context=resolved_news,
+                reasoning_effort=payload.reasoning_effort,
+                generator_factory=generator_factory,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from None
+        except Exception as exc:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"AI Memo generation failed: {exc}") from None
+
+        return {
+            **STEP_DEFINITIONS[3],
+            "total_steps": 4,
+            "status": "done",
+            "cached": cached,
+            "news_source": news_source,
+            "news_save_scheduled": news_save_scheduled,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            "data": {"symbol": sym, "ai_memo": memo, "stock_news": resolved_news},
+        }
+    finally:
+        await _cancel_task_if_pending(news_task)
 
 
 # ---------------------------------------------------------------------------
@@ -549,163 +719,41 @@ async def analyze_stock(
     payload: StockAnalyzeRequest,
     bearer_token: str | None = Depends(get_optional_bearer_token),
     accounts: UserAccount | None = Depends(get_optional_user_account),
+    market: MarketInfo | None = Depends(get_optional_market_info),
+    web_search: WebSearch | None = Depends(get_optional_web_search),
     generator_factory: Callable[[Optional[str]], StockMemoGenerator] = Depends(get_memo_generator_factory),
 ) -> Dict[str, Any]:
     sym = _validate_vn50_symbol(payload.symbol)
-    cashflow_dict, cashflow_source = await _resolve_personal_cashflow(
-        payload_cashflow=payload.personal_cashflow,
-        use_saved_cashflow=payload.use_saved_cashflow,
-        bearer_token=bearer_token,
-        accounts=accounts,
-    )
-    amount = _resolve_intended_investment(cashflow_dict, payload.intended_investment_vnd)
+    exchange = VN50_BY_SYMBOL[sym].exchange
 
-    timings_ms: Dict[str, float] = {}
-    steps_executed: List[str] = []
-    t_total = time.perf_counter()
-
-    # Bước 1: Quant Lite
-    t0 = time.perf_counter()
-    quant = _step1_quant(
-        sym,
-        recompute_live=payload.recompute_live,
-        quant_path=DEFAULT_QUANT_PATH,
-        ohlcv_path=DEFAULT_OHLCV_PATH,
-    )
-    quant_data = _format_quant_step_data(
-        sym,
-        quant,
-        include_chart_series=payload.include_chart_series,
-        chart_days=payload.chart_days,
-    )
-    timings_ms["step1_quant_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
-    steps_executed.append("quant")
-
-    # Bước 2: Fundamental Health Scorecard
-    t0 = time.perf_counter()
-    fundamentals, scorecard = _step2_fundamental_scorecard(
-        sym,
-        recompute_live=payload.recompute_live,
-        fundamentals_path=DEFAULT_FUNDAMENTALS_PATH,
-        scorecards_path=DEFAULT_SCORECARDS_PATH,
-    )
-    fund_data = _format_fundamental_step_data(sym, fundamentals, scorecard)
-    timings_ms["step2_fundamental_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
-    steps_executed.append("fundamental_scorecard")
-
-    # Bước 3: Cashflow Suitability & Red-Flag Rules
-    t0 = time.perf_counter()
-    try:
-        suitability = _step3_suitability_and_rules(
-            fundamentals=fundamentals,
-            scorecard=scorecard,
-            quant=quant,
-            intended_investment_vnd=amount,
-            personal_cashflow=cashflow_dict,
-            income_drop_pct=float(payload.income_drop_pct),
-            expense_increase_pct=float(payload.expense_increase_pct),
-            minimum_reserve_months=int(payload.minimum_reserve_months),
+    # Khởi chạy async tra cứu Firebase / WebSearch NGAY TỪ ĐẦU request để chạy song song với Bước 1-3
+    news_task = (
+        _start_news_prefetch_task(
+            symbol=sym,
+            exchange=exchange,
+            payload_news_context=payload.news_context,
+            include_web_search=payload.include_web_search,
+            market=market,
+            web_search=web_search,
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
-    timings_ms["step3_suitability_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
-    steps_executed.append("suitability_and_rules")
-
-    # Bước 4: AI Investment Memo
-    ai_memo: Optional[Dict[str, Any]] = None
-    memo_cached = False
-    if payload.include_ai_memo:
-        t0 = time.perf_counter()
-        try:
-            ai_memo, memo_cached = await _run_memo_with_cache(
-                symbol=sym,
-                fundamentals=fundamentals,
-                scorecard=scorecard,
-                quant=quant,
-                suitability=suitability,
-                news_context=payload.news_context,
-                reasoning_effort=payload.reasoning_effort,
-                generator_factory=generator_factory,
-            )
-        except ValueError as exc:
-            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from None
-        except Exception as exc:
-            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"AI Memo generation failed: {exc}") from None
-        timings_ms["step4_ai_memo_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
-        steps_executed.append("ai_memo")
-
-    timings_ms["total_ms"] = round((time.perf_counter() - t_total) * 1000.0, 2)
-
-    response: Dict[str, Any] = {
-        "symbol": sym,
-        "company_name": fund_data["company_name"],
-        "exchange": fund_data["exchange"],
-        "sector": fund_data["sector"],
-        "accounting_regime": fund_data["accounting_regime"],
-        "as_of_date": quant_data["as_of_date"],
-        "latest_period": fund_data["latest_period"],
-        "quant_metrics": quant_data["quant_metrics"],
-        "quant_details": quant_data["quant_details"],
-        "fundamental_scorecard": fund_data["fundamental_scorecard"],
-        "order_reality": suitability["order_reality"],
-        "stress_test_vnd": suitability["stress_test_vnd"],
-        "sizing_recommendation": suitability["sizing_recommendation"],
-        "cashflow_fit": suitability["cashflow_fit"],
-        "risk_flags": suitability["all_risk_flags"],
-        "stock_risk_flags": suitability["stock_risk_flags"],
-        "cashflow_risk_flags": suitability["cashflow_risk_flags"],
-        "actionable_steps": suitability["actionable_steps"],
-        "ai_memo": ai_memo,
-        "official_filings": fund_data["official_filings"],
-        "pipeline_meta": {
-            "recompute_live": payload.recompute_live,
-            "cashflow_source": cashflow_source,
-            "memo_cached": memo_cached,
-            "steps_executed": steps_executed,
-            "timings_ms": timings_ms,
-        },
-    }
-    if payload.include_chart_series:
-        response["chart_series"] = quant_data["chart_series"]
-    return response
-
-
-# ---------------------------------------------------------------------------
-# 4. Endpoint SSE Streaming Step-by-Step (`POST /api/stock/analyze/stream`)
-# ---------------------------------------------------------------------------
-@stock_router.post("/analyze/stream")
-async def analyze_stock_stream(
-    payload: StockAnalyzeRequest,
-    bearer_token: str | None = Depends(get_optional_bearer_token),
-    accounts: UserAccount | None = Depends(get_optional_user_account),
-    generator_factory: Callable[[Optional[str]], StockMemoGenerator] = Depends(get_memo_generator_factory),
-) -> StreamingResponse:
-    """Đẩy kết quả tuần tự từng bước qua Server-Sent Events (`text/event-stream`).
-
-    Thứ tự event trả về cho Frontend:
-        - `step_start`    -> `{step, total_steps, key, label, status: "running"}`
-        - `step_complete` -> `{step, total_steps, key, label, status: "done", elapsed_ms, data}`
-        - `step_error`    -> `{step, total_steps, key, label, status: "error", detail}` (nếu Bước 4 lỗi, Bước 1-3 vẫn nguyên vẹn)
-        - `done`          -> Toàn bộ payload tổng hợp cuối cùng
-    """
-    sym = _validate_vn50_symbol(payload.symbol)
-    cashflow_dict, cashflow_source = await _resolve_personal_cashflow(
-        payload_cashflow=payload.personal_cashflow,
-        use_saved_cashflow=payload.use_saved_cashflow,
-        bearer_token=bearer_token,
-        accounts=accounts,
+        if payload.include_ai_memo
+        else None
     )
-    amount = _resolve_intended_investment(cashflow_dict, payload.intended_investment_vnd)
-    total_steps = 4 if payload.include_ai_memo else 3
 
-    async def _event_generator() -> AsyncIterator[str]:
+    try:
+        cashflow_dict, cashflow_source = await _resolve_personal_cashflow(
+            payload_cashflow=payload.personal_cashflow,
+            use_saved_cashflow=payload.use_saved_cashflow,
+            bearer_token=bearer_token,
+            accounts=accounts,
+        )
+        amount = _resolve_intended_investment(cashflow_dict, payload.intended_investment_vnd)
+
         timings_ms: Dict[str, float] = {}
         steps_executed: List[str] = []
         t_total = time.perf_counter()
 
-        # --- Step 1: Quant Lite ---
-        s1 = STEP_DEFINITIONS[0]
-        yield _sse_event("step_start", {**s1, "total_steps": total_steps, "status": "running"})
+        # Bước 1: Quant Lite
         t0 = time.perf_counter()
         quant = _step1_quant(
             sym,
@@ -719,17 +767,10 @@ async def analyze_stock_stream(
             include_chart_series=payload.include_chart_series,
             chart_days=payload.chart_days,
         )
-        ms1 = round((time.perf_counter() - t0) * 1000.0, 2)
-        timings_ms["step1_quant_ms"] = ms1
+        timings_ms["step1_quant_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
         steps_executed.append("quant")
-        yield _sse_event(
-            "step_complete",
-            {**s1, "total_steps": total_steps, "status": "done", "elapsed_ms": ms1, "data": quant_data},
-        )
 
-        # --- Step 2: Fundamental Health Scorecard ---
-        s2 = STEP_DEFINITIONS[1]
-        yield _sse_event("step_start", {**s2, "total_steps": total_steps, "status": "running"})
+        # Bước 2: Fundamental Health Scorecard
         t0 = time.perf_counter()
         fundamentals, scorecard = _step2_fundamental_scorecard(
             sym,
@@ -738,17 +779,10 @@ async def analyze_stock_stream(
             scorecards_path=DEFAULT_SCORECARDS_PATH,
         )
         fund_data = _format_fundamental_step_data(sym, fundamentals, scorecard)
-        ms2 = round((time.perf_counter() - t0) * 1000.0, 2)
-        timings_ms["step2_fundamental_ms"] = ms2
+        timings_ms["step2_fundamental_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
         steps_executed.append("fundamental_scorecard")
-        yield _sse_event(
-            "step_complete",
-            {**s2, "total_steps": total_steps, "status": "done", "elapsed_ms": ms2, "data": fund_data},
-        )
 
-        # --- Step 3: Suitability & Red-Flag Rules ---
-        s3 = STEP_DEFINITIONS[2]
-        yield _sse_event("step_start", {**s3, "total_steps": total_steps, "status": "running"})
+        # Bước 3: Cashflow Suitability & Red-Flag Rules
         t0 = time.perf_counter()
         try:
             suitability = _step3_suitability_and_rules(
@@ -762,28 +796,27 @@ async def analyze_stock_stream(
                 minimum_reserve_months=int(payload.minimum_reserve_months),
             )
         except ValueError as exc:
-            yield _sse_event(
-                "step_error",
-                {**s3, "total_steps": total_steps, "status": "error", "detail": str(exc)},
-            )
-            return
-        suit_data = _format_suitability_step_data(suitability, cashflow_source=cashflow_source)
-        ms3 = round((time.perf_counter() - t0) * 1000.0, 2)
-        timings_ms["step3_suitability_ms"] = ms3
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
+        timings_ms["step3_suitability_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
         steps_executed.append("suitability_and_rules")
-        yield _sse_event(
-            "step_complete",
-            {**s3, "total_steps": total_steps, "status": "done", "elapsed_ms": ms3, "data": suit_data},
-        )
 
-        # --- Step 4: AI Investment Memo (non-blocking for Steps 1-3!) ---
+        # Bước 4: AI Investment Memo (nhận tin tức từ Firebase/WebSearch + bắn lưu Firebase song song)
         ai_memo: Optional[Dict[str, Any]] = None
         memo_cached = False
-        memo_error: Optional[str] = None
+        resolved_news: Optional[str] = None
+        news_source = "skipped"
+        news_save_scheduled = False
         if payload.include_ai_memo:
-            s4 = STEP_DEFINITIONS[3]
-            yield _sse_event("step_start", {**s4, "total_steps": total_steps, "status": "running"})
             t0 = time.perf_counter()
+            resolved_news, news_source, news_save_scheduled = await _finalize_prefetched_news(
+                symbol=sym,
+                exchange=exchange,
+                payload_news_context=payload.news_context,
+                include_web_search=payload.include_web_search,
+                news_task=news_task,
+                market=market,
+            )
+            news_task = None
             try:
                 ai_memo, memo_cached = await _run_memo_with_cache(
                     symbol=sym,
@@ -791,41 +824,20 @@ async def analyze_stock_stream(
                     scorecard=scorecard,
                     quant=quant,
                     suitability=suitability,
-                    news_context=payload.news_context,
+                    news_context=resolved_news,
                     reasoning_effort=payload.reasoning_effort,
                     generator_factory=generator_factory,
                 )
-                ms4 = round((time.perf_counter() - t0) * 1000.0, 2)
-                timings_ms["step4_ai_memo_ms"] = ms4
-                steps_executed.append("ai_memo")
-                yield _sse_event(
-                    "step_complete",
-                    {
-                        **s4,
-                        "total_steps": total_steps,
-                        "status": "done",
-                        "cached": memo_cached,
-                        "elapsed_ms": ms4,
-                        "data": {"symbol": sym, "ai_memo": ai_memo},
-                    },
-                )
+            except ValueError as exc:
+                raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from None
             except Exception as exc:
-                ms4 = round((time.perf_counter() - t0) * 1000.0, 2)
-                timings_ms["step4_ai_memo_ms"] = ms4
-                memo_error = str(exc)
-                yield _sse_event(
-                    "step_error",
-                    {
-                        **s4,
-                        "total_steps": total_steps,
-                        "status": "error",
-                        "elapsed_ms": ms4,
-                        "detail": f"AI Memo generation failed: {memo_error}",
-                    },
-                )
+                raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"AI Memo generation failed: {exc}") from None
+            timings_ms["step4_ai_memo_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+            steps_executed.append("ai_memo")
 
         timings_ms["total_ms"] = round((time.perf_counter() - t_total) * 1000.0, 2)
-        final_payload: Dict[str, Any] = {
+
+        response: Dict[str, Any] = {
             "symbol": sym,
             "company_name": fund_data["company_name"],
             "exchange": fund_data["exchange"],
@@ -844,20 +856,258 @@ async def analyze_stock_stream(
             "stock_risk_flags": suitability["stock_risk_flags"],
             "cashflow_risk_flags": suitability["cashflow_risk_flags"],
             "actionable_steps": suitability["actionable_steps"],
+            "stock_news": resolved_news,
             "ai_memo": ai_memo,
             "official_filings": fund_data["official_filings"],
             "pipeline_meta": {
                 "recompute_live": payload.recompute_live,
                 "cashflow_source": cashflow_source,
+                "news_source": news_source,
+                "news_save_scheduled": news_save_scheduled,
                 "memo_cached": memo_cached,
-                "memo_error": memo_error,
                 "steps_executed": steps_executed,
                 "timings_ms": timings_ms,
             },
         }
         if payload.include_chart_series:
-            final_payload["chart_series"] = quant_data["chart_series"]
-        yield _sse_event("done", final_payload)
+            response["chart_series"] = quant_data["chart_series"]
+        return response
+    finally:
+        await _cancel_task_if_pending(news_task)
+
+
+# ---------------------------------------------------------------------------
+# 4. Endpoint SSE Streaming Step-by-Step (`POST /api/stock/analyze/stream`)
+# ---------------------------------------------------------------------------
+@stock_router.post("/analyze/stream")
+async def analyze_stock_stream(
+    payload: StockAnalyzeRequest,
+    bearer_token: str | None = Depends(get_optional_bearer_token),
+    accounts: UserAccount | None = Depends(get_optional_user_account),
+    market: MarketInfo | None = Depends(get_optional_market_info),
+    web_search: WebSearch | None = Depends(get_optional_web_search),
+    generator_factory: Callable[[Optional[str]], StockMemoGenerator] = Depends(get_memo_generator_factory),
+) -> StreamingResponse:
+    """Đẩy kết quả tuần tự từng bước qua Server-Sent Events (`text/event-stream`).
+
+    Thứ tự event trả về cho Frontend:
+        - `step_start`    -> `{step, total_steps, key, label, status: "running"}`
+        - `step_complete` -> `{step, total_steps, key, label, status: "done", elapsed_ms, data}`
+        - `step_error`    -> `{step, total_steps, key, label, status: "error", detail}` (nếu Bước 4 lỗi, Bước 1-3 vẫn nguyên vẹn)
+        - `done`          -> Toàn bộ payload tổng hợp cuối cùng
+    """
+    sym = _validate_vn50_symbol(payload.symbol)
+    exchange = VN50_BY_SYMBOL[sym].exchange
+
+    # Khởi chạy async tra cứu Firebase / WebSearch NGAY TỪ ĐẦU request trước khi stream Bước 1-3!
+    news_task = (
+        _start_news_prefetch_task(
+            symbol=sym,
+            exchange=exchange,
+            payload_news_context=payload.news_context,
+            include_web_search=payload.include_web_search,
+            market=market,
+            web_search=web_search,
+        )
+        if payload.include_ai_memo
+        else None
+    )
+
+    try:
+        cashflow_dict, cashflow_source = await _resolve_personal_cashflow(
+            payload_cashflow=payload.personal_cashflow,
+            use_saved_cashflow=payload.use_saved_cashflow,
+            bearer_token=bearer_token,
+            accounts=accounts,
+        )
+    except Exception:
+        await _cancel_task_if_pending(news_task)
+        raise
+
+    amount = _resolve_intended_investment(cashflow_dict, payload.intended_investment_vnd)
+    total_steps = 4 if payload.include_ai_memo else 3
+
+    async def _event_generator() -> AsyncIterator[str]:
+        nonlocal news_task
+        timings_ms: Dict[str, float] = {}
+        steps_executed: List[str] = []
+        t_total = time.perf_counter()
+
+        try:
+            # --- Step 1: Quant Lite ---
+            s1 = STEP_DEFINITIONS[0]
+            yield _sse_event("step_start", {**s1, "total_steps": total_steps, "status": "running"})
+            t0 = time.perf_counter()
+            quant = _step1_quant(
+                sym,
+                recompute_live=payload.recompute_live,
+                quant_path=DEFAULT_QUANT_PATH,
+                ohlcv_path=DEFAULT_OHLCV_PATH,
+            )
+            quant_data = _format_quant_step_data(
+                sym,
+                quant,
+                include_chart_series=payload.include_chart_series,
+                chart_days=payload.chart_days,
+            )
+            ms1 = round((time.perf_counter() - t0) * 1000.0, 2)
+            timings_ms["step1_quant_ms"] = ms1
+            steps_executed.append("quant")
+            yield _sse_event(
+                "step_complete",
+                {**s1, "total_steps": total_steps, "status": "done", "elapsed_ms": ms1, "data": quant_data},
+            )
+
+            # --- Step 2: Fundamental Health Scorecard ---
+            s2 = STEP_DEFINITIONS[1]
+            yield _sse_event("step_start", {**s2, "total_steps": total_steps, "status": "running"})
+            t0 = time.perf_counter()
+            fundamentals, scorecard = _step2_fundamental_scorecard(
+                sym,
+                recompute_live=payload.recompute_live,
+                fundamentals_path=DEFAULT_FUNDAMENTALS_PATH,
+                scorecards_path=DEFAULT_SCORECARDS_PATH,
+            )
+            fund_data = _format_fundamental_step_data(sym, fundamentals, scorecard)
+            ms2 = round((time.perf_counter() - t0) * 1000.0, 2)
+            timings_ms["step2_fundamental_ms"] = ms2
+            steps_executed.append("fundamental_scorecard")
+            yield _sse_event(
+                "step_complete",
+                {**s2, "total_steps": total_steps, "status": "done", "elapsed_ms": ms2, "data": fund_data},
+            )
+
+            # --- Step 3: Suitability & Red-Flag Rules ---
+            s3 = STEP_DEFINITIONS[2]
+            yield _sse_event("step_start", {**s3, "total_steps": total_steps, "status": "running"})
+            t0 = time.perf_counter()
+            try:
+                suitability = _step3_suitability_and_rules(
+                    fundamentals=fundamentals,
+                    scorecard=scorecard,
+                    quant=quant,
+                    intended_investment_vnd=amount,
+                    personal_cashflow=cashflow_dict,
+                    income_drop_pct=float(payload.income_drop_pct),
+                    expense_increase_pct=float(payload.expense_increase_pct),
+                    minimum_reserve_months=int(payload.minimum_reserve_months),
+                )
+            except ValueError as exc:
+                yield _sse_event(
+                    "step_error",
+                    {**s3, "total_steps": total_steps, "status": "error", "detail": str(exc)},
+                )
+                return
+            suit_data = _format_suitability_step_data(suitability, cashflow_source=cashflow_source)
+            ms3 = round((time.perf_counter() - t0) * 1000.0, 2)
+            timings_ms["step3_suitability_ms"] = ms3
+            steps_executed.append("suitability_and_rules")
+            yield _sse_event(
+                "step_complete",
+                {**s3, "total_steps": total_steps, "status": "done", "elapsed_ms": ms3, "data": suit_data},
+            )
+
+            # --- Step 4: AI Investment Memo (nhận tin tức từ async prefetch + lưu Firebase song song) ---
+            ai_memo: Optional[Dict[str, Any]] = None
+            memo_cached = False
+            memo_error: Optional[str] = None
+            resolved_news: Optional[str] = None
+            news_source = "skipped"
+            news_save_scheduled = False
+            if payload.include_ai_memo:
+                s4 = STEP_DEFINITIONS[3]
+                yield _sse_event("step_start", {**s4, "total_steps": total_steps, "status": "running"})
+                t0 = time.perf_counter()
+                resolved_news, news_source, news_save_scheduled = await _finalize_prefetched_news(
+                    symbol=sym,
+                    exchange=exchange,
+                    payload_news_context=payload.news_context,
+                    include_web_search=payload.include_web_search,
+                    news_task=news_task,
+                    market=market,
+                )
+                news_task = None
+                try:
+                    ai_memo, memo_cached = await _run_memo_with_cache(
+                        symbol=sym,
+                        fundamentals=fundamentals,
+                        scorecard=scorecard,
+                        quant=quant,
+                        suitability=suitability,
+                        news_context=resolved_news,
+                        reasoning_effort=payload.reasoning_effort,
+                        generator_factory=generator_factory,
+                    )
+                    ms4 = round((time.perf_counter() - t0) * 1000.0, 2)
+                    timings_ms["step4_ai_memo_ms"] = ms4
+                    steps_executed.append("ai_memo")
+                    yield _sse_event(
+                        "step_complete",
+                        {
+                            **s4,
+                            "total_steps": total_steps,
+                            "status": "done",
+                            "cached": memo_cached,
+                            "news_source": news_source,
+                            "news_save_scheduled": news_save_scheduled,
+                            "elapsed_ms": ms4,
+                            "data": {"symbol": sym, "ai_memo": ai_memo, "stock_news": resolved_news},
+                        },
+                    )
+                except Exception as exc:
+                    ms4 = round((time.perf_counter() - t0) * 1000.0, 2)
+                    timings_ms["step4_ai_memo_ms"] = ms4
+                    memo_error = str(exc)
+                    yield _sse_event(
+                        "step_error",
+                        {
+                            **s4,
+                            "total_steps": total_steps,
+                            "status": "error",
+                            "elapsed_ms": ms4,
+                            "detail": f"AI Memo generation failed: {memo_error}",
+                        },
+                    )
+
+            timings_ms["total_ms"] = round((time.perf_counter() - t_total) * 1000.0, 2)
+            final_payload: Dict[str, Any] = {
+                "symbol": sym,
+                "company_name": fund_data["company_name"],
+                "exchange": fund_data["exchange"],
+                "sector": fund_data["sector"],
+                "accounting_regime": fund_data["accounting_regime"],
+                "as_of_date": quant_data["as_of_date"],
+                "latest_period": fund_data["latest_period"],
+                "quant_metrics": quant_data["quant_metrics"],
+                "quant_details": quant_data["quant_details"],
+                "fundamental_scorecard": fund_data["fundamental_scorecard"],
+                "order_reality": suitability["order_reality"],
+                "stress_test_vnd": suitability["stress_test_vnd"],
+                "sizing_recommendation": suitability["sizing_recommendation"],
+                "cashflow_fit": suitability["cashflow_fit"],
+                "risk_flags": suitability["all_risk_flags"],
+                "stock_risk_flags": suitability["stock_risk_flags"],
+                "cashflow_risk_flags": suitability["cashflow_risk_flags"],
+                "actionable_steps": suitability["actionable_steps"],
+                "stock_news": resolved_news,
+                "ai_memo": ai_memo,
+                "official_filings": fund_data["official_filings"],
+                "pipeline_meta": {
+                    "recompute_live": payload.recompute_live,
+                    "cashflow_source": cashflow_source,
+                    "news_source": news_source,
+                    "news_save_scheduled": news_save_scheduled,
+                    "memo_cached": memo_cached,
+                    "memo_error": memo_error,
+                    "steps_executed": steps_executed,
+                    "timings_ms": timings_ms,
+                },
+            }
+            if payload.include_chart_series:
+                final_payload["chart_series"] = quant_data["chart_series"]
+            yield _sse_event("done", final_payload)
+        finally:
+            await _cancel_task_if_pending(news_task)
 
     return StreamingResponse(
         _event_generator(),

@@ -182,6 +182,7 @@ class StockSuitabilityStepRequest(StockSymbolRequest):
 
 class StockMemoStepRequest(StockSuitabilityStepRequest):
     news_context: str | None = None
+    include_web_search: bool = True
     reasoning_effort: ReasoningEffort | None = "low"
 
 

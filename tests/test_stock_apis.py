@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+from datetime import date
 import json
+import time
 import unittest
 from unittest.mock import AsyncMock, MagicMock
 
@@ -12,8 +15,12 @@ from backend.APIs.app import create_app
 from backend.APIs.stock_router import (
     clear_memo_cache,
     get_memo_generator_factory,
+    get_optional_market_info,
     get_optional_user_account,
+    get_optional_web_search,
+    wait_for_background_saves,
 )
+from backend.DataContract.data_contracts import StockInfo
 from backend.stock.memo import STANDARD_DISCLAIMER_VI, StockMemoGenerator
 
 DEMO_CASHFLOW = {
@@ -61,10 +68,17 @@ class StockAdvisoryAPITests(unittest.IsolatedAsyncioTestCase):
         clear_memo_cache()
         self.app = create_app()
         self.accounts = AsyncMock()
+        self.market = AsyncMock()
+        self.market.get_cached_stock_info = AsyncMock(return_value=None)
+        self.market.save_stock_info = AsyncMock()
+        self.web_search = AsyncMock()
+        self.web_search.search_with_input = AsyncMock(return_value="Tin tức 14 ngày gần nhất về cổ phiếu.")
         self.fake_generator = MagicMock(spec=StockMemoGenerator)
         self.fake_generator.generate_memo_from_records = AsyncMock(return_value=FAKE_MEMO)
 
         self.app.dependency_overrides[get_optional_user_account] = lambda: self.accounts
+        self.app.dependency_overrides[get_optional_market_info] = lambda: self.market
+        self.app.dependency_overrides[get_optional_web_search] = lambda: self.web_search
         self.app.dependency_overrides[get_memo_generator_factory] = lambda: (
             lambda _effort: self.fake_generator
         )
@@ -74,6 +88,7 @@ class StockAdvisoryAPITests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def asyncTearDown(self):
+        await wait_for_background_saves()
         clear_memo_cache()
         await self.client.aclose()
 
@@ -259,6 +274,116 @@ class StockAdvisoryAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(done_payload["ai_memo"])
         self.assertEqual(done_payload["cashflow_fit"]["suitability_status"], "NOT_SUITABLE")
         self.assertIn("LLM upstream timeout", done_payload["pipeline_meta"]["memo_error"])
+
+    async def test_firebase_cache_hit_skips_websearch_and_passes_news_to_step4(self):
+        self.market.get_cached_stock_info = AsyncMock(
+            return_value=StockInfo(
+                stock_name="VCB",
+                stock_info="VCB công bố tăng trưởng tín dụng tích cực hôm nay.",
+                date=date(2026, 11, 26),
+            )
+        )
+        resp = await self.client.post(
+            "/api/stock/analyze",
+            json={"symbol": "VCB", "personal_cashflow": DEMO_CASHFLOW},
+        )
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body["pipeline_meta"]["news_source"], "firebase_cache")
+        self.assertFalse(body["pipeline_meta"]["news_save_scheduled"])
+        self.assertEqual(body["stock_news"], "VCB công bố tăng trưởng tín dụng tích cực hôm nay.")
+
+        # WebSearch & Firebase save must NOT be called when today's cache exists
+        self.web_search.search_with_input.assert_not_awaited()
+        self.market.save_stock_info.assert_not_awaited()
+
+        # Step 4 LLM received Firebase cached news as `news_context`
+        _, memo_kwargs = self.fake_generator.generate_memo_from_records.call_args
+        self.assertEqual(memo_kwargs["news_context"], "VCB công bố tăng trưởng tín dụng tích cực hôm nay.")
+
+    async def test_firebase_miss_runs_websearch_and_saves_in_background_without_blocking_response(self):
+        save_started = asyncio.Event()
+        release_save = asyncio.Event()
+
+        async def slow_firebase_save(stock_name: str, stock_info: str, exchange: str = "HOSE"):
+            save_started.set()
+            await release_save.wait()
+            return StockInfo(stock_name=stock_name, stock_info=stock_info, date=date(2026, 11, 26))
+
+        self.market.get_cached_stock_info = AsyncMock(return_value=None)
+        self.market.save_stock_info = AsyncMock(side_effect=slow_firebase_save)
+        self.web_search.search_with_input = AsyncMock(return_value="Tin mới WebSearch cho FPT hôm nay.")
+
+        t0 = time.perf_counter()
+        resp = await self.client.post(
+            "/api/stock/analyze",
+            json={"symbol": "FPT", "personal_cashflow": DEMO_CASHFLOW},
+        )
+        elapsed_s = time.perf_counter() - t0
+
+        # API MUST return immediately without waiting for `release_save`!
+        self.assertEqual(resp.status_code, 200)
+        self.assertLess(elapsed_s, 1.0)
+        body = resp.json()
+        self.assertEqual(body["pipeline_meta"]["news_source"], "web_search")
+        self.assertTrue(body["pipeline_meta"]["news_save_scheduled"])
+        self.assertEqual(body["stock_news"], "Tin mới WebSearch cho FPT hôm nay.")
+
+        # Step 4 received the WebSearch text
+        _, memo_kwargs = self.fake_generator.generate_memo_from_records.call_args
+        self.assertEqual(memo_kwargs["news_context"], "Tin mới WebSearch cho FPT hôm nay.")
+        self.web_search.search_with_input.assert_awaited_once_with("HOSE:FPT")
+
+        # Background save was indeed kicked off and finishes once released
+        await asyncio.wait_for(save_started.wait(), timeout=1.0)
+        release_save.set()
+        await wait_for_background_saves()
+        self.market.save_stock_info.assert_awaited_once_with(
+            "FPT",
+            "Tin mới WebSearch cho FPT hôm nay.",
+            exchange="HOSE",
+        )
+
+    async def test_stream_starts_news_prefetch_before_steps_and_saves_parallel_with_step4(self):
+        prefetch_started = False
+        save_called_before_memo_finished = False
+
+        async def fake_cached_lookup(stock_name: str, exchange: str = "HOSE"):
+            nonlocal prefetch_started
+            prefetch_started = True
+            await asyncio.sleep(0.02)
+            return None
+
+        async def fake_memo_gen(**kwargs):
+            nonlocal save_called_before_memo_finished
+            await asyncio.sleep(0.02)
+            save_called_before_memo_finished = self.market.save_stock_info.await_count >= 1
+            return FAKE_MEMO
+
+        self.market.get_cached_stock_info = AsyncMock(side_effect=fake_cached_lookup)
+        self.web_search.search_with_input = AsyncMock(return_value="Tin mới cho PVS sàn HNX.")
+        self.fake_generator.generate_memo_from_records = AsyncMock(side_effect=fake_memo_gen)
+
+        resp = await self.client.post(
+            "/api/stock/analyze/stream",
+            json={"symbol": "PVS", "personal_cashflow": DEMO_CASHFLOW},
+        )
+        self.assertEqual(resp.status_code, 200)
+        await wait_for_background_saves()
+
+        events = _parse_sse(resp.text)
+        done_payload = events[-1][1]
+        self.assertTrue(prefetch_started)
+        self.assertTrue(save_called_before_memo_finished)
+        self.assertEqual(done_payload["stock_news"], "Tin mới cho PVS sàn HNX.")
+        self.assertEqual(done_payload["pipeline_meta"]["news_source"], "web_search")
+        self.assertTrue(done_payload["pipeline_meta"]["news_save_scheduled"])
+        self.web_search.search_with_input.assert_awaited_once_with("HNX:PVS")
+        self.market.save_stock_info.assert_awaited_once_with(
+            "PVS",
+            "Tin mới cho PVS sàn HNX.",
+            exchange="HNX",
+        )
 
 
 if __name__ == "__main__":
