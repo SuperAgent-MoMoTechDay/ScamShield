@@ -1,9 +1,9 @@
 """Offline pre-fetch script for VN50 fundamentals & 3-year OHLCV snapshot (Task 2.1).
 
 Usage:
-    python -m stock.fetch_snapshot
-    python -m stock.fetch_snapshot --symbols FPT VCB SSI
-    python -m stock.fetch_snapshot --include-intraday
+    python -m backend.stock.fetch_snapshot
+    python -m backend.stock.fetch_snapshot --symbols FPT VCB SSI
+    python -m backend.stock.fetch_snapshot --include-intraday
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import pandas as pd
 
-from stock.universe import (
+from backend.stock.universe import (
     BENCHMARK_SYMBOL,
     VN50_BY_SYMBOL,
     VN50_SYMBOLS,
@@ -26,7 +26,7 @@ from stock.universe import (
     StockUniverseItem,
     load_bctc_sources,
 )
-from stock.vci_client import StructuredMarketClient
+from backend.stock.vci_client import StructuredMarketClient
 
 ICT_TZ = timezone(timedelta(hours=7))
 DEFAULT_DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -592,7 +592,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--output-dir",
         type=Path,
         default=DEFAULT_DATA_DIR,
-        help="Target directory for snapshot files (default: stock/data).",
+        help="Target directory for snapshot files (default: backend/stock/data).",
     )
     parser.add_argument(
         "--count-back",

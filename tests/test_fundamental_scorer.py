@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from stock import (
+from backend.stock import (
     DEFAULT_SCORECARDS_PATH,
     VN50_SYMBOLS,
     VN50_UNIVERSE,

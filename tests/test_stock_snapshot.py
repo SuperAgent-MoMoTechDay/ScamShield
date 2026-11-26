@@ -1,11 +1,11 @@
-"""Verification tests for Task 2.1 VN50 offline stock data snapshot in /stock."""
+"""Verification tests for Task 2.1 VN50 offline stock data snapshot in backend/stock."""
 
 from __future__ import annotations
 
 import unittest
 from pathlib import Path
 
-from stock import (
+from backend.stock import (
     BENCHMARK_SYMBOL,
     DEFAULT_FUNDAMENTALS_PATH,
     DEFAULT_METADATA_PATH,

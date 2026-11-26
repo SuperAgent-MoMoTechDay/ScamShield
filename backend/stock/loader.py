@@ -1,7 +1,7 @@
 """Offline data loaders for VN50 snapshots with automatic mtime-based cache reload.
 
-Khi script `stock/refresh_daily.py` ghi đè nguyên tử (atomic `os.replace`) các file mới
-vào `stock/data/`, loader sẽ tự phát hiện `mtime_ns` / `st_size` thay đổi và nạp lại
+Khi script `backend/stock/refresh_daily.py` ghi đè nguyên tử (atomic `os.replace`) các file mới
+vào `backend/stock/data/`, loader sẽ tự phát hiện `mtime_ns` / `st_size` thay đổi và nạp lại
 dữ liệu mới mà không cần khởi động lại FastAPI server.
 """
 
