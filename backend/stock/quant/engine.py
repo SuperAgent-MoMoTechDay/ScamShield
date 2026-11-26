@@ -1,18 +1,18 @@
 """BỘ ĐIỀU PHỐI MODULE QUANT (Quant Orchestrator).
 
 File này kết nối 5 module định lượng độc lập để phân tích từng mã hoặc toàn bộ 50 mã VN50
-từ dữ liệu giá lịch sử `stock/data/vn50_ohlcv.parquet`, và xuất ra 1 file data JSON duy nhất:
-    `stock/data/vn50_quant.json`
+từ dữ liệu giá lịch sử `backend/stock/data/vn50_ohlcv.parquet`, và xuất ra 1 file data JSON duy nhất:
+    `backend/stock/data/vn50_quant.json`
 
 Kiến trúc 5 mảnh ghép (đọc lần lượt để học):
-    1. `stock/quant/trend.py`         -> Return 1M/3M/1Y, MA20/50/200, RSI(14), Volume Ratio, Trend Regime
-    2. `stock/quant/risk.py`          -> Volatility, Max Drawdown, Beta, Sharpe/Sortino, Historical VaR & CVaR
-    3. `stock/quant/spread_zscore.py` -> Relative Spread Z-Score so với VNINDEX (phát hiện chạy tách/FOMO)
-    4. `stock/quant/garch.py`         -> GARCH(1,1) dự báo biến động 1 ngày & 21 ngày tới
-    5. `stock/quant/monte_carlo.py`   -> Monte Carlo 5.000 kịch bản 1 tháng + Stress Test ra tiền VNĐ thật
+    1. `backend/stock/quant/trend.py`         -> Return 1M/3M/1Y, MA20/50/200, RSI(14), Volume Ratio, Trend Regime
+    2. `backend/stock/quant/risk.py`          -> Volatility, Max Drawdown, Beta, Sharpe/Sortino, Historical VaR & CVaR
+    3. `backend/stock/quant/spread_zscore.py` -> Relative Spread Z-Score so với VNINDEX (phát hiện chạy tách/FOMO)
+    4. `backend/stock/quant/garch.py`         -> GARCH(1,1) dự báo biến động 1 ngày & 21 ngày tới
+    5. `backend/stock/quant/monte_carlo.py`   -> Monte Carlo 5.000 kịch bản 1 tháng + Stress Test ra tiền VNĐ thật
 
-Cách chạy để tạo/cập nhật file data `stock/data/vn50_quant.json`:
-    python3 -m stock.quant.engine
+Cách chạy để tạo/cập nhật file data `backend/stock/data/vn50_quant.json`:
+    python3 -m backend.stock.quant.engine
 """
 
 from __future__ import annotations
@@ -26,13 +26,13 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
-from stock.loader import DEFAULT_DATA_DIR, DEFAULT_OHLCV_PATH, load_ohlcv
-from stock.quant.garch import fit_and_forecast_garch11
-from stock.quant.monte_carlo import run_monte_carlo_1m
-from stock.quant.risk import compute_risk_metrics
-from stock.quant.spread_zscore import compute_relative_spread_zscore
-from stock.quant.trend import compute_trend_metrics
-from stock.universe import BENCHMARK_SYMBOL, VN50_BY_SYMBOL, VN50_SYMBOLS
+from backend.stock.loader import DEFAULT_DATA_DIR, DEFAULT_OHLCV_PATH, load_ohlcv
+from backend.stock.quant.garch import fit_and_forecast_garch11
+from backend.stock.quant.monte_carlo import run_monte_carlo_1m
+from backend.stock.quant.risk import compute_risk_metrics
+from backend.stock.quant.spread_zscore import compute_relative_spread_zscore
+from backend.stock.quant.trend import compute_trend_metrics
+from backend.stock.universe import BENCHMARK_SYMBOL, VN50_BY_SYMBOL, VN50_SYMBOLS
 
 ICT_TZ = timezone(timedelta(hours=7))
 DEFAULT_QUANT_PATH = DEFAULT_DATA_DIR / "vn50_quant.json"
@@ -232,7 +232,7 @@ def build_quant_file(
     output_path: Path = DEFAULT_QUANT_PATH,
     n_simulations: int = 5000,
 ) -> Dict[str, Any]:
-    """Tính toàn bộ Quant cho 50 mã VN50 và lưu ra file `stock/data/vn50_quant.json`."""
+    """Tính toàn bộ Quant cho 50 mã VN50 và lưu ra file `backend/stock/data/vn50_quant.json`."""
     result = analyze_all_vn50_quant(ohlcv_path=ohlcv_path, n_simulations=n_simulations)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8") as f:

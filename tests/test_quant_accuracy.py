@@ -1,4 +1,4 @@
-"""Comprehensive accuracy verification tests for the Stock Quant module (`stock/quant/`).
+"""Comprehensive accuracy verification tests for the Stock Quant module (`backend/stock/quant/`).
 
 Covers:
     1. Exact analytical / closed-form verification on synthetic ground-truth data
@@ -22,15 +22,15 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from stock.loader import load_ohlcv, load_quant
-from stock.quant.engine import _compute_quant_risk_score, analyze_symbol_quant
-from stock.quant.garch import (
+from backend.stock.loader import load_ohlcv, load_quant
+from backend.stock.quant.engine import _compute_quant_risk_score, analyze_symbol_quant
+from backend.stock.quant.garch import (
     _garch_variance_path,
     _neg_log_likelihood,
     fit_and_forecast_garch11,
 )
-from stock.quant.monte_carlo import run_monte_carlo_1m, stress_test_investment
-from stock.quant.risk import (
+from backend.stock.quant.monte_carlo import run_monte_carlo_1m, stress_test_investment
+from backend.stock.quant.risk import (
     TRADING_DAYS_PER_YEAR,
     classify_risk_profile,
     compute_beta,
@@ -38,11 +38,11 @@ from stock.quant.risk import (
     compute_max_drawdown_pct,
     compute_risk_metrics,
 )
-from stock.quant.spread_zscore import (
+from backend.stock.quant.spread_zscore import (
     classify_spread_signal,
     compute_relative_spread_zscore,
 )
-from stock.quant.trend import (
+from backend.stock.quant.trend import (
     classify_trend_regime,
     compute_period_return_pct,
     compute_rsi_wilder,
@@ -91,7 +91,7 @@ def _canonical_rsi_wilder(close: pd.Series, period: int = 14) -> float | None:
 
 
 class TrendAccuracyTests(unittest.TestCase):
-    """Accuracy tests for `stock/quant/trend.py`."""
+    """Accuracy tests for `backend/stock/quant/trend.py`."""
 
     def test_period_return_exact_formula_and_boundaries(self):
         # Need lookback + 1 bars to compute lookback-day return
@@ -208,7 +208,7 @@ class TrendAccuracyTests(unittest.TestCase):
 
 
 class RiskAccuracyTests(unittest.TestCase):
-    """Accuracy tests for `stock/quant/risk.py`."""
+    """Accuracy tests for `backend/stock/quant/risk.py`."""
 
     def test_max_drawdown_exact_multiple_peaks_and_edge_cases(self):
         self.assertEqual(compute_max_drawdown_pct(pd.Series([100.0])), (None, None, None))
@@ -325,7 +325,7 @@ class RiskAccuracyTests(unittest.TestCase):
 
 
 class SpreadZScoreAccuracyTests(unittest.TestCase):
-    """Accuracy tests for `stock/quant/spread_zscore.py`."""
+    """Accuracy tests for `backend/stock/quant/spread_zscore.py`."""
 
     def test_spread_zscore_exact_algebra_and_scale_invariance(self):
         # 80 days of market + stock with known sinusoidal relative log-spread
@@ -399,7 +399,7 @@ class SpreadZScoreAccuracyTests(unittest.TestCase):
 
 
 class GarchAccuracyTests(unittest.TestCase):
-    """Accuracy tests for `stock/quant/garch.py`."""
+    """Accuracy tests for `backend/stock/quant/garch.py`."""
 
     def test_garch_variance_recursion_and_neg_log_likelihood_exact(self):
         eps = np.array([1.0, -2.0, 0.5, 1.5], dtype=float)
@@ -512,7 +512,7 @@ class GarchAccuracyTests(unittest.TestCase):
 
 
 class MonteCarloAndStressTestAccuracyTests(unittest.TestCase):
-    """Accuracy tests for `stock/quant/monte_carlo.py`."""
+    """Accuracy tests for `backend/stock/quant/monte_carlo.py`."""
 
     def test_monte_carlo_converges_to_analytical_gbm_quantiles_and_cvar(self):
         # Constant price history => raw_mu_ann == 0 => shrunk_mu_ann == 0 exactly.

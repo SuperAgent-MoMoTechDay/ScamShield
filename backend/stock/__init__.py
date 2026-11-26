@@ -1,6 +1,6 @@
 """VN50 Stock Data Snapshot, Offline Loader, Fundamental Scorecard & Quant Engine."""
 
-from stock.loader import (
+from backend.stock.loader import (
     DEFAULT_DATA_DIR,
     DEFAULT_FUNDAMENTALS_PATH,
     DEFAULT_METADATA_PATH,
@@ -18,7 +18,7 @@ from stock.loader import (
     load_scorecards,
     load_snapshot_metadata,
 )
-from stock.universe import (
+from backend.stock.universe import (
     BENCHMARK_SYMBOL,
     VN50_SYMBOLS,
     VN50_UNIVERSE,
@@ -60,15 +60,15 @@ __all__ = [
 
 def __getattr__(name: str):
     if name in {"build_scorecards_file", "score_all_vn50", "score_symbol"}:
-        from stock import fundamental_scorer
+        from backend.stock import fundamental_scorer
 
         return getattr(fundamental_scorer, name)
     if name in {"analyze_all_vn50_quant", "analyze_symbol_quant", "build_quant_file"}:
-        from stock.quant import engine
+        from backend.stock.quant import engine
 
         return getattr(engine, name)
     if name == "stress_test_investment":
-        from stock.quant import monte_carlo
+        from backend.stock.quant import monte_carlo
 
         return getattr(monte_carlo, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

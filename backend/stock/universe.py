@@ -100,7 +100,7 @@ VN50_BY_SYMBOL: Dict[str, StockUniverseItem] = {item.symbol: item for item in VN
 def load_bctc_sources(sources_csv_path: Optional[Path] = None) -> Dict[str, List[dict]]:
     """Load filing citation metadata from BCTC/sources.csv grouped by ticker symbol."""
     if sources_csv_path is None:
-        sources_csv_path = Path(__file__).resolve().parent.parent / "BCTC" / "sources.csv"
+        sources_csv_path = Path(__file__).resolve().parent.parent.parent / "BCTC" / "sources.csv"
     if not sources_csv_path.exists():
         return {}
 

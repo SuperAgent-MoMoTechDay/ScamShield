@@ -7,22 +7,22 @@ Script chạy định kỳ mỗi ngày sau giờ đóng cửa TTCK Việt Nam (k
     2. Tính lại Fundamental Health Scorecard (50 mã -> `vn50_scorecards.json`)
     3. Tính lại Quant Analytics: Trend, Risk, Spread Z-Score, GARCH(1,1), Monte Carlo (`vn50_quant.json`)
     4. Kiểm tra toàn vẹn (sanity check) trong thư mục tạm `.staging_<pid>` rồi đổi tên nguyên tử
-       (`os.replace`) sang `stock/data/` — đảm bảo nếu mất mạng/lỗi API giữa chừng thì dữ liệu cũ
+       (`os.replace`) sang `backend/stock/data/` — đảm bảo nếu mất mạng/lỗi API giữa chừng thì dữ liệu cũ
        tuyệt đối KHÔNG bị hỏng.
 
 Cách chạy thủ công:
     # Chế độ mặc định (Full: OHLCV + Fundamentals + Scorecard + Quant, ~40 giây)
-    python3 -m stock.refresh_daily
+    python3 -m backend.stock.refresh_daily
 
     # Chế độ nhanh chỉ cập nhật giá OHLCV + Quant (~10 giây)
-    python3 -m stock.refresh_daily --ohlcv-only
+    python3 -m backend.stock.refresh_daily --ohlcv-only
 
     # Bỏ qua kiểm tra cuối tuần (nếu muốn ép chạy vào Thứ 7 / Chủ Nhật)
-    python3 -m stock.refresh_daily --force
+    python3 -m backend.stock.refresh_daily --force
 
 Ví dụ đặt lịch bằng Linux cron (`crontab -e`, chạy 15:30 T2-T6 giờ VN):
     CRON_TZ=Asia/Ho_Chi_Minh
-    30 15 * * 1-5 cd /home/nhminh/AI_Project/ScamSheild && /home/nhminh/miniconda3/envs/DL_Env/bin/python3 -m stock.refresh_daily >> /home/nhminh/AI_Project/ScamSheild/stock/data/refresh_daily.log 2>&1
+    30 15 * * 1-5 cd /home/nhminh/AI_Project/ScamSheild && /home/nhminh/miniconda3/envs/DL_Env/bin/python3 -m backend.stock.refresh_daily >> /home/nhminh/AI_Project/ScamSheild/backend/stock/data/refresh_daily.log 2>&1
 """
 
 from __future__ import annotations
@@ -42,21 +42,21 @@ from typing import Any, Dict, Iterator, List, Optional
 
 import pandas as pd
 
-# Cho phép chạy trực tiếp `python3 stock/refresh_daily.py` lẫn `python3 -m stock.refresh_daily`
-_REPO_ROOT = Path(__file__).resolve().parent.parent
+# Cho phép chạy trực tiếp `python3 backend/stock/refresh_daily.py` lẫn `python3 -m backend.stock.refresh_daily`
+_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from stock.fetch_snapshot import run_snapshot
-from stock.fundamental_scorer import build_scorecards_file
-from stock.loader import DEFAULT_DATA_DIR, clear_caches
-from stock.quant.engine import build_quant_file
-from stock.universe import BENCHMARK_SYMBOL, VN50_SYMBOLS
-from stock.vci_client import StructuredMarketClient
+from backend.stock.fetch_snapshot import run_snapshot
+from backend.stock.fundamental_scorer import build_scorecards_file
+from backend.stock.loader import DEFAULT_DATA_DIR, clear_caches
+from backend.stock.quant.engine import build_quant_file
+from backend.stock.universe import BENCHMARK_SYMBOL, VN50_SYMBOLS
+from backend.stock.vci_client import StructuredMarketClient
 
 ICT_TZ = timezone(timedelta(hours=7))
 
-logger = logging.getLogger("stock.refresh_daily")
+logger = logging.getLogger("backend.stock.refresh_daily")
 
 
 def _configure_logging(log_file: Optional[Path] = None) -> None:
@@ -378,7 +378,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--output-dir",
         type=Path,
         default=DEFAULT_DATA_DIR,
-        help="Target directory for snapshot files (default: stock/data).",
+        help="Target directory for snapshot files (default: backend/stock/data).",
     )
     parser.add_argument(
         "--count-back",

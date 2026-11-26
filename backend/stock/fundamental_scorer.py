@@ -6,7 +6,7 @@ Implements the calibrated scoring methodology for VN50 across 3 accounting regim
 - SECURITIES (Công ty chứng khoán)
 
 Usage:
-    python3 -m stock.fundamental_scorer
+    python3 -m backend.stock.fundamental_scorer
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from stock.loader import DEFAULT_DATA_DIR, DEFAULT_FUNDAMENTALS_PATH, load_fundamentals
+from backend.stock.loader import DEFAULT_DATA_DIR, DEFAULT_FUNDAMENTALS_PATH, load_fundamentals
 
 ICT_TZ = timezone(timedelta(hours=7))
 DEFAULT_SCORECARDS_PATH = DEFAULT_DATA_DIR / "vn50_scorecards.json"

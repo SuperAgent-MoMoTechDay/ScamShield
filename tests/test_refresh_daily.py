@@ -1,4 +1,4 @@
-"""Unit tests for stock/refresh_daily.py and mtime-aware cache reload in stock/loader.py."""
+"""Unit tests for backend/stock/refresh_daily.py and mtime-aware cache reload in backend/stock/loader.py."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from stock.loader import (
+from backend.stock.loader import (
     DEFAULT_FUNDAMENTALS_PATH,
     DEFAULT_METADATA_PATH,
     DEFAULT_OHLCV_PATH,
@@ -20,7 +20,7 @@ from stock.loader import (
     load_scorecards,
     load_snapshot_metadata,
 )
-from stock.refresh_daily import ICT_TZ, refresh_daily
+from backend.stock.refresh_daily import ICT_TZ, refresh_daily
 
 
 class RefreshDailyTests(unittest.TestCase):
@@ -43,7 +43,7 @@ class RefreshDailyTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
-            with patch("stock.refresh_daily.run_snapshot", side_effect=fake_run_snapshot):
+            with patch("backend.stock.refresh_daily.run_snapshot", side_effect=fake_run_snapshot):
                 res = refresh_daily(
                     output_dir=target,
                     now_ict=weekday,
@@ -81,7 +81,7 @@ class RefreshDailyTests(unittest.TestCase):
             sentinel = target / "vn50_quant.json"
             sentinel.write_text('{"sentinel": true}', encoding="utf-8")
 
-            with patch("stock.refresh_daily.run_snapshot", side_effect=RuntimeError("network down")):
+            with patch("backend.stock.refresh_daily.run_snapshot", side_effect=RuntimeError("network down")):
                 with self.assertRaises(RuntimeError):
                     refresh_daily(output_dir=target, now_ict=weekday)
 

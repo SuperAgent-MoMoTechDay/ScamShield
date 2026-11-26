@@ -1,4 +1,4 @@
-"""Verification tests for the modular Quant Engine (`stock/quant/`) & `vn50_quant.json`."""
+"""Verification tests for the modular Quant Engine (`backend/stock/quant/`) & `vn50_quant.json`."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from stock import (
+from backend.stock import (
     DEFAULT_QUANT_PATH,
     VN50_SYMBOLS,
     analyze_symbol_quant,
@@ -17,17 +17,17 @@ from stock import (
     load_quant,
     stress_test_investment,
 )
-from stock.quant.engine import _compute_quant_risk_score
-from stock.quant.garch import fit_and_forecast_garch11
-from stock.quant.monte_carlo import run_monte_carlo_1m
-from stock.quant.risk import (
+from backend.stock.quant.engine import _compute_quant_risk_score
+from backend.stock.quant.garch import fit_and_forecast_garch11
+from backend.stock.quant.monte_carlo import run_monte_carlo_1m
+from backend.stock.quant.risk import (
     classify_risk_profile,
     compute_beta,
     compute_historical_var_cvar,
     compute_max_drawdown_pct,
     compute_risk_metrics,
 )
-from stock.quant.trend import compute_rsi_wilder, compute_trend_metrics
+from backend.stock.quant.trend import compute_rsi_wilder, compute_trend_metrics
 
 
 class QuantEngineTests(unittest.TestCase):
