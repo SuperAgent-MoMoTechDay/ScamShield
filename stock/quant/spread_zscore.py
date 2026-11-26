@@ -66,7 +66,7 @@ def compute_relative_spread_zscore(
     stock_s = stock_ohlcv.set_index("date")["close"].astype(float).sort_index()
     mkt_s = market_ohlcv.set_index("date")["close"].astype(float).sort_index()
 
-    aligned = pd.concat([stock_s.rename("stock"), mkt_s.rename("mkt")], axis=1).dropna()
+    aligned = pd.concat([stock_s.rename("stock"), mkt_s.rename("mkt")], axis=1, sort=True).dropna()
     if len(aligned) < 25:
         return {
             "benchmark": "VNINDEX",

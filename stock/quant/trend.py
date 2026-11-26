@@ -42,15 +42,20 @@ def compute_period_return_pct(close: pd.Series, lookback_days: int) -> Optional[
 
 
 def compute_rsi_wilder(close: pd.Series, period: int = 14) -> Optional[float]:
-    """Tính chỉ báo RSI(14) theo phương pháp làm mượt chuẩn Wilder (Wilder's Smoothing).
+    """Tính chỉ báo RSI(14) theo đúng định nghĩa gốc J. Welles Wilder (1978).
 
     Giải thích trực quan:
         - Bước 1: Tính chênh lệch giá từng ngày: delta = Close[t] - Close[t-1].
         - Bước 2: Tách thành 2 chuỗi không âm:
               gain = max(delta, 0)   (những ngày tăng)
               loss = max(-delta, 0)  (những ngày giảm)
-        - Bước 3: Tính trung bình trượt hàm mũ kiểu Wilder (alpha = 1/period).
-        - Bước 4:
+        - Bước 3 (Khởi tạo chuẩn Wilder):
+              avg_gain[0] = trung bình cộng (SMA) của `period` phiên đầu tiên
+              avg_loss[0] = trung bình cộng (SMA) của `period` phiên đầu tiên
+        - Bước 4 (Làm mượt đệ quy Wilder cho các phiên tiếp theo):
+              avg_gain[t] = (avg_gain[t-1] * (period - 1) + gain[t]) / period
+              avg_loss[t] = (avg_loss[t-1] * (period - 1) + loss[t]) / period
+        - Bước 5:
               RS  = avg_gain / avg_loss
               RSI = 100 - 100 / (1 + RS)
         - Ý nghĩa:
@@ -61,21 +66,22 @@ def compute_rsi_wilder(close: pd.Series, period: int = 14) -> Optional[float]:
     if len(close) < period + 1:
         return None
 
-    delta = close.diff().dropna()
-    gains = delta.clip(lower=0.0)
-    losses = (-delta).clip(lower=0.0)
+    delta = close.diff().dropna().to_numpy(dtype=np.float64)
+    gains = np.clip(delta, 0.0, None)
+    losses = np.clip(-delta, 0.0, None)
 
-    # ewm(alpha=1/period, adjust=False) chính là công thức làm mượt của J. Welles Wilder
-    avg_gain = gains.ewm(alpha=1.0 / period, min_periods=period, adjust=False).mean()
-    avg_loss = losses.ewm(alpha=1.0 / period, min_periods=period, adjust=False).mean()
+    # Khởi tạo bằng SMA đúng `period` phiên đầu (tránh lệch nặng trên chuỗi ngắn 15–30 phiên)
+    avg_gain = float(np.mean(gains[:period]))
+    avg_loss = float(np.mean(losses[:period]))
 
-    last_gain = float(avg_gain.iloc[-1])
-    last_loss = float(avg_loss.iloc[-1])
+    for g, l in zip(gains[period:], losses[period:]):
+        avg_gain = (avg_gain * (period - 1) + float(g)) / period
+        avg_loss = (avg_loss * (period - 1) + float(l)) / period
 
-    if last_loss == 0.0:
-        return 100.0 if last_gain > 0 else 50.0
+    if avg_loss == 0.0:
+        return 100.0 if avg_gain > 0 else 50.0
 
-    rs = last_gain / last_loss
+    rs = avg_gain / avg_loss
     rsi = 100.0 - (100.0 / (1.0 + rs))
     return round(float(rsi), 2)
 
@@ -126,10 +132,12 @@ def compute_trend_metrics(ohlcv: pd.DataFrame) -> Dict[str, Any]:
     """Tính toàn bộ nhóm chỉ báo Xu hướng & Động lượng cho 1 mã cổ phiếu.
 
     Args:
-        ohlcv: DataFrame đã sắp xếp tăng dần theo cột `date`, gồm các cột `close`, `volume`.
+        ohlcv: DataFrame chứa cột `date`, `close`, `volume` (và tùy chọn `high`, `low`).
+               Hàm chủ động sắp xếp tăng dần theo `date` để tránh sai lệch khi đầu vào chưa sort.
     """
-    close = ohlcv["close"].astype(float)
-    volume = ohlcv["volume"].astype(float)
+    df = ohlcv.sort_values("date").reset_index(drop=True) if "date" in ohlcv.columns else ohlcv.reset_index(drop=True)
+    close = df["close"].astype(float)
+    volume = df["volume"].astype(float)
     last_close = float(close.iloc[-1])
 
     # 1. Đường trung bình động giản đơn (SMA - Simple Moving Average)
@@ -157,10 +165,12 @@ def compute_trend_metrics(ohlcv: pd.DataFrame) -> Dict[str, Any]:
     else:
         rsi_zone = "NEUTRAL"
 
-    # 4. Khoảng cách so với đỉnh / đáy 52 tuần (252 phiên)
-    window_1y = close.tail(TRADING_DAYS_1Y)
-    high_52w = float(window_1y.max())
-    low_52w = float(window_1y.min())
+    # 4. Đỉnh / Đáy 52 tuần (252 phiên) dùng giá High / Low thực tế trong phiên (fallback sang Close nếu thiếu)
+    window_df = df.tail(TRADING_DAYS_1Y)
+    high_series = window_df["high"].astype(float) if "high" in window_df.columns else window_df["close"].astype(float)
+    low_series = window_df["low"].astype(float) if "low" in window_df.columns else window_df["close"].astype(float)
+    high_52w = float(high_series.max())
+    low_52w = float(low_series.min())
     dist_from_52w_high_pct = round(((last_close / high_52w) - 1.0) * 100.0, 2) if high_52w > 0 else None
 
     return {

@@ -46,10 +46,10 @@ def _compute_quant_risk_score(
     """Tính điểm An toàn Biến động (Quant Stability Score, thang 0–100: càng cao càng ÍT rủi ro giá).
 
     Gồm 4 thành phần đơn giản, minh bạch (tổng 100đ):
-        - 30đ từ Max Drawdown 1Y (MDD nhỏ -> điểm cao)
-        - 30đ từ GARCH 21D Forecast Volatility (biến động thấp -> điểm cao)
-        - 25đ từ Historical/MC CVaR 95% 1 tháng (đuôi lỗ nhỏ -> điểm cao)
-        - 15đ từ Beta (phòng thủ Beta <= 0.8 đạt tối đa, đầu cơ Beta >= 1.6 về 0)
+        - 30đ từ Max Drawdown 1Y (MDD <= 10% đạt tối đa, >= 50% về 0)
+        - 30đ từ GARCH 21D Forecast Volatility (Vol <= 15% đạt tối đa, >= 55% về 0)
+        - 25đ từ Historical/MC CVaR 95% 1 tháng (đuôi lỗ <= 8% đạt tối đa, >= 35% về 0; CVaR dương = 0% lỗ)
+        - 15đ từ Beta (phòng thủ Beta <= 0.80 đạt tối đa, đầu cơ Beta >= 1.60 về 0)
     """
     def _lin(val: Optional[float], x_best: float, x_worst: float, max_pts: float) -> float:
         if val is None:
@@ -58,10 +58,10 @@ def _compute_quant_risk_score(
         t = max(0.0, min(1.0, t))
         return max_pts * (1.0 - t)
 
-    mdd_abs = abs(risk["max_drawdown_1y_pct"]) if risk.get("max_drawdown_1y_pct") is not None else None
+    mdd_abs = abs(min(0.0, float(risk["max_drawdown_1y_pct"]))) if risk.get("max_drawdown_1y_pct") is not None else None
     vol = garch.get("forecast_21d_vol_ann_pct") or risk.get("annualized_volatility_pct")
     cvar_candidates = [
-        abs(v)
+        abs(min(0.0, float(v)))
         for v in (risk.get("cvar_95_monthly_pct"), mc.get("mc_cvar_95_pct"))
         if v is not None
     ]
@@ -71,7 +71,7 @@ def _compute_quant_risk_score(
     pts_mdd = _lin(mdd_abs, x_best=10.0, x_worst=50.0, max_pts=30.0)
     pts_vol = _lin(vol, x_best=15.0, x_worst=55.0, max_pts=30.0)
     pts_cvar = _lin(worst_cvar_abs, x_best=8.0, x_worst=35.0, max_pts=25.0)
-    pts_beta = _lin(beta, x_best=0.65, x_worst=1.65, max_pts=15.0)
+    pts_beta = _lin(beta, x_best=0.80, x_worst=1.60, max_pts=15.0)
 
     return round(pts_mdd + pts_vol + pts_cvar + pts_beta, 1)
 
@@ -97,7 +97,8 @@ def analyze_symbol_quant(
     if market_df.empty:
         raise ValueError(f"No OHLCV data found for benchmark '{BENCHMARK_SYMBOL}'.")
 
-    # Bước 1 -> 5 theo đúng thứ tự phụ thuộc (Monte Carlo tận dụng dự báo Volatility của GARCH)
+    # Bước 1 -> 5 theo đúng thứ tự phụ thuộc (Monte Carlo chạy đường đi GARCH(1,1) động + biên độ sàn VN)
+    item = VN50_BY_SYMBOL[sym]
     trend = compute_trend_metrics(stock_df)
     risk = compute_risk_metrics(stock_df, market_df)
     spread = compute_relative_spread_zscore(stock_df, market_df)
@@ -105,12 +106,12 @@ def analyze_symbol_quant(
     mc = run_monte_carlo_1m(
         sym,
         stock_df,
-        garch_forecast_vol_ann_pct=garch.get("forecast_21d_vol_ann_pct"),
+        garch_params=garch,
+        exchange=item.exchange,
         n_simulations=n_simulations,
     )
 
     stability_score = _compute_quant_risk_score(risk, garch, mc)
-    item = VN50_BY_SYMBOL[sym]
 
     # Bản tóm tắt phẳng (khớp trực tiếp schema `quant_metrics` trong proposal mục 5)
     summary = {
@@ -193,7 +194,7 @@ def analyze_all_vn50_quant(
             "Historical VaR 95% & CVaR 95% (Daily & Rolling 21D Monthly)",
             "Relative Spread Z-Score vs VNINDEX (20D & 60D)",
             "GARCH(1,1) Conditional Volatility Forecast (1D & 21D)",
-            f"Monte Carlo Fat-Tailed GBM ({n_simulations} paths, 21D Student-t)",
+            f"Monte Carlo Dynamic GARCH(1,1) Path ({n_simulations} paths, 21D Student-t + VN Exchange Limits)",
         ],
         "benchmark": {
             "symbol": BENCHMARK_SYMBOL,

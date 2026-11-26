@@ -63,10 +63,10 @@ def compute_beta(stock_returns: pd.Series, market_returns: pd.Series) -> Optiona
     Công thức thống kê chuẩn (CAPM):
         Beta = Cov(R_stock, R_market) / Var(R_market)
 
-    Cách đọc nhanh:
-        - Beta < 0.8  : Cổ phiếu PHÒNG THỦ (ít biến động theo thị trường)
-        - 0.8 - 1.2   : Đi sát nhịp thị trường chung
-        - Beta > 1.3  : Cổ phiếu NHẠY SÓNG / ĐẦU CƠ (VN-Index rung 1%, mã này rung >1.3%)
+    Cách đọc nhanh (khớp 100% ngưỡng phân loại trong `classify_risk_profile`):
+        - Beta < 0.8  : Cổ phiếu PHÒNG THỦ (`DEFENSIVE`, ít biến động theo thị trường)
+        - 0.8 - 1.2   : Đi sát nhịp thị trường chung (`MARKET_LIKE`)
+        - Beta > 1.2  : Cổ phiếu NHẠY SÓNG / ĐẦU CƠ (`HIGH_BETA_SPECULATIVE`)
     """
     aligned = pd.concat(
         [stock_returns.rename("stock"), market_returns.rename("mkt")],
@@ -117,7 +117,12 @@ def classify_risk_profile(
     vol_1y_pct: Optional[float],
     mdd_1y_pct: Optional[float],
 ) -> Tuple[str, str]:
-    """Phân loại nhanh hồ sơ rủi ro (beta_profile, volatility_tier)."""
+    """Phân loại nhanh hồ sơ rủi ro (beta_profile, risk_tier).
+
+    Quy tắc an toàn (Fail-safe cho hệ thống chống rủi ro):
+        - Nếu thiếu `vol_1y_pct` hoặc `mdd_1y_pct`: tuyệt đối KHÔNG gán nhãn `"LOW"`.
+          Chỉ gắn `"HIGH"` nếu chỉ số còn lại đã vượt ngưỡng nguy hiểm, ngược lại trả `"UNKNOWN"`.
+    """
     if beta is None:
         beta_profile = "UNKNOWN"
     elif beta < 0.8:
@@ -127,8 +132,17 @@ def classify_risk_profile(
     else:
         beta_profile = "HIGH_BETA_SPECULATIVE"
 
-    vol = vol_1y_pct or 0.0
-    mdd = abs(mdd_1y_pct or 0.0)
+    if vol_1y_pct is None or mdd_1y_pct is None:
+        if (vol_1y_pct is not None and vol_1y_pct >= 40.0) or (
+            mdd_1y_pct is not None and abs(mdd_1y_pct) >= 35.0
+        ):
+            risk_tier = "HIGH"
+        else:
+            risk_tier = "UNKNOWN"
+        return beta_profile, risk_tier
+
+    vol = float(vol_1y_pct)
+    mdd = abs(float(mdd_1y_pct))
     if vol >= 40.0 or mdd >= 35.0:
         risk_tier = "HIGH"
     elif vol >= 26.0 or mdd >= 22.0:
@@ -137,6 +151,30 @@ def classify_risk_profile(
         risk_tier = "LOW"
 
     return beta_profile, risk_tier
+
+
+def _aligned_single_session_returns(
+    stock_s: pd.Series,
+    mkt_s: pd.Series,
+) -> pd.DataFrame:
+    """Ghép cặp lợi suất 1 phiên giữa cổ phiếu và VN-Index, loại bỏ phiên nhảy cóc do tạm ngừng giao dịch.
+
+    Ví dụ thực tế: BSR tạm ngừng giao dịch 8 phiên khi chuyển sàn (UPCOM -> HOSE).
+    Nếu dùng `stock_s.pct_change()` trực tiếp rồi ghép với lợi suất 1 ngày của VN-Index,
+    ta sẽ ghép nhầm lợi suất gộp 9 ngày của BSR với lợi suất 1 ngày của VN-Index.
+    Hàm này chỉ giữ các cặp có khoảng cách đúng 1 phiên giao dịch thị trường (`mkt_pos.diff() == 1`).
+    """
+    mkt_pos = pd.Series(np.arange(len(mkt_s), dtype=np.int64), index=mkt_s.index)
+    common = pd.concat([stock_s.rename("s_price"), mkt_s.rename("m_price")], axis=1, sort=True).dropna()
+    if len(common) < 2:
+        return pd.DataFrame(columns=["stock", "mkt"])
+
+    session_gap = mkt_pos.reindex(common.index).diff()
+    s_ret = common["s_price"].pct_change()
+    m_ret = common["m_price"].pct_change()
+
+    paired = pd.DataFrame({"stock": s_ret, "mkt": m_ret})
+    return paired[session_gap == 1].dropna()
 
 
 def compute_risk_metrics(
@@ -149,14 +187,15 @@ def compute_risk_metrics(
     stock_s = stock_ohlcv.set_index("date")["close"].astype(float).sort_index()
     mkt_s = market_ohlcv.set_index("date")["close"].astype(float).sort_index()
 
-    # Lợi suất đơn theo ngày: R[t] = Close[t]/Close[t-1] - 1
-    stock_ret_all = stock_s.pct_change().dropna()
-    mkt_ret_all = mkt_s.pct_change().dropna()
+    # Lợi suất đơn 1 phiên thực tế (loại các phiên nhảy cóc tạm ngừng giao dịch nếu có)
+    paired_all = _aligned_single_session_returns(stock_s, mkt_s)
+    stock_ret_all = paired_all["stock"] if not paired_all.empty else stock_s.pct_change().dropna()
 
-    # Cửa sổ 1 năm gần nhất (252 phiên) cho Volatility, Beta, Sharpe, MDD 1Y
+    # Cửa sổ 1 năm gần nhất (252 phiên) cho Volatility, Beta, Sharpe, Sortino, MDD 1Y
     stock_1y = stock_s.tail(TRADING_DAYS_PER_YEAR + 1)
-    ret_1y = stock_1y.pct_change().dropna()
-    mkt_ret_1y = mkt_ret_all.reindex(ret_1y.index).dropna()
+    paired_1y = _aligned_single_session_returns(stock_1y, mkt_s)
+    ret_1y = paired_1y["stock"] if not paired_1y.empty else stock_1y.pct_change().dropna()
+    mkt_ret_1y = paired_1y["mkt"] if not paired_1y.empty else mkt_s.pct_change().reindex(ret_1y.index).dropna()
 
     # 1. Độ biến động quy năm: std(daily_returns) * sqrt(252)
     daily_std_1y = float(ret_1y.std(ddof=1)) if len(ret_1y) >= 20 else None
@@ -166,14 +205,17 @@ def compute_risk_metrics(
     mdd_1y_pct, mdd_1y_peak, mdd_1y_trough = compute_max_drawdown_pct(stock_1y)
     mdd_3y_pct, mdd_3y_peak, mdd_3y_trough = compute_max_drawdown_pct(stock_s)
 
-    # 3. Beta 1 năm so với VNINDEX + hệ số tương quan (Correlation)
+    # 3. Beta 1 năm so với VNINDEX + hệ số tương quan (Correlation) trên các phiên 1-ngày khớp chuẩn
     beta_1y = compute_beta(ret_1y, mkt_ret_1y)
     aligned_1y = pd.concat([ret_1y.rename("s"), mkt_ret_1y.rename("m")], axis=1).dropna()
     corr_1y = round(float(aligned_1y["s"].corr(aligned_1y["m"])), 2) if len(aligned_1y) >= 30 else None
 
     # 4. Sharpe Ratio & Sortino Ratio (1Y)
-    #    - Sharpe  = (Lợi_suất_năm - Lãi_suất_phi_rủi_ro) / Độ_biến_động_năm
-    #    - Sortino = tương tự Sharpe nhưng chỉ phạt độ biến động của NHỮNG NGÀY GIẢM (downside)
+    #    - Sharpe  = (Lợi_suất_vượt_trội_ngày / Std_ngày) * sqrt(252)
+    #    - Sortino (chuẩn Sortino & Price 1994):
+    #          Downside Deviation = sqrt( (1 / N) * sum( min(r_t - r_f, 0)^2 ) )
+    #      Lưu ý quan trọng: MẪU SỐ là tổng số phiên N (không phải số phiên âm N_neg),
+    #      vì những ngày có lợi suất vượt ngưỡng đóng góp 0 vào tổng bình phương sai lệch âm.
     sharpe_1y: Optional[float] = None
     sortino_1y: Optional[float] = None
     if len(ret_1y) >= 30 and daily_std_1y and daily_std_1y > 0:
@@ -181,9 +223,9 @@ def compute_risk_metrics(
         excess_daily = ret_1y - rf_daily
         sharpe_1y = round(float((excess_daily.mean() / daily_std_1y) * np.sqrt(TRADING_DAYS_PER_YEAR)), 2)
 
-        downside = excess_daily[excess_daily < 0]
-        if len(downside) >= 5:
-            downside_std = float(np.sqrt(np.mean(np.square(downside))))
+        downside_diff = np.minimum(excess_daily.to_numpy(dtype=np.float64), 0.0)
+        if int(np.sum(downside_diff < 0.0)) >= 5:
+            downside_std = float(np.sqrt(np.mean(np.square(downside_diff))))
             if downside_std > 0:
                 sortino_1y = round(float((excess_daily.mean() / downside_std) * np.sqrt(TRADING_DAYS_PER_YEAR)), 2)
 

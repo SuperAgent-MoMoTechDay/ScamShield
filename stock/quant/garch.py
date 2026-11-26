@@ -65,20 +65,42 @@ def _neg_log_likelihood(params: np.ndarray, eps: np.ndarray, init_var: float) ->
     hàm log-likelihood (bỏ hằng số -0.5 * n * ln(2*pi)) là:
         L = -0.5 * sum( ln(sigma_t^2) + epsilon_t^2 / sigma_t^2 )
     Tối đa hóa L tương đương với tối thiểu hóa (-L).
+
+    Lưu ý kỹ thuật tối ưu:
+        Nếu tham số bước ra ngoài miền khả thi, ta dùng hàm phạt bậc 2 mượt (smooth quadratic barrier)
+        thay vì trả về hằng số cố định 1e12 — giúp gradient số (finite-difference) của SLSQP
+        luôn chỉ hướng quay lại miền khả thi thay vì bị triệt tiêu về 0.
     """
     omega, alpha, beta = float(params[0]), float(params[1]), float(params[2])
-    if omega <= 1e-8 or alpha < 0.0 or beta < 0.0 or (alpha + beta) >= 0.995:
-        return 1e12
+    penalty = 0.0
+    if omega <= 1e-8:
+        penalty += (1e-8 - omega) ** 2
+    if alpha < 0.0:
+        penalty += alpha ** 2
+    if beta < 0.0:
+        penalty += beta ** 2
+    if (alpha + beta) >= 0.995:
+        penalty += (alpha + beta - 0.995) ** 2
+
+    if penalty > 0.0:
+        return float(1e6 + 1e10 * penalty)
 
     variances = _garch_variance_path(eps, omega, alpha, beta, init_var)
     if np.any(variances <= 1e-10) or not np.all(np.isfinite(variances)):
-        return 1e12
+        min_v = float(np.nanmin(variances)) if np.any(np.isfinite(variances)) else -1.0
+        return float(1e6 + 1e10 * max(1e-6, 1e-10 - min_v) ** 2)
 
     return float(0.5 * np.sum(np.log(variances) + (eps * eps) / variances))
 
 
 def _fit_garch11_mle(log_returns_pct: np.ndarray) -> Tuple[float, float, float, float, np.ndarray, bool]:
     """Ước lượng tham số (mu, omega, alpha, beta) bằng Maximum Likelihood Estimation (MLE).
+
+    Biên tham số thoáng & chuẩn kinh tế lượng:
+        - omega in (1e-8, 5 * sample_var)
+        - alpha in [0.0, 0.90]  (không ép trần quá thấp làm chạm biên ở các mã biến động sốc)
+        - beta  in [0.0, 0.995] (cho phép beta -> 0 trên chuỗi nhiễu trắng không có volatility clustering)
+        - Ràng buộc dừng: alpha + beta <= 0.992
 
     Nếu tối ưu không hội tụ (hiếm gặp trên dữ liệu quá phẳng), tự động fallback về
     tham số chuẩn RiskMetrics EWMA (alpha=0.06, beta=0.92) để đảm bảo không bao giờ lỗi.
@@ -90,13 +112,14 @@ def _fit_garch11_mle(log_returns_pct: np.ndarray) -> Tuple[float, float, float, 
         variances = np.full(len(eps), max(sample_var, 1e-6))
         return mu, 1e-6, 0.05, 0.90, variances, False
 
-    # Khởi tạo từ cấu hình phổ biến cho cổ phiếu: alpha=0.08, beta=0.88, omega = var*(1-0.96)
+    # Đa điểm khởi tạo để tránh cực tiểu địa phương (gồm cả điểm sát nhiễu trắng alpha/beta thấp)
     init_guesses = [
         np.array([sample_var * 0.04, 0.08, 0.88], dtype=np.float64),
-        np.array([sample_var * 0.10, 0.12, 0.78], dtype=np.float64),
+        np.array([sample_var * 0.15, 0.20, 0.65], dtype=np.float64),
         np.array([sample_var * 0.02, 0.05, 0.93], dtype=np.float64),
+        np.array([sample_var * 0.80, 0.05, 0.15], dtype=np.float64),
     ]
-    bounds = [(1e-6, sample_var * 2.0), (1e-4, 0.50), (0.10, 0.985)]
+    bounds = [(1e-8, sample_var * 5.0), (0.0, 0.90), (0.0, 0.995)]
     constraints = [{"type": "ineq", "fun": lambda p: 0.992 - p[1] - p[2]}]
 
     best_res = None
@@ -194,6 +217,7 @@ def fit_and_forecast_garch11(
     return {
         "model": "GARCH(1,1)",
         "converged": converged,
+        "mu_daily_pct": round(mu, 5),
         "omega": round(omega, 5),
         "alpha": round(alpha, 4),
         "beta": round(beta, 4),
