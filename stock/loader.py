@@ -1,11 +1,16 @@
-"""Offline data loaders for VN50 fundamentals JSON and OHLCV Parquet snapshots."""
+"""Offline data loaders for VN50 snapshots with automatic mtime-based cache reload.
+
+Khi script `stock/refresh_daily.py` ghi đè nguyên tử (atomic `os.replace`) các file mới
+vào `stock/data/`, loader sẽ tự phát hiện `mtime_ns` / `st_size` thay đổi và nạp lại
+dữ liệu mới mà không cần khởi động lại FastAPI server.
+"""
 
 from __future__ import annotations
 
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
 import pandas as pd
 
@@ -17,40 +22,49 @@ DEFAULT_SCORECARDS_PATH = DEFAULT_DATA_DIR / "vn50_scorecards.json"
 DEFAULT_QUANT_PATH = DEFAULT_DATA_DIR / "vn50_quant.json"
 
 
-@lru_cache(maxsize=4)
-def load_fundamentals(path: Path = DEFAULT_FUNDAMENTALS_PATH) -> Dict[str, Any]:
-    """Load the full VN50 fundamentals snapshot JSON."""
-    with Path(path).open("r", encoding="utf-8") as f:
+def _file_signature(path: Path) -> Tuple[str, int, int]:
+    """Return `(resolved_path, mtime_ns, size_bytes)` to key LRU cache on file state."""
+    p = Path(path).resolve()
+    st = p.stat()
+    return (str(p), st.st_mtime_ns, st.st_size)
+
+
+@lru_cache(maxsize=16)
+def _load_json_cached(resolved_path: str, mtime_ns: int, size_bytes: int) -> Dict[str, Any]:
+    with Path(resolved_path).open("r", encoding="utf-8") as f:
         return json.load(f)
 
 
-@lru_cache(maxsize=4)
-def load_scorecards(path: Path = DEFAULT_SCORECARDS_PATH) -> Dict[str, Any]:
-    """Load precomputed VN50 Fundamental Scorecards JSON."""
-    with Path(path).open("r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-@lru_cache(maxsize=4)
-def load_quant(path: Path = DEFAULT_QUANT_PATH) -> Dict[str, Any]:
-    """Load precomputed VN50 Quant Analytics JSON."""
-    with Path(path).open("r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-@lru_cache(maxsize=4)
-def load_snapshot_metadata(path: Path = DEFAULT_METADATA_PATH) -> Dict[str, Any]:
-    """Load snapshot generation metadata and quality summary."""
-    with Path(path).open("r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-@lru_cache(maxsize=4)
-def load_ohlcv(path: Path = DEFAULT_OHLCV_PATH) -> pd.DataFrame:
-    """Load the full VN50 + VNINDEX daily OHLCV DataFrame from Parquet."""
-    df = pd.read_parquet(Path(path))
+@lru_cache(maxsize=8)
+def _load_parquet_cached(resolved_path: str, mtime_ns: int, size_bytes: int) -> pd.DataFrame:
+    df = pd.read_parquet(Path(resolved_path))
     df["date"] = pd.to_datetime(df["date"])
     return df
+
+
+def load_fundamentals(path: Path = DEFAULT_FUNDAMENTALS_PATH) -> Dict[str, Any]:
+    """Load the full VN50 fundamentals snapshot JSON (auto-reloads when file changes)."""
+    return _load_json_cached(*_file_signature(path))
+
+
+def load_scorecards(path: Path = DEFAULT_SCORECARDS_PATH) -> Dict[str, Any]:
+    """Load precomputed VN50 Fundamental Scorecards JSON (auto-reloads when file changes)."""
+    return _load_json_cached(*_file_signature(path))
+
+
+def load_quant(path: Path = DEFAULT_QUANT_PATH) -> Dict[str, Any]:
+    """Load precomputed VN50 Quant Analytics JSON (auto-reloads when file changes)."""
+    return _load_json_cached(*_file_signature(path))
+
+
+def load_snapshot_metadata(path: Path = DEFAULT_METADATA_PATH) -> Dict[str, Any]:
+    """Load snapshot generation metadata and quality summary (auto-reloads when file changes)."""
+    return _load_json_cached(*_file_signature(path))
+
+
+def load_ohlcv(path: Path = DEFAULT_OHLCV_PATH) -> pd.DataFrame:
+    """Load the full VN50 + VNINDEX daily OHLCV DataFrame from Parquet (auto-reloads when file changes)."""
+    return _load_parquet_cached(*_file_signature(path))
 
 
 def get_symbol_fundamentals(symbol: str, path: Path = DEFAULT_FUNDAMENTALS_PATH) -> Dict[str, Any]:
@@ -94,9 +108,6 @@ def get_symbol_ohlcv(symbol: str, path: Path = DEFAULT_OHLCV_PATH) -> pd.DataFra
 
 
 def clear_caches() -> None:
-    """Clear in-memory LRU caches (call after refreshing daily snapshot files)."""
-    load_fundamentals.cache_clear()
-    load_scorecards.cache_clear()
-    load_quant.cache_clear()
-    load_snapshot_metadata.cache_clear()
-    load_ohlcv.cache_clear()
+    """Clear in-memory LRU caches explicitly."""
+    _load_json_cached.cache_clear()
+    _load_parquet_cached.cache_clear()
