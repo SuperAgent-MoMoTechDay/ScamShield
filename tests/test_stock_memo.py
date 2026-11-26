@@ -20,6 +20,7 @@ from backend.stock.memo import (
     STANDARD_DISCLAIMER_VI,
     VALID_ARCHETYPE_CODES,
     VALID_STANCE_BADGES,
+    _extract_json_object,
     _normalize_memo_output,
 )
 
@@ -95,6 +96,42 @@ class StockMemoTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(norm["next_quarter_watchlist"]), 3)
         self.assertTrue(norm["cashflow_fit_note"])
         self.assertEqual(norm["disclaimer"], STANDARD_DISCLAIMER_VI)
+
+    def test_extract_json_repairs_missing_array_closing_bracket(self):
+        malformed = (
+            '{"archetype_code":"GROWTH_BLUECHIP","stock_archetype":"Bluechip",'
+            '"stance_badge":"NEUTRAL","summary":"Tóm tắt.",'
+            '"bull_case":["Ý 1.","Ý 2.","Ý 3.","bear_case":["Rủi ro 1.","Rủi ro 2.","Rủi ro 3.",'
+            '"cashflow_fit_note":"OK.","suitable_investor_profile":"Dài hạn.",'
+            '"next_quarter_watchlist":["W1","W2","W3"}'
+        )
+        parsed = _extract_json_object(malformed)
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed["bull_case"], ["Ý 1.", "Ý 2.", "Ý 3."])
+        self.assertEqual(parsed["bear_case"], ["Rủi ro 1.", "Rủi ro 2.", "Rủi ro 3."])
+        self.assertEqual(parsed["next_quarter_watchlist"], ["W1", "W2", "W3"])
+
+    def test_blocked_verdict_always_forces_avoid_stance_badge(self):
+        sd_fpt = get_symbol_scorecard("FPT")
+        qd_fpt = get_symbol_quant("FPT")
+        suit_blocked = assess_stock_suitability(
+            "FPT",
+            15_000_000,
+            personal_cashflow={
+                "income": 15_000_000,
+                "essential_spending": 12_000_000,
+                "non_essential": 3_000_000,
+                "repay": 2_000_000,
+                "liquidity": 120_000_000,
+            },
+        )
+        norm = _normalize_memo_output(
+            {"stance_badge": "CAUTIOUS", "summary": "FPT tốt."},
+            scorecard=sd_fpt,
+            quant=qd_fpt,
+            suitability=suit_blocked,
+        )
+        self.assertEqual(norm["stance_badge"], "AVOID")
 
     async def test_generate_symbol_memo_uses_ocr_api_key_and_parses_json(self):
         llm_json = {

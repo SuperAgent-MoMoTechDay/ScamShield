@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from pydantic import (
     BaseModel,
@@ -145,3 +146,46 @@ class StockInfoResponse(BaseModel):
 
 class GoldInfoResponse(BaseModel):
     gold_info: str
+
+
+ReasoningEffort = Literal["minimal", "low", "medium", "high"]
+
+
+class StockSymbolRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    symbol: str
+    recompute_live: bool = False
+
+    @field_validator("symbol")
+    @classmethod
+    def validate_symbol(cls, value: str) -> str:
+        stripped = value.strip().upper()
+        if not stripped:
+            raise ValueError("symbol must not be empty")
+        return stripped
+
+
+class StockQuantStepRequest(StockSymbolRequest):
+    include_chart_series: bool = False
+    chart_days: StrictInt = Field(default=120, ge=20, le=800)
+
+
+class StockSuitabilityStepRequest(StockSymbolRequest):
+    intended_investment_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    personal_cashflow: PersonalCashflowSchema | None = None
+    use_saved_cashflow: bool = True
+    income_drop_pct: FiniteNumber = Field(default=30.0, ge=0, le=100)
+    expense_increase_pct: FiniteNumber = Field(default=10.0, ge=0)
+    minimum_reserve_months: StrictInt = Field(default=6, ge=0, le=60)
+
+
+class StockMemoStepRequest(StockSuitabilityStepRequest):
+    news_context: str | None = None
+    reasoning_effort: ReasoningEffort | None = "low"
+
+
+class StockAnalyzeRequest(StockMemoStepRequest):
+    include_ai_memo: bool = True
+    include_chart_series: bool = False
+    chart_days: StrictInt = Field(default=120, ge=20, le=800)

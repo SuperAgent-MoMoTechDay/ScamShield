@@ -60,6 +60,7 @@ __all__ = [
     "load_quant",
     "load_scorecards",
     "load_snapshot_metadata",
+    "run_stock_pipeline",
     "score_all_vn50",
     "score_symbol",
     "stress_test_investment",
@@ -95,4 +96,8 @@ def __getattr__(name: str):
         from backend.stock import memo
 
         return getattr(memo, name)
+    if name == "run_stock_pipeline":
+        from backend.stock import pipeline
+
+        return getattr(pipeline, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

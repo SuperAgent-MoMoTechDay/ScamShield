@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database_router import auth_router, market_router, user_router
+from .stock_router import stock_router
 
 DEFAULT_CORS_ORIGINS = [
     "http://localhost:5173",
@@ -29,6 +30,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(user_router)
     app.include_router(market_router)
+    app.include_router(stock_router)
 
     @app.get("/health", tags=["Health"])
     async def health() -> dict[str, str]:

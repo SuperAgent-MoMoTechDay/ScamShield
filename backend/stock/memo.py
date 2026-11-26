@@ -39,8 +39,9 @@ from backend.stock.suitability import (
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-DEFAULT_MEMO_TIMEOUT = 60.0
+DEFAULT_MEMO_TIMEOUT = 120.0
 DEFAULT_MEMO_TEMPERATURE = 0.2
+DEFAULT_MEMO_REASONING_EFFORT: Optional[str] = "low"
 MAX_NEWS_CONTEXT_CHARS = 2000
 
 VALID_ARCHETYPE_CODES = {
@@ -87,35 +88,70 @@ CHỈ TRẢ VỀ DUY NHẤT 1 JSON OBJECT (không markdown, không văn bản ng
 }"""
 
 
+_KNOWN_TOP_KEYS = (
+    "archetype_code",
+    "stock_archetype",
+    "stance_badge",
+    "summary",
+    "bull_case",
+    "bear_case",
+    "cashflow_fit_note",
+    "suitable_investor_profile",
+    "next_quarter_watchlist",
+)
+_MISSING_LIST_CLOSE_RE = re.compile(
+    r'("\s*),\s*"(' + "|".join(_KNOWN_TOP_KEYS) + r')"\s*:'
+)
+
+
+def _repair_missing_array_brackets(text: str) -> str:
+    """Sửa lỗi thiếu dấu `]` đóng mảng trước key cấp 1 hoặc trước dấu `}` cuối cùng."""
+    parts: List[str] = []
+    last_idx = 0
+    open_brackets = 0
+
+    for match in _MISSING_LIST_CLOSE_RE.finditer(text):
+        seg = text[last_idx : match.start()]
+        open_brackets += seg.count("[") - seg.count("]")
+        parts.append(seg)
+        if open_brackets > 0:
+            parts.append(f'{match.group(1)}],"{match.group(2)}":')
+            open_brackets -= 1
+        else:
+            parts.append(match.group(0))
+        last_idx = match.end()
+
+    tail = text[last_idx:]
+    open_brackets += tail.count("[") - tail.count("]")
+    if open_brackets > 0:
+        tail = re.sub(r'("\s*)\}\s*$', lambda m: f'{m.group(1)}{"]" * open_brackets}}}', tail)
+    parts.append(tail)
+    return "".join(parts)
+
+
 def _extract_json_object(raw_text: str) -> Optional[Dict[str, Any]]:
     text = raw_text.strip()
     if not text:
         return None
-    try:
-        parsed = json.loads(text)
-        if isinstance(parsed, dict):
-            return parsed
-    except json.JSONDecodeError:
-        pass
+    candidates: List[str] = [text]
 
     fence_match = _JSON_FENCE_RE.search(text)
     if fence_match:
-        try:
-            parsed = json.loads(fence_match.group(1))
-            if isinstance(parsed, dict):
-                return parsed
-        except json.JSONDecodeError:
-            pass
+        candidates.append(fence_match.group(1).strip())
 
     start = text.find("{")
     end = text.rfind("}")
     if start != -1 and end != -1 and end > start:
-        try:
-            parsed = json.loads(text[start : end + 1])
-            if isinstance(parsed, dict):
-                return parsed
-        except json.JSONDecodeError:
-            pass
+        candidates.append(text[start : end + 1])
+
+    for cand in candidates:
+        for attempt_text in (cand, _repair_missing_array_brackets(cand)):
+            try:
+                parsed = json.loads(attempt_text)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError:
+                pass
     return None
 
 
@@ -221,6 +257,8 @@ def build_memo_input_payload(
             "valuation_label": val_details.get("valuation_label"),
             "sector_median_pe": val_details.get("sector_median_pe"),
             "sector_median_pb": val_details.get("sector_median_pb"),
+            "hist_3y_median_pe": val_details.get("hist_3y_median_pe"),
+            "hist_3y_median_pb": val_details.get("hist_3y_median_pb"),
             "key_ratios": scorecard.get("key_ratios"),
             "guards_triggered": scorecard.get("guards_triggered") or [],
         },
@@ -317,10 +355,9 @@ def _normalize_memo_output(
     overall_score = float(scorecard.get("overall_score") or 0.0)
 
     if verdict == "BLOCKED" or has_critical or high_stock_count >= 2 or overall_score < 40.0:
-        if stance_badge in {"POSITIVE", "NEUTRAL"}:
-            stance_badge = "AVOID"
+        stance_badge = "AVOID"
     elif verdict == "NOT_SUITABLE" or high_stock_count >= 1:
-        if stance_badge == "POSITIVE":
+        if stance_badge in {"POSITIVE", "NEUTRAL"}:
             stance_badge = "CAUTIOUS"
     elif verdict == "CAUTION" and stance_badge == "POSITIVE":
         stance_badge = "NEUTRAL"
@@ -370,6 +407,8 @@ class StockMemoGenerator:
         base_url: str = OCR_API_BASE_URL,
         timeout: float = DEFAULT_MEMO_TIMEOUT,
         temperature: float = DEFAULT_MEMO_TEMPERATURE,
+        reasoning_effort: Optional[str] = DEFAULT_MEMO_REASONING_EFFORT,
+        max_retries: int = 2,
     ) -> None:
         self.api_key = api_key or os.getenv("OCR_API_KEY")
         if not self.api_key:
@@ -378,6 +417,8 @@ class StockMemoGenerator:
         self.api_url = f"{base_url.rstrip('/')}/chat/completions"
         self.timeout = timeout
         self.temperature = temperature
+        self.reasoning_effort = reasoning_effort
+        self.max_retries = max(1, int(max_retries))
 
     async def generate_memo_from_records(
         self,
@@ -410,29 +451,45 @@ class StockMemoGenerator:
             ],
             "response_format": {"type": "json_object"},
         }
+        if self.reasoning_effort is not None:
+            payload["reasoning_effort"] = self.reasoning_effort
 
+        parsed: Optional[Dict[str, Any]] = None
+        last_timeout: Optional[Exception] = None
         async with httpx.AsyncClient(timeout=self.timeout) as client:
-            response = await client.post(
-                self.api_url,
-                headers={"Authorization": f"Bearer {self.api_key}"},
-                json=payload,
-            )
-            response.raise_for_status()
-            data = response.json()
+            for attempt in range(self.max_retries):
+                try:
+                    response = await client.post(
+                        self.api_url,
+                        headers={"Authorization": f"Bearer {self.api_key}"},
+                        json=payload,
+                    )
+                except httpx.TimeoutException as exc:
+                    last_timeout = exc
+                    if attempt + 1 < self.max_retries:
+                        continue
+                    raise
+                response.raise_for_status()
+                data = response.json()
 
-        if "error" in data:
-            err = data["error"]
-            message = err.get("message", str(err)) if isinstance(err, dict) else str(err)
-            raise RuntimeError(f"Stock Memo LLM failed: {message}")
+                if "error" in data:
+                    err = data["error"]
+                    message = err.get("message", str(err)) if isinstance(err, dict) else str(err)
+                    raise RuntimeError(f"Stock Memo LLM failed: {message}")
 
-        choice = data["choices"][0]
-        if choice.get("finish_reason") == "length":
-            raise RuntimeError("Stock Memo LLM returned incomplete JSON (output limit reached)")
+                choice = data["choices"][0]
+                if choice.get("finish_reason") == "length":
+                    raise RuntimeError("Stock Memo LLM returned incomplete JSON (output limit reached)")
 
-        content = choice["message"]["content"]
-        raw_text = content if isinstance(content, str) else str(content)
-        parsed = _extract_json_object(raw_text)
+                content = choice["message"]["content"]
+                raw_text = content if isinstance(content, str) else str(content)
+                parsed = _extract_json_object(raw_text)
+                if parsed is not None:
+                    break
+
         if parsed is None:
+            if last_timeout is not None:
+                raise last_timeout
             raise ValueError("Stock Memo LLM did not return a valid JSON object")
 
         return _normalize_memo_output(
