@@ -115,11 +115,77 @@ class MarketInfo:
                 response = await self._request(client, "GET", url)
             return self._check_response(response)["fields"]
 
-    async def get_stock_info(self, stock_name: str, exchange: str = "HOSE") -> StockInfo:
-        stock_name = stock_name.strip().upper()
-        exchange = exchange.strip().upper()
-        if not all(re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,29}", value) for value in (stock_name, exchange)):
+    @staticmethod
+    def _validate_stock_and_exchange(stock_name: str, exchange: str) -> tuple[str, str]:
+        clean_stock = stock_name.strip().upper()
+        clean_exchange = exchange.strip().upper()
+        if not all(re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,29}", value) for value in (clean_stock, clean_exchange)):
             raise ValueError("Invalid stock symbol or exchange")
+        return clean_stock, clean_exchange
+
+    async def get_cached_stock_info(
+        self,
+        stock_name: str,
+        exchange: str = "HOSE",
+        *,
+        day: date | None = None,
+    ) -> StockInfo | None:
+        """Read today's cached StockInfo from Firestore without triggering WebSearch."""
+        clean_stock, clean_exchange = self._validate_stock_and_exchange(stock_name, exchange)
+        target_day = day or datetime.now(VIETNAM_TIMEZONE).date()
+        document_id = f"{clean_exchange}_{clean_stock}_{target_day.isoformat()}"
+        url = f"{self.documents_url}/StockInfo/{document_id}"
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            response = await self._request(client, "GET", url)
+            if response.status_code == 404:
+                return None
+            fields = self._check_response(response)["fields"]
+        return StockInfo(
+            stock_name=fields["stock_name"]["stringValue"],
+            stock_info=fields["stock_info"]["stringValue"],
+            date=date.fromisoformat(fields["date"]["stringValue"]),
+        )
+
+    async def save_stock_info(
+        self,
+        stock_name: str,
+        stock_info: str,
+        exchange: str = "HOSE",
+        *,
+        day: date | None = None,
+    ) -> StockInfo:
+        """Persist today's StockInfo into Firestore (safe on 409 concurrent insert)."""
+        clean_stock, clean_exchange = self._validate_stock_and_exchange(stock_name, exchange)
+        if not isinstance(stock_info, str) or not stock_info.strip():
+            raise ValueError("Search returned empty market information; nothing was saved")
+        target_day = day or datetime.now(VIETNAM_TIMEZONE).date()
+        document_id = f"{clean_exchange}_{clean_stock}_{target_day.isoformat()}"
+        url = f"{self.documents_url}/StockInfo/{document_id}"
+        fields = {
+            "stock_name": {"stringValue": clean_stock},
+            "stock_info": {"stringValue": stock_info},
+            "date": {"stringValue": target_day.isoformat()},
+            "updated_at": {"timestampValue": datetime.now(timezone.utc).isoformat()},
+        }
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            response = await self._request(
+                client,
+                "POST",
+                f"{self.documents_url}/StockInfo",
+                params={"documentId": document_id},
+                json={"fields": fields},
+            )
+            if response.status_code == 409:
+                response = await self._request(client, "GET", url)
+            saved = self._check_response(response)["fields"]
+        return StockInfo(
+            stock_name=saved["stock_name"]["stringValue"],
+            stock_info=saved["stock_info"]["stringValue"],
+            date=date.fromisoformat(saved["date"]["stringValue"]),
+        )
+
+    async def get_stock_info(self, stock_name: str, exchange: str = "HOSE") -> StockInfo:
+        stock_name, exchange = self._validate_stock_and_exchange(stock_name, exchange)
         day = datetime.now(VIETNAM_TIMEZONE).date()
         fields = await self._get_or_fetch(
             "StockInfo", f"{exchange}_{stock_name}_{day.isoformat()}", day, stock_name, exchange
