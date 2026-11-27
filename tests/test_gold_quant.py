@@ -29,6 +29,10 @@ def quotes(rows):
 
 
 class GoldHistoryTests(unittest.TestCase):
+    def test_nearest_rank_stays_in_bounds_for_small_confidence(self):
+        losses = [Decimal(1), Decimal(2), Decimal(3)]
+        self.assertEqual(estimate_loss_tail(losses, Decimal("1e-100")), (Decimal(1), Decimal(2)))
+
     def test_horizon_uses_entry_ask_and_exit_bid(self):
         series = quotes([(98, 100), (88, 90), (108, 110), (78, 80)])
         risk = measure_gold_horizon_risk(series, 2, 0.5)

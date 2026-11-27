@@ -151,7 +151,8 @@ def parse_confidence_level(confidence_level: float) -> Decimal:
 def empirical_tail_cutoff(count: int, confidence_level: Decimal) -> tuple[int, Decimal]:
     """Return the zero-based nearest rank and exact size of the upper loss tail."""
     tail_count = (1 - confidence_level) * count
-    return count - int(tail_count) - 1, tail_count
+    # Decimal may round 1 - confidence to 1 for extremely small confidence.
+    return max(0, count - int(tail_count) - 1), tail_count
 
 
 def estimate_loss_tail(
