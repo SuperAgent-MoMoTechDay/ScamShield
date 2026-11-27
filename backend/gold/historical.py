@@ -47,8 +47,99 @@ class GoldHistoricalAnalysis:
     spread: GoldSpreadScore
 
 
+@dataclass(frozen=True)
+class GoldHorizonRisk:
+    horizon: int
+    sample_count: int
+    non_overlapping_sample_count: int
+    confidence_level: Decimal
+    status: Literal["insufficient_data", "limited_tail_data", "ok"]
+    quote_var: Decimal | None = None
+    quote_cvar: Decimal | None = None
+    after_spread_var: Decimal | None = None
+    after_spread_cvar: Decimal | None = None
+
+
+def measure_gold_horizon_risk(
+    series: GoldPriceSeries, horizon: int, confidence_level: float
+) -> GoldHorizonRisk:
+    """Compare rolling quote returns and executable buy-to-sell returns."""
+    if type(horizon) is not int or horizon < 1:
+        raise ValueError("horizon must be a positive integer")
+    confidence = parse_confidence_level(confidence_level)
+    prices = series.prices
+    count = max(0, len(prices) - horizon)
+    non_overlapping = (len(prices) - 1) // horizon
+    if not count:
+        return GoldHorizonRisk(horizon, count, non_overlapping, confidence, "insufficient_data")
+
+    quote_losses = []
+    after_spread_losses = []
+    for entry, exit_quote in zip(prices, prices[horizon:]):
+        quote_losses.append((entry.sell_price - exit_quote.sell_price) / entry.sell_price)
+        after_spread_losses.append((entry.sell_price - exit_quote.buy_price) / entry.sell_price)
+
+    quote_var, quote_cvar = estimate_loss_tail(quote_losses, confidence)
+    after_spread_var, after_spread_cvar = estimate_loss_tail(after_spread_losses, confidence)
+    status = "limited_tail_data" if non_overlapping * (1 - confidence) < 5 else "ok"
+    return GoldHorizonRisk(
+        horizon, count, non_overlapping, confidence, status,
+        quote_var, quote_cvar, after_spread_var, after_spread_cvar,
+    )
+
+
+@dataclass(frozen=True)
+class GoldMarketSummary:
+    as_of_date: date
+    buy_price: Decimal
+    sell_price: Decimal
+    spread_ratio: Decimal
+    relative_spread_z_score_20: Decimal | None
+    relative_spread_z_score_60: Decimal | None
+    return_21: Decimal | None
+    return_63: Decimal | None
+    return_252: Decimal | None
+    max_drawdown_252: Decimal | None
+    intervals_spanning_multiple_days: int
+
+
+def summarize_gold_market(series: GoldPriceSeries) -> GoldMarketSummary:
+    """Summarize trend and relative spread in observation intervals."""
+    prices = series.prices
+    latest = prices[-1]
+    spread_ratios = [(p.sell_price - p.buy_price) / p.sell_price for p in prices[-61:]]
+
+    def relative_spread_z_score(window: int) -> Decimal | None:
+        baseline = spread_ratios[-window - 1:-1]
+        if len(baseline) < window:
+            return None
+        deviation = stdev(baseline)
+        return (spread_ratios[-1] - mean(baseline)) / deviation if deviation else None
+
+    def period_return(intervals: int) -> Decimal | None:
+        if len(prices) <= intervals:
+            return None
+        earlier = prices[-intervals - 1].sell_price
+        return (latest.sell_price - earlier) / earlier
+
+    drawdown = None
+    if len(prices) >= 253:
+        peak = prices[-253].sell_price
+        drawdown = Decimal(0)
+        for quote in prices[-252:]:
+            peak = max(peak, quote.sell_price)
+            drawdown = min(drawdown, (quote.sell_price - peak) / peak)
+
+    return GoldMarketSummary(
+        latest.date, latest.buy_price, latest.sell_price, spread_ratios[-1],
+        relative_spread_z_score(20), relative_spread_z_score(60),
+        period_return(21), period_return(63), period_return(252), drawdown,
+        sum((end.date - start.date).days > 1 for start, end in zip(prices, prices[1:])),
+    )
+
+
 def parse_confidence_level(confidence_level: float) -> Decimal:
-    if not isinstance(confidence_level, (int, float)) or not 0 < confidence_level < 1:
+    if isinstance(confidence_level, bool) or not isinstance(confidence_level, (int, float)) or not 0 < confidence_level < 1:
         raise ValueError("confidence_level must be between 0 and 1, exclusive")
     return Decimal(str(confidence_level))
 
