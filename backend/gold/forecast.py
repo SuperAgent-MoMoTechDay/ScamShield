@@ -1,6 +1,8 @@
 """Gold risk forecasts shared by the API and walk-forward evaluation."""
 
 from dataclasses import dataclass
+from decimal import Decimal
+from typing import Literal
 
 from .garch import GoldGarchResult, forecast_gold_volatility
 from .historical import GoldHistoricalAnalysis, GoldHorizonRisk, analyze_gold_history, measure_gold_horizon_risk
@@ -12,12 +14,30 @@ DEFAULT_LOOKBACK = 756
 
 
 @dataclass(frozen=True)
+class GoldRiskEstimate:
+    method: Literal["garch_monte_carlo", "historical", "unavailable"]
+    status: str
+    var: Decimal | None = None
+    cvar: Decimal | None = None
+
+
+@dataclass(frozen=True)
 class GoldForecast:
     training: GoldPriceSeries
     history: GoldHistoricalAnalysis
     horizon_risk: GoldHorizonRisk
     garch: GoldGarchResult
     simulation: GoldMonteCarloResult
+
+    @property
+    def selected_risk(self) -> GoldRiskEstimate:
+        simulation = self.simulation
+        history = self.horizon_risk
+        if simulation.status == "ok":
+            return GoldRiskEstimate("garch_monte_carlo", "ok", simulation.after_spread_var, simulation.after_spread_cvar)
+        if history.after_spread_var is not None and history.after_spread_cvar is not None:
+            return GoldRiskEstimate("historical", history.status, history.after_spread_var, history.after_spread_cvar)
+        return GoldRiskEstimate("unavailable", "insufficient_data")
 
 
 def forecast_gold_risk(

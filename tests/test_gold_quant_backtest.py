@@ -30,6 +30,8 @@ class GoldBacktestTests(unittest.TestCase):
         self.assertEqual(first.realized_loss, 0.10)
         self.assertEqual(second.realized_loss, 0.05)
         self.assertIsNone(first.simulated)
+        self.assertEqual(first.selected_method, "historical")
+        self.assertEqual(first.selected, first.historical)
 
     def test_summary_uses_strict_breaches_and_explicit_missing_forecasts(self):
         quotes = self._series([f"2024-01-0{day},98,100" for day in range(1, 5)])

@@ -48,6 +48,7 @@ def analyze_gold_quant_json(
     horizon_risk = forecast.horizon_risk
     garch = forecast.garch
     simulation = forecast.simulation
+    selected = forecast.selected_risk
     historical_risk = history.historical_risk
 
     output = {
@@ -61,6 +62,7 @@ def analyze_gold_quant_json(
             "confidence_level": historical_risk.confidence_level,
             "historical_risk_status": horizon_risk.status,
             "simulation_status": simulation.status,
+            "selected_risk": asdict(selected),
             "historical_after_spread_var": horizon_risk.after_spread_var,
             "historical_after_spread_cvar": horizon_risk.after_spread_cvar,
             "simulated_after_spread_var": simulation.after_spread_var,
@@ -123,6 +125,8 @@ def analyze_gold_quant_json(
             "historical_cvar_loss": _cash_loss(investment_amount, horizon_risk.after_spread_cvar),
             "simulated_var_loss": _cash_loss(investment_amount, simulation.after_spread_var),
             "simulated_cvar_loss": _cash_loss(investment_amount, simulation.after_spread_cvar),
+            "selected_var_loss": _cash_loss(investment_amount, selected.var),
+            "selected_cvar_loss": _cash_loss(investment_amount, selected.cvar),
         }
     return json.dumps(output, default=_encode_value, ensure_ascii=False, allow_nan=False)
 

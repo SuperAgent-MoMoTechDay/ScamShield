@@ -30,6 +30,8 @@ class BacktestObservation:
     garch_status: str
     simulation_status: str
     simulated: RiskForecast | None
+    selected_method: str
+    selected: RiskForecast
 
 
 def _spread(buy: Decimal, sell: Decimal) -> float:
@@ -62,6 +64,7 @@ def walk_forward(
         )
         historical_risk = forecast.horizon_risk
         simulation = forecast.simulation
+        selected = forecast.selected_risk
         exit_quote = prices[entry_index + horizon]
         observations.append(BacktestObservation(
             entry.date,
@@ -74,6 +77,8 @@ def walk_forward(
             simulation.status,
             RiskForecast(float(simulation.after_spread_var), float(simulation.after_spread_cvar))
             if simulation.status == "ok" else None,
+            selected.method,
+            RiskForecast(float(selected.var), float(selected.cvar)),
         ))
     if not observations:
         raise ValueError("Not enough quotes for the training window and an observed exit")
@@ -135,6 +140,7 @@ def main() -> None:
             "historical": calibration_summary(observations, "historical", args.confidence),
             "historical_paired": calibration_summary(paired, "historical", args.confidence),
             "simulated": calibration_summary(paired, "simulated", args.confidence),
+            "selected": calibration_summary(observations, "selected", args.confidence),
         },
         "observations": [asdict(row) for row in observations],
     }, default=date.isoformat, indent=2, allow_nan=False))

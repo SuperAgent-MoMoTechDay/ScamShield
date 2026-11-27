@@ -143,8 +143,21 @@ class GoldPipelineTests(unittest.TestCase):
         self.assertEqual(output["historical_risk"]["returns"][0]["simple_return"], 0)
         self.assertEqual(output["cash_stress"]["immediate_exit_loss"], 2_000_000)
         self.assertEqual(output["cash_stress"]["historical_cvar_loss"], 2_000_000)
+        self.assertEqual(output["cash_stress"]["selected_cvar_loss"], 2_000_000)
         self.assertIsNone(output["cash_stress"]["simulated_cvar_loss"])
         self.assertEqual(output["garch"]["status"], "insufficient_data")
+        self.assertEqual(output["summary"]["selected_risk"], {
+            "method": "historical", "status": "limited_tail_data", "var": 0.02, "cvar": 0.02,
+        })
+
+    def test_selected_risk_is_unavailable_without_a_complete_horizon(self):
+        output = json.loads(analyze_gold_quant_json(
+            StringIO(quote_csv([(98, 100)] * 2)), FEED,
+            horizon=21, simulations=20, confidence_level=0.95, seed=1,
+        ))
+        self.assertEqual(output["summary"]["selected_risk"], {
+            "method": "unavailable", "status": "insufficient_data", "var": None, "cvar": None,
+        })
 
     def test_pipeline_fits_garch_and_uses_the_latest_spread(self):
         rng = np.random.default_rng(2026)
@@ -157,4 +170,6 @@ class GoldPipelineTests(unittest.TestCase):
         self.assertEqual(output["simulation"]["status"], "ok")
         self.assertEqual(output["simulation"]["method"], "monte_carlo_dynamic_garch_lognormal")
         self.assertGreater(output["simulation"]["after_spread_var"], output["simulation"]["var"])
+        self.assertEqual(output["summary"]["selected_risk"]["method"], "garch_monte_carlo")
+        self.assertEqual(output["summary"]["selected_risk"]["var"], output["simulation"]["after_spread_var"])
         self.assertNotIn("returns", output["historical_risk"])
