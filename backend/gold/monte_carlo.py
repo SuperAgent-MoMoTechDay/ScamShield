@@ -8,7 +8,7 @@ from typing import Literal
 import numpy as np
 
 from .garch import GoldGarchResult
-from .historical import estimate_loss_tail, parse_confidence_level
+from .historical import empirical_tail_cutoff, parse_confidence_level
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,7 @@ class GoldMonteCarloResult:
     after_spread_var: Decimal | None = None
     after_spread_cvar: Decimal | None = None
     probability_of_loss_after_spread: float | None = None
+    effective_tail_simulations: Decimal | None = None
 
 
 def simulate_gold_risk(
@@ -99,7 +100,13 @@ def simulate_gold_risk(
             losses = -np.expm1(terminal_log_return)
     except FloatingPointError:
         return replace(result, status="invalid_simulation")
-    var, cvar = estimate_loss_tail((Decimal(str(loss)) for loss in losses), confidence)
+    cutoff, tail_count = empirical_tail_cutoff(simulations, confidence)
+    losses.partition(cutoff)
+    var = Decimal(str(losses[cutoff]))
+    # Only the upper partition contributes excess loss. The cutoff observation
+    # contributes any fractional weight through the denominator.
+    excess = ((losses[cutoff + 1:] - losses[cutoff]) / float(tail_count)).sum()
+    cvar = var + Decimal(str(excess))
     # The exit spread is a monotonic affine transform of quote loss.
     # VaR and expected shortfall transform directly, so no second sort is needed.
     spread = Decimal(str(exit_spread_ratio))
@@ -108,4 +115,5 @@ def simulate_gold_risk(
         after_spread_var=spread + (1 - spread) * var,
         after_spread_cvar=spread + (1 - spread) * cvar,
         probability_of_loss_after_spread=float(np.mean(terminal_log_return < -np.log1p(-exit_spread_ratio))),
+        effective_tail_simulations=tail_count,
     )

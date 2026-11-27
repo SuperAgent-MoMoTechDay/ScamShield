@@ -8,7 +8,7 @@ from math import expm1, log1p, sqrt
 import numpy as np
 
 from backend.gold.garch import GoldGarchForecast, GoldGarchParameters, GoldGarchResult
-from backend.gold.historical import measure_gold_horizon_risk, summarize_gold_market
+from backend.gold.historical import estimate_loss_tail, measure_gold_horizon_risk, summarize_gold_market
 from backend.gold.monte_carlo import simulate_gold_risk
 from backend.gold.prices import GoldPriceFeed, load_gold_price_series
 from backend.gold.quant import analyze_gold_quant_json
@@ -64,6 +64,17 @@ class GoldHistoryTests(unittest.TestCase):
 
 
 class GoldSimulationTests(unittest.TestCase):
+    def test_partition_matches_exact_weighted_tail_for_fractional_sample(self):
+        fit = GoldGarchResult("ok", 100, (GoldGarchForecast(1, 0.01, 0.1),))
+        result = simulate_gold_risk(fit, horizon=1, simulations=7, confidence_level=0.8, seed=1)
+        log_variance = np.log1p(0.01)
+        normals = np.random.default_rng(1).standard_normal(7)
+        losses = -np.expm1(normals * np.sqrt(log_variance) - log_variance / 2)
+        var, cvar = estimate_loss_tail((Decimal(str(loss)) for loss in losses), Decimal("0.8"))
+        self.assertEqual(result.var, var)
+        self.assertAlmostEqual(float(result.cvar), float(cvar))
+        self.assertEqual(result.effective_tail_simulations, Decimal("1.4"))
+
     def test_dynamic_garch_uses_realized_shock_for_second_step(self):
         initial_variance = 0.01
         fit = GoldGarchResult(

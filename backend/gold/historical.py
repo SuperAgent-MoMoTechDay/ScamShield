@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, ROUND_CEILING
+from decimal import Decimal
 from statistics import mean, stdev
 from typing import Literal
 
@@ -139,9 +139,19 @@ def summarize_gold_market(series: GoldPriceSeries) -> GoldMarketSummary:
 
 
 def parse_confidence_level(confidence_level: float) -> Decimal:
-    if isinstance(confidence_level, bool) or not isinstance(confidence_level, (int, float)) or not 0 < confidence_level < 1:
+    if (
+        isinstance(confidence_level, bool)
+        or not isinstance(confidence_level, (int, float))
+        or not 0 < confidence_level < 1
+    ):
         raise ValueError("confidence_level must be between 0 and 1, exclusive")
     return Decimal(str(confidence_level))
+
+
+def empirical_tail_cutoff(count: int, confidence_level: Decimal) -> tuple[int, Decimal]:
+    """Return the zero-based nearest rank and exact size of the upper loss tail."""
+    tail_count = (1 - confidence_level) * count
+    return count - int(tail_count) - 1, tail_count
 
 
 def estimate_loss_tail(
@@ -153,18 +163,13 @@ def estimate_loss_tail(
     if not count:
         raise ValueError("At least one loss observation is required")
 
-    # Nearest-rank quantile, using a one-based index in ascending losses.
-    rank = int((confidence_level * count).to_integral_value(rounding=ROUND_CEILING))
-    var = losses[rank - 1]
+    cutoff, tail_count = empirical_tail_cutoff(count, confidence_level)
+    var = losses[cutoff]
 
     # Average exactly the worst (1 - confidence_level) share of observations.
     # At the cutoff, include only the fraction of the observation still needed.
-    tail_count = (1 - confidence_level) * count
-    whole_count = int(tail_count)
-    tail_excess = sum((loss - var for loss in losses[count - whole_count:]), Decimal(0))
-    remainder = tail_count - whole_count
-    if remainder:
-        tail_excess += remainder * (losses[count - whole_count - 1] - var)
+    # The fractional observation is the cutoff itself, whose excess over VaR is zero.
+    tail_excess = sum((loss - var for loss in losses[cutoff + 1:]), Decimal(0))
 
     return var, var + tail_excess / tail_count
 
