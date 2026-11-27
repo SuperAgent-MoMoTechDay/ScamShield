@@ -1,0 +1,90 @@
+:root {
+  color-scheme: light;
+
+  /* Typography — Be Vietnam Pro fallback (MoMo Trust Display/Sans not bundled in repo) */
+  --font-body: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif;
+  --font-display: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif;
+
+  /* Core MoMo TechDay Reference Palette */
+  --plum-950: #2E0319;
+  --plum-900: #430425;
+  --plum-800: #6A0739;
+  --plum-700: #8B0D4B;
+
+  /* Brand Magenta / Pink */
+  --pink-deep: #B8125F;
+  --pink-cta: #D9186F;
+  --pink-cta-hover: #B8125F;
+  --pink-cta-active: #960D4D;
+  --pink-bright: #E51B74;
+  --pink-soft: #FF8FCB;
+  --pink-tint: #FFF0F8;
+
+  /* Pastel Band & Sky Gradient Tokens */
+  --pastel-blush: #FFE4F2;
+  --pastel-rose: #FFBDDF;
+  --pastel-sky: #CFDCFF;
+
+  /* Restrained Cyan Accent */
+  --accent-cyan: #6FC3FF;
+  --accent-cyan-soft: #79DDF0;
+
+  /* Light Surfaces & Dark Ink */
+  --surface-white: #FFFFFF;
+  --surface-blush: #FFF8FC;
+  --surface-subtle: #FAF7F9;
+  --ink-900: #1C171A;
+  --ink-700: #4A3E46;
+  --ink-500: #6B5D66;
+  --border-light: #E7E4E6;
+  --border-pink: rgba(184, 18, 95, 0.2);
+
+  /* Dark-Surface Text & Dividers */
+  --text-on-dark: #FFFFFF;
+  --text-on-dark-secondary: rgba(255, 232, 244, 0.84);
+  --text-on-dark-muted: rgba(255, 214, 236, 0.68);
+  --border-on-dark: rgba(255, 228, 242, 0.16);
+  --border-on-dark-strong: rgba(255, 228, 242, 0.3);
+
+  /* Semantic Status — Light Surfaces */
+  --status-warn-light-bg: #FFF7E6;
+  --status-warn-light-border: #F2C36B;
+  --status-warn-light-text: #945200;
+  --status-warn-light-mark: #FFF1CC;
+  --status-warn-light-accent: #D97706;
+
+  /* Semantic Status — Dark Surfaces */
+  --status-warn-dark-bg: rgba(251, 191, 36, 0.14);
+  --status-warn-dark-border: rgba(251, 191, 36, 0.44);
+  --status-warn-dark-text: #FDE08D;
+  --status-warn-dark-accent: #F6B756;
+
+  --status-ok-dark-bg: rgba(74, 222, 128, 0.14);
+  --status-ok-dark-border: rgba(74, 222, 128, 0.38);
+  --status-ok-dark-text: #86EFAC;
+  --status-ok-dark-accent: #4ADE80;
+
+  /* Geometry */
+  --radius-control: 12px;
+  --radius-card: 20px;
+  --radius-panel: 24px;
+  --radius-pill: 999px;
+
+  /* Layout Rhythm */
+  --container-max: 1200px;
+  --header-height: 68px;
+  --section-pad-desktop: 96px;
+  --section-pad-mobile: 56px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 180ms;
+  --dur-base: 260ms;
+  --dur-enter: 520ms;
+
+  /* Focus Ring */
+  --focus-ring: #D9186F;
+  --focus-ring-dark: #FF8FCB;
+}

@@ -1,0 +1,202 @@
+import { useEffect, useRef, useState } from "react";
+import { Header } from "./components/Header";
+import { Hero } from "./components/Hero";
+import { ScamDemo } from "./components/ScamDemo";
+import { HowItWorks } from "./components/HowItWorks";
+import { PersonalFinance } from "./components/PersonalFinance";
+import { ControlAndLimits } from "./components/ControlAndLimits";
+import { FaqSection } from "./components/FaqSection";
+import { FinalCtaFooter } from "./components/FinalCtaFooter";
+import { AuthView, type AuthMode } from "./components/AuthView";
+import {
+  AuthApiError,
+  clearStoredSession,
+  getCurrentUser,
+  loadStoredSession,
+  refreshAuthSession,
+  saveStoredSession,
+  type AuthSession,
+} from "./api/auth";
+
+function getAuthModeFromHash(hash: string): AuthMode | null {
+  if (hash === "#dang-nhap") return "login";
+  if (hash === "#dang-ky") return "register";
+  return null;
+}
+
+export function App() {
+  const demoHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const [authMode, setAuthMode] = useState<AuthMode | null>(() =>
+    getAuthModeFromHash(window.location.hash)
+  );
+  const [session, setSession] = useState<AuthSession | null>(() =>
+    loadStoredSession()
+  );
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      setAuthMode(getAuthModeFromHash(window.location.hash));
+    };
+    window.addEventListener("hashchange", syncFromHash);
+    window.addEventListener("popstate", syncFromHash);
+    return () => {
+      window.removeEventListener("hashchange", syncFromHash);
+      window.removeEventListener("popstate", syncFromHash);
+    };
+  }, []);
+
+  useEffect(() => {
+    const stored = loadStoredSession();
+    if (!stored) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const profile = await getCurrentUser(stored.idToken);
+        if (cancelled) return;
+        const nextSession: AuthSession = {
+          ...stored,
+          uid: profile.uid,
+          account: profile.account,
+        };
+        setSession(nextSession);
+        saveStoredSession(nextSession);
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof AuthApiError && err.status === 401) {
+          try {
+            const refreshed = await refreshAuthSession(stored.refreshToken);
+            if (cancelled) return;
+            setSession(refreshed);
+            saveStoredSession(refreshed);
+          } catch {
+            if (cancelled) return;
+            clearStoredSession();
+            setSession(null);
+          }
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authNotice) return;
+    const timer = window.setTimeout(() => setAuthNotice(null), 4200);
+    return () => window.clearTimeout(timer);
+  }, [authNotice]);
+
+  const openAuth = (mode: AuthMode = "login") => {
+    const nextHash = mode === "register" ? "#dang-ky" : "#dang-nhap";
+    if (window.location.hash !== nextHash) {
+      window.history.pushState(null, "", nextHash);
+    }
+    setAuthMode(mode);
+  };
+
+  const closeAuth = () => {
+    if (window.location.hash === "#dang-nhap" || window.location.hash === "#dang-ky") {
+      window.history.pushState(null, "", window.location.pathname + window.location.search);
+    }
+    setAuthMode(null);
+  };
+
+  const handleAuthenticated = (nextSession: AuthSession, mode: AuthMode) => {
+    setSession(nextSession);
+    saveStoredSession(nextSession);
+    setAuthNotice(
+      mode === "register"
+        ? `Đăng ký thành công. Chào mừng ${nextSession.account.Name}!`
+        : `Đăng nhập thành công. Xin chào ${nextSession.account.Name}!`
+    );
+    closeAuth();
+  };
+
+  const handleLogout = () => {
+    clearStoredSession();
+    setSession(null);
+    setAuthNotice("Bạn đã đăng xuất khỏi tài khoản ScamSheild.");
+  };
+
+  const handleJumpToDemo = () => {
+    const demoSection = document.getElementById("trai-nghiem");
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    if (demoSection) {
+      demoSection.scrollIntoView({
+        behavior: prefersReduced ? "auto" : "smooth",
+        block: "start",
+      });
+    }
+
+    window.setTimeout(
+      () => {
+        demoHeadingRef.current?.focus({ preventScroll: true });
+      },
+      prefersReduced ? 0 : 420
+    );
+  };
+
+  if (authMode) {
+    return (
+      <div className="page-shell">
+        <a href="#main-content" className="skip-link">
+          Chuyển tới biểu mẫu xác thực
+        </a>
+        <AuthView
+          mode={authMode}
+          onModeChange={openAuth}
+          onBack={closeAuth}
+          onAuthenticated={handleAuthenticated}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="page-shell">
+      <a href="#main-content" className="skip-link">
+        Chuyển tới nội dung chính
+      </a>
+
+      <Header
+        session={session}
+        onOpenAuth={openAuth}
+        onLogout={handleLogout}
+      />
+
+      {authNotice && (
+        <div className="auth-toast" role="status" aria-live="polite">
+          <span>{authNotice}</span>
+          <button
+            type="button"
+            className="auth-toast-close"
+            aria-label="Đóng thông báo"
+            onClick={() => setAuthNotice(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      <main id="main-content">
+        <Hero onJumpToDemo={handleJumpToDemo} />
+        <ScamDemo demoHeadingRef={demoHeadingRef} />
+        <HowItWorks />
+        <PersonalFinance />
+        <ControlAndLimits />
+        <FaqSection />
+      </main>
+
+      <FinalCtaFooter onJumpToDemo={handleJumpToDemo} />
+    </div>
+  );
+}
+
+export default App;

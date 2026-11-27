@@ -1,4 +1,4 @@
-data
+/data
 /.venv
 # Virtual environment
 .venv/
@@ -38,8 +38,7 @@ wandb/
 *.ckpt
 
 # Dataset / generated data
-data/
-data/
+/data/
 *.parquet
 *.csv
 *.jsonl
@@ -68,3 +67,15 @@ Thumbs.db
 submission/*
 save_version/*
 results/*
+real-estate-test-dataset/*
+/tests/investment_contracts/
+/tests/employment_contracts/
+/tests/rental_contracts/
+
+# Frontend (Node / Vite / TypeScript)
+node_modules/
+frontend/dist/
+.vite/
+*.tsbuildinfo
+
+BCTC/

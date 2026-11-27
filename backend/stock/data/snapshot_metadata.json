@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0.0",
+  "fetched_at_ict": "2026-11-25T11:26:20.858543+07:00",
+  "as_of_date": "2026-11-23",
+  "ohlcv_start_date": "2023-08-28",
+  "ohlcv_end_date": "2026-11-23",
+  "include_intraday": false,
+  "fundamentals_symbol_count": 50,
+  "ohlcv_symbol_count": 51,
+  "ohlcv_total_rows": 40749,
+  "ohlcv_min_rows_per_symbol": 799,
+  "ohlcv_max_rows_per_symbol": 799,
+  "files": {
+    "fundamentals_json": "vn50_fundamentals.json",
+    "ohlcv_parquet": "vn50_ohlcv.parquet",
+    "fundamentals_bytes": 1973633,
+    "ohlcv_bytes": 1039543
+  },
+  "warnings": []
+}

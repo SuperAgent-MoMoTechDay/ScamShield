@@ -25,14 +25,21 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    function validAccount(data) {
+      return data.keys().hasAll(['Name', 'Email', 'PersonalCashflow']) &&
+        data.keys().hasOnly(['Name', 'Email', 'PersonalCashflow']) &&
+        data.Name is string && data.Name.size() > 0 &&
+        data.Email == request.auth.token.email &&
+        validCashflow(data.PersonalCashflow);
+    }
+
     match /UserAccount/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow create: if request.auth != null && request.auth.uid == uid &&
-        request.resource.data.keys().hasAll(['Name', 'Email', 'PersonalCashflow']) &&
-        request.resource.data.keys().hasOnly(['Name', 'Email', 'PersonalCashflow']) &&
-        request.resource.data.Name is string && request.resource.data.Name.size() > 0 &&
-        request.resource.data.Email == request.auth.token.email &&
-        validCashflow(request.resource.data.PersonalCashflow);
+        validAccount(request.resource.data);
+      allow update: if request.auth != null && request.auth.uid == uid &&
+        validAccount(request.resource.data) &&
+        request.resource.data.Email == resource.data.Email;
     }
   }
 }

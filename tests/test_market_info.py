@@ -166,6 +166,22 @@ class MarketInfoTests(unittest.IsolatedAsyncioTestCase):
                 await market._headers("GET", market.documents_url)
         self.assertNotIn("private credential details", str(caught.exception))
 
+    async def test_get_cached_and_save_stock_info_split_flow(self):
+        # 1. Cache miss returns None without calling WebSearch
+        cached_before = await self.market.get_cached_stock_info("VCB", exchange="HOSE")
+        self.assertIsNone(cached_before)
+        self.search.search_with_input.assert_not_awaited()
+
+        # 2. Save explicitly -> stored in Firestore under StockInfo/HOSE_VCB_2026-11-23
+        saved = await self.market.save_stock_info("VCB", "VCB news today", exchange="HOSE")
+        self.assertEqual(saved.stock_name, "VCB")
+        self.assertEqual(saved.stock_info, "VCB news today")
+
+        # 3. Subsequent cached lookup returns saved StockInfo
+        cached_after = await self.market.get_cached_stock_info(" vcb ", exchange=" hose ")
+        self.assertEqual(cached_after, saved)
+        self.search.search_with_input.assert_not_awaited()
+
 
 if __name__ == "__main__":
     unittest.main()
