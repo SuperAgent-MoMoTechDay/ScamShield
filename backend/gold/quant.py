@@ -113,6 +113,14 @@ def analyze_gold_quant_json(
             "loss_convention": "positive_loss",
             "exit_spread_assumption": "latest_relative_spread",
         },
+        "stress_scenario": {
+            **asdict(forecast.stress),
+            "method": "historical_joint_price_decline_and_spread_widening",
+            "exit_spread_assumption": "latest_relative_spread_plus_historical_widening",
+            "horizon": horizon,
+            "horizon_unit": "observation_interval",
+            "unit": "decimal_ratio",
+        },
     }
     if include_returns:
         output["historical_risk"]["returns"] = [asdict(item) for item in history.returns]
@@ -127,6 +135,7 @@ def analyze_gold_quant_json(
             "simulated_cvar_loss": _cash_loss(investment_amount, simulation.after_spread_cvar),
             "selected_var_loss": _cash_loss(investment_amount, selected.var),
             "selected_cvar_loss": _cash_loss(investment_amount, selected.cvar),
+            "historical_joint_stress_loss": _cash_loss(investment_amount, forecast.stress.loss),
         }
     return json.dumps(output, default=_encode_value, ensure_ascii=False, allow_nan=False)
 

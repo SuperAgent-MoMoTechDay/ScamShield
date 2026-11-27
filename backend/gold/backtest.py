@@ -4,13 +4,13 @@ import argparse
 import json
 from dataclasses import asdict, dataclass
 from datetime import date
-from decimal import Decimal
 from pathlib import Path
 from statistics import mean
 
 from .forecast import DEFAULT_LOOKBACK, forecast_gold_risk
 from .historical import parse_confidence_level
 from .prices import GoldPriceFeed, GoldPriceSeries, load_gold_price_series
+from .stress import relative_spread
 
 
 @dataclass(frozen=True)
@@ -32,10 +32,7 @@ class BacktestObservation:
     simulated: RiskForecast | None
     selected_method: str
     selected: RiskForecast
-
-
-def _spread(buy: Decimal, sell: Decimal) -> float:
-    return float((sell - buy) / sell)
+    joint_stress_loss: float | None
 
 
 def walk_forward(
@@ -70,7 +67,7 @@ def walk_forward(
             entry.date,
             exit_quote.date,
             simulation.exit_spread_ratio,
-            _spread(exit_quote.buy_price, exit_quote.sell_price),
+            float(relative_spread(exit_quote)),
             float((entry.sell_price - exit_quote.buy_price) / entry.sell_price),
             RiskForecast(float(historical_risk.after_spread_var), float(historical_risk.after_spread_cvar)),
             forecast.garch.status,
@@ -79,6 +76,7 @@ def walk_forward(
             if simulation.status == "ok" else None,
             selected.method,
             RiskForecast(float(selected.var), float(selected.cvar)),
+            float(forecast.stress.loss) if forecast.stress.loss is not None else None,
         ))
     if not observations:
         raise ValueError("Not enough quotes for the training window and an observed exit")
@@ -132,6 +130,8 @@ def main() -> None:
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     paired = [row for row in observations if row.simulated is not None]
+    stress_windows = [row for row in observations if row.joint_stress_loss is not None]
+    stress_overshoots = [row for row in stress_windows if row.realized_loss > row.joint_stress_loss]
     print(json.dumps({
         "feed": asdict(series.feed),
         "quote_count": len(series.prices),
@@ -141,6 +141,10 @@ def main() -> None:
             "historical_paired": calibration_summary(paired, "historical", args.confidence),
             "simulated": calibration_summary(paired, "simulated", args.confidence),
             "selected": calibration_summary(observations, "selected", args.confidence),
+            "joint_stress": {
+                "scenarios": len(stress_windows),
+                "realized_losses_above_scenario": len(stress_overshoots),
+            },
         },
         "observations": [asdict(row) for row in observations],
     }, default=date.isoformat, indent=2, allow_nan=False))

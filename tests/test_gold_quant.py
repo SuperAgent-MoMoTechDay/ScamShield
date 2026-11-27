@@ -158,6 +158,30 @@ class GoldPipelineTests(unittest.TestCase):
         self.assertEqual(output["summary"]["selected_risk"], {
             "method": "unavailable", "status": "insufficient_data", "var": None, "cvar": None,
         })
+        self.assertEqual(output["stress_scenario"]["status"], "insufficient_data")
+
+    def test_joint_stress_replays_price_decline_and_spread_widening(self):
+        output = json.loads(analyze_gold_quant_json(
+            StringIO(quote_csv([(98, 100), (81, 90), (95, 100)])), FEED,
+            horizon=1, simulations=20, confidence_level=0.95, seed=1, investment_amount=Decimal(100_000_000),
+        ))
+        stress = output["stress_scenario"]
+        self.assertEqual(stress["status"], "ok")
+        self.assertEqual(stress["historical_entry_date"], "2024-01-01")
+        self.assertEqual(stress["historical_exit_date"], "2024-01-02")
+        self.assertEqual(stress["quote_decline"], 0.10)
+        self.assertEqual(stress["spread_widening"], 0.08)
+        self.assertEqual(stress["exit_spread"], 0.13)
+        self.assertEqual(stress["loss"], 0.217)
+        self.assertEqual(output["cash_stress"]["historical_joint_stress_loss"], 21_700_000)
+
+    def test_joint_stress_identifies_window_with_no_joint_shock(self):
+        output = json.loads(analyze_gold_quant_json(
+            StringIO(quote_csv([(98, 100), (96, 100)])), FEED,
+            horizon=1, simulations=20, confidence_level=0.95, seed=1,
+        ))
+        self.assertEqual(output["stress_scenario"]["status"], "no_joint_shock")
+        self.assertIsNone(output["stress_scenario"]["loss"])
 
     def test_pipeline_fits_garch_and_uses_the_latest_spread(self):
         rng = np.random.default_rng(2026)

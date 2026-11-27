@@ -8,6 +8,7 @@ from .garch import GoldGarchResult, forecast_gold_volatility
 from .historical import GoldHistoricalAnalysis, GoldHorizonRisk, analyze_gold_history, measure_gold_horizon_risk
 from .monte_carlo import GoldMonteCarloResult, simulate_gold_risk
 from .prices import GoldPriceSeries
+from .stress import GoldStressScenario, relative_spread, replay_gold_joint_stress
 
 
 DEFAULT_LOOKBACK = 756
@@ -28,6 +29,7 @@ class GoldForecast:
     horizon_risk: GoldHorizonRisk
     garch: GoldGarchResult
     simulation: GoldMonteCarloResult
+    stress: GoldStressScenario
 
     @property
     def selected_risk(self) -> GoldRiskEstimate:
@@ -55,10 +57,9 @@ def forecast_gold_risk(
     history = analyze_gold_history(training, confidence_level)
     horizon_risk = measure_gold_horizon_risk(training, horizon, confidence_level)
     garch = forecast_gold_volatility(history.returns, horizon)
-    latest = training.prices[-1]
-    spread = (latest.sell_price - latest.buy_price) / latest.sell_price
+    spread = relative_spread(training.prices[-1])
     simulation = simulate_gold_risk(
         garch, horizon=horizon, simulations=simulations, confidence_level=confidence_level,
         seed=seed, exit_spread_ratio=float(spread),
     )
-    return GoldForecast(training, history, horizon_risk, garch, simulation)
+    return GoldForecast(training, history, horizon_risk, garch, simulation, replay_gold_joint_stress(training, horizon))
