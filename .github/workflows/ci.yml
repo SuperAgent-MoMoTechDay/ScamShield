@@ -54,6 +54,9 @@ jobs:
       - name: Test daily stock and gold cache
         run: python -m unittest discover -s tests -p 'test_market_info.py' -v
 
+      - name: Test gold quant and API
+        run: python -m unittest discover -s tests -p 'test_gold_quant*.py' -v
+
       - name: Test OCR LLM client
         run: python -m unittest discover -s tests -p 'test_ocr_llm.py' -v
 
