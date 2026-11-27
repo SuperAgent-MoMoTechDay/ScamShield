@@ -8,9 +8,8 @@ from decimal import Decimal
 from pathlib import Path
 from statistics import mean
 
-from .garch import forecast_gold_volatility
-from .historical import analyze_gold_history, measure_gold_horizon_risk, parse_confidence_level
-from .monte_carlo import simulate_gold_risk
+from .forecast import DEFAULT_LOOKBACK, forecast_gold_risk
+from .historical import parse_confidence_level
 from .prices import GoldPriceFeed, GoldPriceSeries, load_gold_price_series
 
 
@@ -40,7 +39,7 @@ def _spread(buy: Decimal, sell: Decimal) -> float:
 def walk_forward(
     series: GoldPriceSeries,
     *,
-    lookback: int = 756,
+    lookback: int = DEFAULT_LOOKBACK,
     horizon: int = 21,
     stride: int = 21,
     offset: int = 0,
@@ -57,23 +56,21 @@ def walk_forward(
     for entry_index in range(lookback - 1 + offset, len(prices) - horizon, stride):
         entry = prices[entry_index]
         training = GoldPriceSeries(series.feed, prices[entry_index - lookback + 1:entry_index + 1])
-        historical_risk = measure_gold_horizon_risk(training, horizon, confidence)
-        returns = analyze_gold_history(training, confidence).returns
-        garch = forecast_gold_volatility(returns, horizon)
-        entry_spread = _spread(entry.buy_price, entry.sell_price)
-        simulation = simulate_gold_risk(
-            garch, horizon=horizon, confidence_level=confidence, simulations=simulations,
-            seed=seed, exit_spread_ratio=entry_spread,
+        forecast = forecast_gold_risk(
+            training, horizon=horizon, confidence_level=confidence, simulations=simulations,
+            seed=seed, lookback=lookback,
         )
+        historical_risk = forecast.horizon_risk
+        simulation = forecast.simulation
         exit_quote = prices[entry_index + horizon]
         observations.append(BacktestObservation(
             entry.date,
             exit_quote.date,
-            entry_spread,
+            simulation.exit_spread_ratio,
             _spread(exit_quote.buy_price, exit_quote.sell_price),
             float((entry.sell_price - exit_quote.buy_price) / entry.sell_price),
             RiskForecast(float(historical_risk.after_spread_var), float(historical_risk.after_spread_cvar)),
-            garch.status,
+            forecast.garch.status,
             simulation.status,
             RiskForecast(float(simulation.after_spread_var), float(simulation.after_spread_cvar))
             if simulation.status == "ok" else None,
@@ -111,7 +108,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv", type=Path, help="Normalized date,buy_price,sell_price CSV")
     parser.add_argument("--source", required=True)
-    parser.add_argument("--lookback", type=int, default=756, help="Number of past quotes including entry")
+    parser.add_argument("--lookback", type=int, default=DEFAULT_LOOKBACK, help="Number of past quotes including entry")
     parser.add_argument("--horizon", type=int, default=21, help="Number of observation intervals held")
     parser.add_argument("--stride", type=int, default=21, help="Observation intervals between entries")
     parser.add_argument("--offset", type=int, default=0)

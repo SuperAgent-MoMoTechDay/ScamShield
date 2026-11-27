@@ -6,9 +6,8 @@ from decimal import Decimal
 import json
 from typing import TextIO
 
-from .garch import forecast_gold_volatility
-from .historical import analyze_gold_history, measure_gold_horizon_risk, summarize_gold_market
-from .monte_carlo import simulate_gold_risk
+from .forecast import DEFAULT_LOOKBACK, forecast_gold_risk
+from .historical import summarize_gold_market
 from .prices import GoldPriceFeed, load_gold_price_series
 
 
@@ -41,19 +40,18 @@ def analyze_gold_quant_json(
         raise ValueError("investment_amount must be finite and positive")
 
     series = load_gold_price_series(stream, feed)
-    history = analyze_gold_history(series, confidence_level)
-    market = summarize_gold_market(series)
-    horizon_risk = measure_gold_horizon_risk(series, horizon, confidence_level)
-    garch = forecast_gold_volatility(history.returns, horizon)
-    simulation = simulate_gold_risk(
-        garch, horizon=horizon, simulations=simulations,
-        confidence_level=confidence_level, seed=seed,
-        exit_spread_ratio=float(market.spread_ratio),
+    forecast = forecast_gold_risk(
+        series, horizon=horizon, simulations=simulations, confidence_level=confidence_level, seed=seed,
     )
+    history = forecast.history
+    market = summarize_gold_market(forecast.training)
+    horizon_risk = forecast.horizon_risk
+    garch = forecast.garch
+    simulation = forecast.simulation
     historical_risk = history.historical_risk
 
     output = {
-        "schema_version": "1.1.0",
+        "schema_version": "1.2.0",
         "summary": {
             **asdict(market),
             "currency": feed.currency,
@@ -77,6 +75,12 @@ def analyze_gold_quant_json(
             "end_date": series.prices[-1].date,
             "observation_count": len(series.prices),
             "return_price": "sell_price",
+        },
+        "training_window": {
+            "lookback": DEFAULT_LOOKBACK,
+            "start_date": forecast.training.prices[0].date,
+            "end_date": forecast.training.prices[-1].date,
+            "observation_count": len(forecast.training.prices),
         },
         "historical_risk": {
             **asdict(historical_risk),

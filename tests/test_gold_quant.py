@@ -120,6 +120,19 @@ class GoldSimulationTests(unittest.TestCase):
 
 
 class GoldPipelineTests(unittest.TestCase):
+    def test_forecast_uses_only_the_latest_756_quotes(self):
+        csv = quote_csv([(48, 50), (198, 200)] + [(98, 100)] * 756)
+        header, _, _, *latest = csv.splitlines()
+        truncated = "\n".join([header, *latest])
+        settings = dict(horizon=21, simulations=100, confidence_level=0.95, seed=1)
+        full = json.loads(analyze_gold_quant_json(StringIO(csv), FEED, **settings))
+        short = json.loads(analyze_gold_quant_json(StringIO(truncated), FEED, **settings))
+        self.assertEqual(full["series_metadata"]["observation_count"], 758)
+        self.assertEqual(full["training_window"]["observation_count"], 756)
+        self.assertEqual(full["training_window"], short["training_window"])
+        for field in ("historical_horizon_risk", "garch", "simulation"):
+            self.assertEqual(full[field], short[field])
+
     def test_short_series_preserves_historical_risk_and_reports_unavailable_models(self):
         output = json.loads(analyze_gold_quant_json(
             StringIO(quote_csv([(98, 100)] * 3)), FEED,
