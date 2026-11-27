@@ -1,3 +1,4 @@
+import json
 import unittest
 from datetime import date, timedelta
 from decimal import Decimal
@@ -10,17 +11,21 @@ from backend.gold.garch import GoldGarchForecast, GoldGarchParameters, GoldGarch
 from backend.gold.historical import measure_gold_horizon_risk, summarize_gold_market
 from backend.gold.monte_carlo import simulate_gold_risk
 from backend.gold.prices import GoldPriceFeed, load_gold_price_series
+from backend.gold.quant import analyze_gold_quant_json
 
 
 FEED = GoldPriceFeed("SJC", "VN", "test", "VND", "luong")
 
 
-def quotes(rows):
-    csv = "date,buy_price,sell_price\n" + "\n".join(
+def quote_csv(rows):
+    return "date,buy_price,sell_price\n" + "\n".join(
         f"{date(2024, 1, 1) + timedelta(days=index)},{buy},{sell}"
         for index, (buy, sell) in enumerate(rows)
     )
-    return load_gold_price_series(StringIO(csv), FEED)
+
+
+def quotes(rows):
+    return load_gold_price_series(StringIO(quote_csv(rows)), FEED)
 
 
 class GoldHistoryTests(unittest.TestCase):
@@ -97,3 +102,31 @@ class GoldSimulationTests(unittest.TestCase):
         result = simulate_gold_risk(fit, horizon=1, simulations=20, confidence_level=0.95, seed=1)
         self.assertEqual(result.status, "invalid_garch_forecast")
         self.assertIsNone(result.after_spread_cvar)
+
+
+class GoldPipelineTests(unittest.TestCase):
+    def test_short_series_preserves_historical_risk_and_reports_unavailable_models(self):
+        output = json.loads(analyze_gold_quant_json(
+            StringIO(quote_csv([(98, 100)] * 3)), FEED,
+            horizon=2, simulations=20, confidence_level=0.95, seed=1,
+            investment_amount=Decimal("100000000"),
+        ))
+        self.assertEqual(output["summary"]["historical_after_spread_cvar"], 0.02)
+        self.assertEqual(output["historical_risk"]["returns"][0]["simple_return"], 0)
+        self.assertEqual(output["cash_stress"]["immediate_exit_loss"], 2_000_000)
+        self.assertEqual(output["cash_stress"]["historical_cvar_loss"], 2_000_000)
+        self.assertIsNone(output["cash_stress"]["simulated_cvar_loss"])
+        self.assertEqual(output["garch"]["status"], "insufficient_data")
+
+    def test_pipeline_fits_garch_and_uses_the_latest_spread(self):
+        rng = np.random.default_rng(2026)
+        asks = 100 * np.exp(np.cumsum(rng.normal(0, 0.01, 160)))
+        csv = quote_csv((f"{ask * 0.98:.6f}", f"{ask:.6f}") for ask in asks)
+        settings = dict(horizon=21, simulations=1_000, confidence_level=0.95, seed=1)
+        output = json.loads(analyze_gold_quant_json(StringIO(csv), FEED, **settings, include_returns=False))
+        self.assertEqual(output["garch"]["status"], "ok")
+        self.assertEqual(len(output["garch"]["forecasts"]), 21)
+        self.assertEqual(output["simulation"]["status"], "ok")
+        self.assertEqual(output["simulation"]["method"], "monte_carlo_dynamic_garch_lognormal")
+        self.assertGreater(output["simulation"]["after_spread_var"], output["simulation"]["var"])
+        self.assertNotIn("returns", output["historical_risk"])
