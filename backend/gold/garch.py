@@ -21,12 +21,20 @@ class GoldGarchForecast:
 
 
 @dataclass(frozen=True)
+class GoldGarchParameters:
+    omega: float
+    alpha: float
+    beta: float
+
+
+@dataclass(frozen=True)
 class GoldGarchResult:
     status: Literal[
         "ok", "insufficient_data", "constant_returns", "non_converged", "invalid_forecast"
     ]
     return_count: int
     forecasts: tuple[GoldGarchForecast, ...] = ()
+    parameters: GoldGarchParameters | None = None
 
 
 def forecast_gold_volatility(
@@ -68,13 +76,23 @@ def forecast_gold_volatility(
         # Undo both the input percentage conversion and arch's internal rescaling.
         scale = _PERCENT_SCALE * fitted.scale
         variances = tuple(float(value) / scale / scale for value in forecast.residual_variance.iloc[-1])
+        parameters = GoldGarchParameters(
+            omega=float(fitted.params["omega"]) / scale / scale,
+            alpha=float(fitted.params["alpha[1]"]),
+            beta=float(fitted.params["beta[1]"]),
+        )
     except (ArithmeticError, ValueError, IndexError):
         return GoldGarchResult("invalid_forecast", count)
-    if len(variances) != horizon or any(not isfinite(v) or v < 0 for v in variances):
+    coefficients = (parameters.omega, parameters.alpha, parameters.beta)
+    if (
+        len(variances) != horizon
+        or any(not isfinite(v) or v < 0 for v in (*variances, *coefficients))
+        or parameters.alpha + parameters.beta > 1.0 + 1e-8
+    ):
         return GoldGarchResult("invalid_forecast", count)
 
     forecasts = tuple(
         GoldGarchForecast(step, variance, sqrt(variance))
         for step, variance in enumerate(variances, start=1)
     )
-    return GoldGarchResult("ok", count, forecasts)
+    return GoldGarchResult("ok", count, forecasts, parameters)

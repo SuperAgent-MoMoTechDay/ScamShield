@@ -2,9 +2,10 @@
 
 from dataclasses import dataclass, replace
 from decimal import Decimal
-from math import expm1, fsum, isfinite, log1p, sqrt
-from random import Random
+from math import isfinite
 from typing import Literal
+
+import numpy as np
 
 from .garch import GoldGarchResult
 from .historical import estimate_loss_tail, parse_confidence_level
@@ -25,6 +26,10 @@ class GoldMonteCarloResult:
     method: str = "monte_carlo_garch_lognormal"
     horizon_unit: str = "observation_interval"
     unit: str = "decimal_ratio"
+    exit_spread_ratio: float = 0.0
+    after_spread_var: Decimal | None = None
+    after_spread_cvar: Decimal | None = None
+    probability_of_loss_after_spread: float | None = None
 
 
 def simulate_gold_risk(
@@ -34,12 +39,13 @@ def simulate_gold_risk(
     simulations: int,
     confidence_level: float,
     seed: int,
+    exit_spread_ratio: float = 0.0,
 ) -> GoldMonteCarloResult:
     """Estimate tail risk on compounded simple returns, with positive values for loss.
 
-    Each step uses its own analytic GARCH variance, shared across all paths.
-    Lognormal gross returns are independent across steps and calibrated so that
-    each simple return has zero expected drift and the given variance.
+    Lognormal gross returns have conditional mean one. With fitted parameters,
+    each path updates its own variance using the realized simple-return shock.
+    Exit proceeds assume the specified bid-ask spread as a share of the exit ask.
     """
     if type(horizon) is not int or horizon < 1:
         raise ValueError("horizon must be a positive integer")
@@ -47,9 +53,14 @@ def simulate_gold_risk(
         raise ValueError("simulations must be a positive integer")
     if type(seed) is not int:
         raise ValueError("seed must be an integer")
+    if not 0 <= exit_spread_ratio < 1:
+        raise ValueError("exit_spread_ratio must be between 0 and 1, excluding 1")
     confidence = parse_confidence_level(confidence_level)
 
-    result = GoldMonteCarloResult("garch_unavailable", horizon, simulations, confidence, seed)
+    result = GoldMonteCarloResult(
+        "garch_unavailable", horizon, simulations, confidence, seed,
+        exit_spread_ratio=exit_spread_ratio,
+    )
     if garch.status != "ok":
         return result
     if len(garch.forecasts) < horizon:
@@ -62,16 +73,39 @@ def simulate_gold_risk(
     ):
         return replace(result, status="invalid_garch_forecast")
 
-    # For lognormal gross return with mean 1, its variance is exp(log_variance) - 1.
-    log_variances = [log1p(point.variance) for point in steps]
-    log_parameters = [(-variance / 2, sqrt(variance)) for variance in log_variances]
-    rng = Random(seed)
-    losses = (
-        -Decimal(str(expm1(fsum(rng.gauss(mean, sigma) for mean, sigma in log_parameters))))
-        for _ in range(simulations)
-    )
+    parameters = garch.parameters
+    if parameters is not None and (
+        any(not isfinite(v) or v < 0 for v in (parameters.omega, parameters.alpha, parameters.beta))
+        or parameters.alpha + parameters.beta > 1.0 + 1e-8
+    ):
+        return replace(result, status="invalid_garch_forecast")
+    if parameters is not None:
+        result = replace(result, method="monte_carlo_dynamic_garch_lognormal")
+
+    rng = np.random.default_rng(seed if seed >= 0 else -2 * seed - 1 + 2**64)
+    terminal_log_return = np.zeros(simulations)
+    variance = steps[0].variance
     try:
-        var, cvar = estimate_loss_tail(losses, confidence)
-    except OverflowError:
+        with np.errstate(over="raise", invalid="raise"):
+            for index, point in enumerate(steps):
+                if parameters is None:
+                    variance = point.variance
+                log_variance = np.log1p(variance)
+                step_log_return = rng.standard_normal(simulations) * np.sqrt(log_variance) - log_variance / 2
+                terminal_log_return += step_log_return
+                if parameters is not None and index < horizon - 1:
+                    shock = np.expm1(step_log_return)
+                    variance = parameters.omega + parameters.alpha * np.square(shock) + parameters.beta * variance
+            losses = -np.expm1(terminal_log_return)
+    except FloatingPointError:
         return replace(result, status="invalid_simulation")
-    return replace(result, status="ok", var=var, cvar=cvar)
+    var, cvar = estimate_loss_tail((Decimal(str(loss)) for loss in losses), confidence)
+    # The exit spread is a monotonic affine transform of quote loss.
+    # VaR and expected shortfall transform directly, so no second sort is needed.
+    spread = Decimal(str(exit_spread_ratio))
+    return replace(
+        result, status="ok", var=var, cvar=cvar,
+        after_spread_var=spread + (1 - spread) * var,
+        after_spread_cvar=spread + (1 - spread) * cvar,
+        probability_of_loss_after_spread=float(np.mean(terminal_log_return < -np.log1p(-exit_spread_ratio))),
+    )
