@@ -25,6 +25,10 @@ Project `scamsheild-momotd` đã bật Email/Password và tạo database `(defau
 `asia-southeast1` (Singapore), với rules trong thư mục này đã được publish.
 Collection `UserAccount` xuất hiện khi đăng ký tài khoản đầu tiên.
 
+API dòng tiền dùng `GET/PUT/PATCH/DELETE /api/user/cashflow` với Bearer token của người dùng. PUT thay toàn bộ sáu trường, PATCH giữ các trường chưa được gửi và DELETE đặt PersonalCashflow về null. Khi chưa khởi tạo hồ sơ dòng tiền, PATCH cần đủ sáu trường.
+
+PATCH đọc phiên bản hiện tại và gửi `currentDocument.updateTime` tới Firestore. Nếu hồ sơ thay đổi trong lúc xử lý, Firestore từ chối ghi với `FAILED_PRECONDITION`, API trả HTTP 400. Bên gọi cần đọc lại hồ sơ rồi gửi cập nhật mới. Dữ liệu mới hơn được giữ nguyên. Tham khảo [Firestore Precondition](https://docs.cloud.google.com/firestore/docs/reference/rest/v1/Precondition).
+
 Gọi từ thư mục gốc dự án trong hàm async:
 
 ```python

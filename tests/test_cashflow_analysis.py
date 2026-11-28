@@ -124,3 +124,19 @@ class CashflowTests(unittest.TestCase):
                 self.assertTrue(result["cashflow_checked"])
                 if profile.income == 0:
                     self.assertEqual(result["suitability_status"], "BLOCKED")
+
+    def test_stock_api_accepts_zero_income_and_returns_nullable_runway(self):
+        from fastapi.testclient import TestClient
+        from backend.APIs.app import create_app
+
+        with TestClient(create_app()) as client:
+            response = client.post("/api/stock/step/suitability", json={
+                "symbol": "VCB",
+                "personal_cashflow": asdict(PersonalCashflow(0, 0, 0, 0, 0, 0)),
+                "intended_investment_vnd": 0,
+                "use_saved_cashflow": False,
+            })
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()["data"]
+        self.assertEqual(result["suitability_status"], "BLOCKED")
+        self.assertIsNone(result["cashflow_fit"]["post_investment_runway_months"])

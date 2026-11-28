@@ -317,13 +317,17 @@ class UserAccount:
                 merged = {**existing_cf, **updates}
 
             _, cashflow_value = self._serialize_cashflow(merged)
+            # Reject a stale snapshot if another request edits or clears the map.
+            update_time = existing_doc.get("updateTime")
+            if not update_time:
+                raise FirebaseError("Firestore response is missing the profile update time")
             document = await self._request(
                 client,
                 "PATCH",
                 f"{self.documents_url}/{uid}",
                 params=[
                     ("updateMask.fieldPaths", "PersonalCashflow"),
-                    ("currentDocument.exists", "true"),
+                    ("currentDocument.updateTime", update_time),
                 ],
                 headers={"Authorization": f"Bearer {token}"},
                 json={"fields": {"PersonalCashflow": cashflow_value}},
