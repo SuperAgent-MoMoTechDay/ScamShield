@@ -147,6 +147,9 @@ export function ScamDemo({ demoHeadingRef }: ScamDemoProps) {
                   Chạy hoàn toàn trên trình duyệt bằng dữ liệu mẫu, không tải
                   tệp lên máy chủ.
                 </span>
+                {activeScenario.id === "real-estate" && (
+                  <a className="btn btn-secondary" href="#ra-soat-bds">Rà soát hồ sơ của bạn</a>
+                )}
               </div>
             </div>
 

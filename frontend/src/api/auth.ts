@@ -52,7 +52,7 @@ export class AuthApiError extends Error {
 
 const SESSION_STORAGE_KEY = "scamsheild_auth_session";
 
-function getApiBaseUrl(): string {
+export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
   return configured ? configured.replace(/\/+$/, "") : "";
 }

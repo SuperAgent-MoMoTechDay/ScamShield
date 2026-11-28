@@ -1,0 +1,199 @@
+.estate-review {
+  background: var(--surface-blush);
+  border-block: 1px solid var(--border-pink);
+}
+
+.estate-form,
+.estate-card {
+  min-width: 0;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-card);
+  background: var(--surface-white);
+  overflow-wrap: anywhere;
+}
+
+.estate-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 14px;
+  max-width: 720px;
+}
+
+.estate-upload,
+.estate-opt-in,
+.estate-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.estate-upload {
+  min-height: 44px;
+  color: var(--plum-800);
+  cursor: pointer;
+}
+
+.estate-upload svg,
+.estate-error svg {
+  flex: none;
+}
+
+.estate-upload small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-700);
+}
+
+.estate-form input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  font: inherit;
+}
+
+.estate-form input::file-selector-button {
+  min-height: 44px;
+  margin-inline-end: 8px;
+  padding-inline: 12px;
+  border: 1px solid var(--border-pink);
+  border-radius: var(--radius-control);
+  background: var(--pink-tint);
+  color: var(--plum-900);
+  font: inherit;
+  cursor: pointer;
+}
+
+.estate-opt-in {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.estate-opt-in input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--pink-deep);
+}
+
+.estate-form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.estate-file-note,
+.estate-file-list,
+.estate-status,
+.estate-error {
+  margin: 0;
+  color: var(--ink-700);
+}
+
+.estate-file-list {
+  padding-inline-start: 1.35rem;
+}
+
+.estate-error {
+  color: var(--plum-800);
+}
+
+.estate-status:not(:empty) {
+  margin: 18px 0;
+}
+
+.estate-result {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.estate-card h3 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+.estate-card p,
+.estate-card blockquote {
+  margin: 0 0 8px;
+  color: var(--ink-700);
+}
+
+.estate-card a {
+  color: var(--pink-deep);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.estate-fields {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.estate-fields > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 8px;
+}
+
+.estate-fields dt {
+  color: var(--ink-700);
+}
+
+.estate-fields dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.estate-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.estate-verdict strong,
+.estate-evidence li > span {
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--pink-tint);
+  color: var(--plum-900);
+  font-size: 0.875rem;
+}
+
+.estate-evidence {
+  list-style: none;
+  padding: 0;
+}
+
+.estate-evidence li {
+  border-top: 1px solid var(--border-light);
+  padding-block: 12px;
+}
+
+.estate-evidence li > span {
+  display: inline-block;
+  margin: 0 0 5px 6px;
+}
+
+.estate-company a + a {
+  margin-inline-start: 8px;
+}
+
+.estate-checklist {
+  padding-inline-start: 1.35rem;
+}
+
+.estate-checklist li + li {
+  margin-top: 9px;
+}
+
+@media (max-width: 740px) {
+  .estate-result {
+    grid-template-columns: 1fr;
+  }
+}

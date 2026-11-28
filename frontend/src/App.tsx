@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { Hero } from "./components/Hero";
 import { ScamDemo } from "./components/ScamDemo";
+import { RealEstateReview } from "./components/RealEstateReview";
 import { HowItWorks } from "./components/HowItWorks";
 import { PersonalFinance } from "./components/PersonalFinance";
 import { ControlAndLimits } from "./components/ControlAndLimits";
@@ -228,6 +229,7 @@ export function App() {
       <main id="main-content">
         <Hero onJumpToDemo={handleJumpToDemo} />
         <ScamDemo demoHeadingRef={demoHeadingRef} />
+        <RealEstateReview />
         <HowItWorks />
         <PersonalFinance
           session={session}
