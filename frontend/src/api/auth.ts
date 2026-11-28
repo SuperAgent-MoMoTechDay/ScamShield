@@ -88,13 +88,20 @@ export function mapAuthErrorToVietnamese(
     case "USER_DISABLED":
       return "Tài khoản này hiện đang bị tạm khóa.";
     case "PERMISSION_DENIED":
-      return "Không có quyền truy cập vào dữ liệu tài khoản.";
+      return "Firebase từ chối quyền ghi dữ liệu (PERMISSION_DENIED). Vui lòng publish lại firestore.rules (có quyền allow update cho UserAccount) trên Firebase Console.";
     case "TOO_MANY_ATTEMPTS_TRY_LATER":
+    case "RESOURCE_EXHAUSTED":
       return "Bạn đã thử quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.";
+    case "UNAUTHENTICATED":
     case "INVALID_ID_TOKEN":
     case "INVALID_REFRESH_TOKEN":
     case "TOKEN_EXPIRED":
       return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+    case "INVALID_ARGUMENT":
+    case "FAILED_PRECONDITION":
+      return "Dữ liệu gửi lên Firebase chưa hợp lệ. Vui lòng kiểm tra lại các trường đã nhập.";
+    case "NOT_FOUND":
+      return "Không tìm thấy hồ sơ tài khoản trên Firebase.";
     default:
       break;
   }
@@ -103,13 +110,28 @@ export function mapAuthErrorToVietnamese(
     return "Thông tin nhập chưa hợp lệ. Vui lòng kiểm tra lại các trường bắt buộc.";
   }
   if (status === 401) {
+    if (
+      normalized.toLowerCase().includes("bearer") ||
+      normalized.toLowerCase().includes("token") ||
+      normalized.toLowerCase().includes("unauthenticated")
+    ) {
+      return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+    }
     return "Email hoặc mật khẩu chưa chính xác.";
+  }
+  if (status === 403) {
+    return "Firebase từ chối quyền truy cập hoặc cập nhật dữ liệu (403). Vui lòng kiểm tra Firestore Rules trên Firebase Console.";
   }
   if (status === 409) {
     return "Email này đã được đăng ký trước đó.";
   }
-  if (status === 502 || status === 503) {
-    return "Dịch vụ xác thực đang tạm gián đoạn. Vui lòng thử lại sau.";
+  if (status === 503) {
+    return "Không thể kết nối tới dịch vụ Firebase lúc này. Vui lòng thử lại sau.";
+  }
+  if (status === 502) {
+    return normalized
+      ? `Firebase trả về lỗi: ${normalized}`
+      : "Dịch vụ Firebase phản hồi lỗi không mong đợi. Vui lòng kiểm tra log backend.";
   }
   if (status >= 500) {
     return "Máy chủ gặp sự cố khi xử lý yêu cầu. Vui lòng kiểm tra cấu hình backend.";
@@ -138,7 +160,7 @@ async function parseErrorDetail(response: Response): Promise<string> {
   return response.statusText || "Request failed";
 }
 
-async function requestJson<T>(
+export async function requestJson<T>(
   path: string,
   init: RequestInit
 ): Promise<T> {
