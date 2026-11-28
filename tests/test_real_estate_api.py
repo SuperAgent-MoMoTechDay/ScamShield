@@ -1,14 +1,16 @@
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pymupdf
+import httpx
 from fastapi.testclient import TestClient
 
 from backend.APIs.app import create_app
 from backend.document_extractor.pipeline.real_estate_pipeline_llm import normalize_real_estate_summary
 from backend.real_estate.search import RealEstateSearchError
-from backend.real_estate.verification import VerifiedPlanningSource
+from backend.real_estate.verification import PlanningClaim, VerifiedPlanningSource, verify_planning_sources
 
 
 REFERENCE = {"decision_number": "123/QĐ-UBND", "issue_date": "2025-01-15", "project_name": "Khu dân cư A"}
@@ -101,3 +103,30 @@ class RealEstateApiTests(unittest.TestCase):
         verify.assert_not_called()
         self.assertEqual(response.json()["planning"]["status"], "sources_found")
         self.assertFalse(response.json()["planning"]["sources"][0]["decision_reference_matched"])
+
+    def test_png_file_is_accepted(self):
+        with pymupdf.open(stream=sample_pdf(1), filetype="pdf") as document:
+            png = document[0].get_pixmap().tobytes("png")
+        with patch("backend.APIs.real_estate_router.get_document_analyzer", return_value=self.analyzer):
+            response = self.client.post(
+                "/api/real-estate/analyze",
+                files=[("files", ("certificate.png", png, "image/png"))],
+                data={"include_web": "false"},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["page_count"], 1)
+
+
+class OfficialPlanningSourceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_checks_text_in_an_official_pdf(self):
+        with pymupdf.open() as document:
+            document.new_page().insert_text((40, 40), "123/QD-UBND - Du an A - 15/01/2025")
+            pdf = document.tobytes()
+        transport = httpx.MockTransport(lambda _: httpx.Response(
+            200, content=pdf, headers={"Content-Type": "application/pdf"},
+        ))
+        search = {"query": "Du an A", "results": [SOURCE]}
+        claim = PlanningClaim("123/QD-UBND", date(2025, 1, 15), "Du an A")
+        self.assertEqual(await verify_planning_sources(search, claim, transport=transport), [
+            VerifiedPlanningSource(SOURCE["url"], claim),
+        ])
