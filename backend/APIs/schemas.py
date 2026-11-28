@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -281,3 +281,37 @@ class VentureMemoRequest(BaseModel):
         if self.analysis_result is None and self.analyze_request is None:
             raise ValueError("Either 'analysis_result' or 'analyze_request' must be provided")
         return self
+
+
+FraudContractType = Literal["investment_contract", "employment_contract", "rental_contract"]
+FraudDocumentType = Literal[
+    "real_estate",
+    "investment_contract",
+    "employment_contract",
+    "rental_contract",
+]
+
+
+class FraudContractTextRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    contract_type: FraudContractType
+    contract_text: str = Field(min_length=1, max_length=200_000)
+    include_web: bool = True
+
+    @field_validator("contract_text")
+    @classmethod
+    def validate_contract_text(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("contract_text must not be empty")
+        return stripped
+
+
+class FraudEvaluateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document: dict[str, Any]
+    document_type: FraudDocumentType | None = None
+    include_web: bool = False
+    company_verification: dict[str, Any] | None = None

@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database_router import auth_router, market_router, user_router
+from .fraud_router import fraud_router
 from .gold_router import gold_router
 from .real_estate_router import real_estate_router
 from .stock_router import stock_router
@@ -37,6 +38,7 @@ def create_app() -> FastAPI:
     app.include_router(gold_router)
     app.include_router(real_estate_router)
     app.include_router(venture_router)
+    app.include_router(fraud_router)
 
     @app.get("/health", tags=["Health"])
     async def health() -> dict[str, str]:
