@@ -239,7 +239,7 @@ def _evaluate_cashflow_rules(
         )
 
     # --- CF-02 (HIGH): Gánh nặng trả nợ cao (DTI >= 40%) nhưng chọn mã biến động/rủi ro cao ---
-    if health.debt_to_income_ratio >= 0.40 and (risk_tier == "HIGH" or stability_score < 50.0):
+    if health.debt_to_income_ratio is not None and health.debt_to_income_ratio >= 0.40 and (risk_tier == "HIGH" or stability_score < 50.0):
         rules.append(
             TriggeredRule(
                 rule_id="CF-02",
@@ -259,7 +259,7 @@ def _evaluate_cashflow_rules(
         )
 
     # --- CF-03 (HIGH): Xâm phạm mốc sinh tồn tối thiểu < 3 tháng chi thiết yếu + trả nợ ---
-    if impact.emergency_runway_months < 3.0 and intended > 0:
+    if impact.emergency_runway_months is not None and impact.emergency_runway_months < 3.0 and intended > 0:
         rules.append(
             TriggeredRule(
                 rule_id="CF-03",
@@ -277,7 +277,7 @@ def _evaluate_cashflow_rules(
             )
         )
     # --- CF-04 (HIGH/MEDIUM): Quỹ dự phòng mỏng (3 .. < target) ---
-    elif impact.emergency_runway_months < minimum_reserve_months and intended > 0:
+    elif impact.emergency_runway_months is not None and impact.emergency_runway_months < minimum_reserve_months and intended > 0:
         risky_for_thin_buffer = stability_score < 45.0 or overall_score < 55.0 or has_high_stock_flag
         severity = "high" if risky_for_thin_buffer else "medium"
         if risky_for_thin_buffer:
@@ -312,7 +312,9 @@ def _evaluate_cashflow_rules(
     # --- CF-05 (MEDIUM): Rủi ro tập trung quá mức vào 1 cổ phiếu duy nhất ---
     is_top_tier_bluechip = overall_score >= 68.0 and stability_score >= 55.0 and not has_high_stock_flag
     exceeds_half_surplus = rec.suggested_max_investment > 0 and intended > 0.50 * rec.suggested_max_investment
-    large_or_heavy_single_bet = intended >= 50_000_000 or impact.liquidity_allocation_ratio >= 0.35
+    large_or_heavy_single_bet = intended >= 50_000_000 or (
+        impact.liquidity_allocation_ratio is not None and impact.liquidity_allocation_ratio >= 0.35
+    )
     if intended > 0 and exceeds_half_surplus and (not is_top_tier_bluechip or large_or_heavy_single_bet):
         pct_of_investable = (intended / rec.suggested_max_investment) * 100.0
         rules.append(
@@ -336,18 +338,26 @@ def _evaluate_cashflow_rules(
     cvar_loss_vnd = stock_stress.get("conservative_monthly_cvar_loss_vnd")
     if intended > 0 and cvar_loss_vnd is not None and cvar_loss_vnd > 0:
         surplus_months_wiped = (cvar_loss_vnd / health.monthly_surplus) if health.monthly_surplus > 0 else None
-        liquidity_hit_ratio = cvar_loss_vnd / cashflow.liquidity
+        liquidity_hit_ratio = cvar_loss_vnd / cashflow.liquidity if cashflow.liquidity > 0 else None
         double_shock_breach = (
             stress.stressed_monthly_surplus < 0
+            and stress.deficit_runway_months is not None
             and stress.deficit_runway_months < minimum_reserve_months
             and (surplus_months_wiped is None or surplus_months_wiped >= 1.0)
         )
-        severe_liquidity_hit = liquidity_hit_ratio >= 0.15
+        severe_liquidity_hit = liquidity_hit_ratio is not None and liquidity_hit_ratio >= 0.15
         if double_shock_breach or severe_liquidity_hit:
-            if surplus_months_wiped is not None:
+            if liquidity_hit_ratio is None:
+                loss_context = "trong khi không có thanh khoản sẵn có để bù lỗ"
+            elif surplus_months_wiped is not None:
                 loss_context = f"tương đương {surplus_months_wiped:.1f} tháng tiết kiệm ròng ({liquidity_hit_ratio * 100:.1f}% tổng thanh khoản)"
             else:
                 loss_context = f"chiếm {liquidity_hit_ratio * 100:.1f}% tổng thanh khoản sẵn có"
+            deficit_context = (
+                f"quỹ thanh khoản còn lại chỉ gồng thâm hụt được {stress.deficit_runway_months:.1f} tháng."
+                if stress.deficit_runway_months is not None
+                else "dòng tiền sau stress vẫn không âm, nhưng mức lỗ có thể ảnh hưởng lớn đến thanh khoản."
+            )
             rules.append(
                 TriggeredRule(
                     rule_id="CF-06",
@@ -357,7 +367,7 @@ def _evaluate_cashflow_rules(
                         f"Trong 5% kịch bản tháng xấu nhất (Conservative CVaR 95%), khoản {_fmt_vnd(intended)} vào {symbol} "
                         f"có thể tạm lỗ ~{_fmt_vnd(cvar_loss_vnd)} ({loss_context}). "
                         f"Nếu đồng thời thu nhập giảm {stress.income_drop_pct:.0f}% và chi phí tăng {stress.expense_increase_pct:.0f}%, "
-                        f"quỹ thanh khoản còn lại chỉ gồng thâm hụt được {stress.deficit_runway_months:.1f} tháng."
+                        f"{deficit_context}"
                     ),
                     evidence_fields=[
                         "stress_test_vnd.conservative_monthly_cvar_loss_vnd",
@@ -474,9 +484,13 @@ def _build_guidance_and_actions(
     else:
         if cashflow_checked:
             runway = cf_analysis.investment_impact.emergency_runway_months
+            reserve_context = (
+                f"giữ lại quỹ dự phòng {runway:.1f} tháng"
+                if runway is not None else "chưa ghi nhận chi thiết yếu hoặc trả nợ để tính số tháng dự phòng"
+            )
             guidance = (
                 f"Khoản đầu tư {_fmt_vnd(intended_investment_vnd)} vào {symbol} PHÙ HỢP với sức chịu tải ví tiền "
-                f"(giữ lại quỹ dự phòng {runway:.1f} tháng) và mã không kích hoạt cờ rủi ro nào."
+                f"({reserve_context}) và mã không kích hoạt cờ rủi ro nào."
             )
         else:
             guidance = (
@@ -589,7 +603,8 @@ def assess_stock_suitability_from_records(
         if cvar_loss is not None:
             if cf_analysis.financial_health.monthly_surplus > 0:
                 cvar_loss_in_surplus_months = round(cvar_loss / cf_analysis.financial_health.monthly_surplus, 2)
-            cvar_loss_pct_of_liquidity = round((cvar_loss / cf_obj.liquidity) * 100.0, 2)
+            if cf_obj.liquidity > 0:
+                cvar_loss_pct_of_liquidity = round((cvar_loss / cf_obj.liquidity) * 100.0, 2)
 
         cf_snapshot = {
             **asdict(cf_analysis),
@@ -651,7 +666,7 @@ def assess_stock_suitability_from_records(
             "historical_worst_drawdown_vnd": stock_stress.get("historical_worst_1y_drawdown_loss_vnd"),
             "post_investment_runway_months": (
                 round(cf_analysis.investment_impact.emergency_runway_months, 2)
-                if cf_analysis is not None
+                if cf_analysis is not None and cf_analysis.investment_impact.emergency_runway_months is not None
                 else None
             ),
             "cvar_loss_in_surplus_months": cvar_loss_in_surplus_months,

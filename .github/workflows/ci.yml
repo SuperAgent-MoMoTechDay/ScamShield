@@ -51,6 +51,12 @@ jobs:
       - name: Test Firebase registration and login
         run: python -m unittest discover -s tests -p 'test_user_account.py' -v
 
+      - name: Test cashflow calculations and Stock integration
+        run: python -m unittest discover -s tests -p 'test_cashflow_analysis.py' -v
+
+      - name: Test database API contracts
+        run: python -m unittest discover -s tests -p 'test_database_apis.py' -v
+
       - name: Test daily stock and gold cache
         run: python -m unittest discover -s tests -p 'test_market_info.py' -v
 
