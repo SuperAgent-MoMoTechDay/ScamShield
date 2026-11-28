@@ -40,10 +40,19 @@ class UserAccount:
         except httpx.RequestError:
             # Do not propagate request URLs containing the Firebase API key.
             raise FirebaseError("Firebase request failed; check connectivity") from None
-        data = response.json()
+        try:
+            data = response.json()
+        except ValueError:
+            data = {}
         if response.is_error:
-            error = data.get("error", {})
-            raise FirebaseError(error.get("message", "Firebase request failed"))
+            error = data.get("error", {}) if isinstance(data, dict) else {}
+            error_status = str(error.get("status") or "").strip()
+            error_message = str(error.get("message") or "").strip()
+            if error_status and error_message and not error_message.startswith(error_status):
+                raise FirebaseError(f"{error_status}: {error_message}")
+            raise FirebaseError(
+                error_message or error_status or f"HTTP_{response.status_code}: Firebase request failed"
+            )
         return data
 
     async def _authenticate(self, client: httpx.AsyncClient, action: str, payload: dict) -> dict:
@@ -75,10 +84,10 @@ class UserAccount:
             personal_cashflow = PersonalCashflow(**personal_cashflow)
         cashflow = asdict(personal_cashflow)
         if any(
-            type(value) not in (int, float) or not math.isfinite(value)
+            type(value) not in (int, float) or not math.isfinite(value) or value < 0
             for value in cashflow.values()
         ):
-            raise ValueError("PersonalCashflow fields must be finite numbers")
+            raise ValueError("PersonalCashflow fields must be finite, non-negative numbers")
         return cashflow, {
             "mapValue": {
                 "fields": {key: {"doubleValue": value} for key, value in cashflow.items()}
@@ -89,10 +98,11 @@ class UserAccount:
     def _parse_account(document: dict) -> dict:
         fields = document["fields"]
         cashflow = None
-        if "mapValue" in fields["PersonalCashflow"]:
+        cf_field = fields.get("PersonalCashflow") or {}
+        if "mapValue" in cf_field and "fields" in cf_field["mapValue"]:
             cashflow = {
                 key: float(next(iter(value.values())))
-                for key, value in fields["PersonalCashflow"]["mapValue"]["fields"].items()
+                for key, value in cf_field["mapValue"]["fields"].items()
             }
         return {
             "Name": fields["Name"]["stringValue"],
@@ -257,3 +267,65 @@ class UserAccount:
         personal_cashflow: PersonalCashflow | dict | None,
     ) -> dict:
         return await self.update_profile(id_token, personal_cashflow=personal_cashflow)
+
+    async def get_personal_cashflow(self, id_token: str) -> dict:
+        profile = await self.get_profile(id_token)
+        return {
+            "uid": profile["uid"],
+            "personal_cashflow": profile["account"]["PersonalCashflow"],
+        }
+
+    async def patch_personal_cashflow(
+        self,
+        id_token: str,
+        updates: dict,
+    ) -> dict:
+        token = id_token.strip()
+        if not token:
+            raise ValueError("ID token must not be empty")
+        if not isinstance(updates, dict) or not updates:
+            raise ValueError("At least one PersonalCashflow field must be provided")
+
+        allowed_fields = set(PersonalCashflow.__dataclass_fields__.keys())
+        unknown = set(updates.keys()) - allowed_fields
+        if unknown:
+            raise ValueError(f"Unknown PersonalCashflow fields: {', '.join(sorted(unknown))}")
+
+        for key, value in updates.items():
+            if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+                raise ValueError(f"PersonalCashflow field '{key}' must be a finite, non-negative number")
+
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            uid = await self._lookup_uid(client, token)
+            existing_doc = await self._request(
+                client,
+                "GET",
+                f"{self.documents_url}/{uid}",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            existing_account = self._parse_account(existing_doc)
+            existing_cf = existing_account["PersonalCashflow"]
+            if existing_cf is None:
+                missing = allowed_fields - set(updates.keys())
+                if missing:
+                    raise ValueError(
+                        "PersonalCashflow is not initialized yet; provide all 6 fields: "
+                        + ", ".join(sorted(missing))
+                    )
+                merged = dict(updates)
+            else:
+                merged = {**existing_cf, **updates}
+
+            _, cashflow_value = self._serialize_cashflow(merged)
+            document = await self._request(
+                client,
+                "PATCH",
+                f"{self.documents_url}/{uid}",
+                params=[
+                    ("updateMask.fieldPaths", "PersonalCashflow"),
+                    ("currentDocument.exists", "true"),
+                ],
+                headers={"Authorization": f"Bearer {token}"},
+                json={"fields": {"PersonalCashflow": cashflow_value}},
+            )
+        return {"uid": uid, "account": self._parse_account(document)}

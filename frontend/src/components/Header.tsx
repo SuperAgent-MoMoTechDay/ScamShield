@@ -1,15 +1,30 @@
 import { useEffect, useRef, useState } from "react";
-import { List, SignOut, UserCircle, X } from "@phosphor-icons/react";
+import {
+  ArrowRight,
+  List,
+  SignOut,
+  SlidersHorizontal,
+  UserCircle,
+  X,
+} from "@phosphor-icons/react";
 import { NAV_LINKS } from "../data/content";
 import type { AuthSession } from "../api/auth";
 
 interface HeaderProps {
   session: AuthSession | null;
   onOpenAuth: (mode?: "login" | "register") => void;
+  onOpenWorkspace: () => void;
+  onOpenCashflowModal: () => void;
   onLogout: () => void;
 }
 
-export function Header({ session, onOpenAuth, onLogout }: HeaderProps) {
+export function Header({
+  session,
+  onOpenAuth,
+  onOpenWorkspace,
+  onOpenCashflowModal,
+  onLogout,
+}: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -92,10 +107,24 @@ export function Header({ session, onOpenAuth, onLogout }: HeaderProps) {
     };
   }, [menuOpen]);
 
+  const handleMobileWorkspaceClick = () => {
+    setMenuOpen(false);
+    requestAnimationFrame(() => {
+      onOpenWorkspace();
+    });
+  };
+
   const handleMobileAuthClick = () => {
     setMenuOpen(false);
     requestAnimationFrame(() => {
       onOpenAuth("login");
+    });
+  };
+
+  const handleMobileCashflowClick = () => {
+    setMenuOpen(false);
+    requestAnimationFrame(() => {
+      onOpenCashflowModal();
     });
   };
 
@@ -130,17 +159,38 @@ export function Header({ session, onOpenAuth, onLogout }: HeaderProps) {
         </nav>
 
         <div className="header-actions">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm header-cta"
+            onClick={onOpenWorkspace}
+          >
+            <span>Sử dụng ngay</span>
+            <ArrowRight
+              size={15}
+              weight="bold"
+              className="btn-icon-shift"
+              aria-hidden="true"
+            />
+          </button>
+
           {session ? (
             <div ref={accountMenuRef} className="header-account-wrap">
               <button
                 type="button"
-                className="btn btn-sm header-user-btn"
+                className="header-account-btn is-authenticated"
+                aria-label={`Tài khoản ${session.account.Name}`}
+                title={`${session.account.Name} (${session.account.Email})`}
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
                 onClick={() => setAccountMenuOpen((prev) => !prev)}
               >
-                <UserCircle size={19} weight="fill" aria-hidden="true" />
-                <span className="header-user-name">{session.account.Name}</span>
+                <UserCircle size={20} weight="fill" aria-hidden="true" />
+                <span
+                  className={`header-account-dot ${
+                    session.account.PersonalCashflow ? "is-saved" : "is-pending"
+                  }`}
+                  aria-hidden="true"
+                />
               </button>
 
               {accountMenuOpen && (
@@ -163,28 +213,53 @@ export function Header({ session, onOpenAuth, onLogout }: HeaderProps) {
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="account-logout-btn"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      onLogout();
-                    }}
-                  >
-                    <SignOut size={17} weight="bold" aria-hidden="true" />
-                    <span>Đăng xuất</span>
-                  </button>
+                  <div className="account-popover-actions">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="account-menu-item account-menu-item-primary"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        onOpenCashflowModal();
+                      }}
+                    >
+                      <SlidersHorizontal
+                        size={17}
+                        weight="bold"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {session.account.PersonalCashflow
+                          ? "Thay đổi hồ sơ dòng tiền"
+                          : "Thiết lập hồ sơ dòng tiền"}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="account-logout-btn"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        onLogout();
+                      }}
+                    >
+                      <SignOut size={17} weight="bold" aria-hidden="true" />
+                      <span>Đăng xuất</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
           ) : (
             <button
               type="button"
-              className="btn btn-primary btn-sm header-cta"
+              className="header-account-btn"
+              aria-label="Đăng nhập tài khoản"
+              title="Tài khoản / Đăng nhập"
               onClick={() => onOpenAuth("login")}
             >
-              Đăng nhập
+              <UserCircle size={20} weight="regular" aria-hidden="true" />
             </button>
           )}
 
@@ -250,12 +325,37 @@ export function Header({ session, onOpenAuth, onLogout }: HeaderProps) {
             </nav>
 
             <div className="mobile-drawer-footer">
+              <button
+                type="button"
+                className="btn btn-primary btn-full"
+                onClick={handleMobileWorkspaceClick}
+              >
+                <span>Sử dụng ngay</span>
+                <ArrowRight size={17} weight="bold" aria-hidden="true" />
+              </button>
+
               {session ? (
                 <div className="mobile-account-box">
                   <div className="mobile-account-info">
                     <strong>{session.account.Name}</strong>
                     <span>{session.account.Email}</span>
                   </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-full"
+                    onClick={handleMobileCashflowClick}
+                  >
+                    <SlidersHorizontal
+                      size={17}
+                      weight="bold"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {session.account.PersonalCashflow
+                        ? "Thay đổi hồ sơ dòng tiền"
+                        : "Thiết lập hồ sơ dòng tiền"}
+                    </span>
+                  </button>
                   <button
                     type="button"
                     className="btn btn-secondary btn-full"
@@ -268,10 +368,11 @@ export function Header({ session, onOpenAuth, onLogout }: HeaderProps) {
               ) : (
                 <button
                   type="button"
-                  className="btn btn-primary btn-full"
+                  className="btn btn-secondary btn-full"
                   onClick={handleMobileAuthClick}
                 >
-                  Đăng nhập
+                  <UserCircle size={18} weight="regular" aria-hidden="true" />
+                  <span>Đăng nhập</span>
                 </button>
               )}
             </div>

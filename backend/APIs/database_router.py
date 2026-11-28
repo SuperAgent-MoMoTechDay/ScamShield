@@ -1,3 +1,4 @@
+import logging
 from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -9,14 +10,18 @@ from .schemas import (
     AuthSessionResponse,
     GoldInfoResponse,
     LoginRequest,
+    PersonalCashflowPatchRequest,
     PersonalCashflowSchema,
     RefreshTokenRequest,
     RegisterRequest,
     StockInfoRequest,
     StockInfoResponse,
     UpdateProfileRequest,
+    UserCashflowResponse,
     UserProfileResponse,
 )
+
+logger = logging.getLogger(__name__)
 
 auth_router = APIRouter(prefix="/api/auth", tags=["Auth"])
 user_router = APIRouter(prefix="/api/user", tags=["User"])
@@ -34,6 +39,7 @@ _FIREBASE_STATUS_BY_CODE = {
     "INVALID_ID_TOKEN": status.HTTP_401_UNAUTHORIZED,
     "INVALID_REFRESH_TOKEN": status.HTTP_401_UNAUTHORIZED,
     "TOKEN_EXPIRED": status.HTTP_401_UNAUTHORIZED,
+    "UNAUTHENTICATED": status.HTTP_401_UNAUTHORIZED,
     "USER_DISABLED": status.HTTP_403_FORBIDDEN,
     "PERMISSION_DENIED": status.HTTP_403_FORBIDDEN,
     "INVALID_EMAIL": status.HTTP_400_BAD_REQUEST,
@@ -43,9 +49,13 @@ _FIREBASE_STATUS_BY_CODE = {
     "INVALID_GRANT_TYPE": status.HTTP_400_BAD_REQUEST,
     "WEAK_PASSWORD": status.HTTP_400_BAD_REQUEST,
     "OPERATION_NOT_ALLOWED": status.HTTP_400_BAD_REQUEST,
+    "INVALID_ARGUMENT": status.HTTP_400_BAD_REQUEST,
+    "FAILED_PRECONDITION": status.HTTP_400_BAD_REQUEST,
     "NOT_FOUND": status.HTTP_404_NOT_FOUND,
     "TOO_MANY_ATTEMPTS_TRY_LATER": status.HTTP_429_TOO_MANY_REQUESTS,
+    "RESOURCE_EXHAUSTED": status.HTTP_429_TOO_MANY_REQUESTS,
     "UNAVAILABLE": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "DEADLINE_EXCEEDED": status.HTTP_504_GATEWAY_TIMEOUT,
 }
 
 
@@ -53,9 +63,14 @@ def _firebase_http_exception(exc: FirebaseError) -> HTTPException:
     message = str(exc)
     code = message.split(":", 1)[0].strip().split(" ", 1)[0].strip()
     if code in _FIREBASE_STATUS_BY_CODE:
-        return HTTPException(status_code=_FIREBASE_STATUS_BY_CODE[code], detail=message)
+        http_status = _FIREBASE_STATUS_BY_CODE[code]
+        if http_status >= 403:
+            logger.warning("Firebase error (%s -> %s): %s", code, http_status, message)
+        return HTTPException(status_code=http_status, detail=message)
     if "connectivity" in message.lower():
+        logger.warning("Firebase connectivity error: %s", message)
         return HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=message)
+    logger.error("Unmapped Firebase error (-> 502): %s", message)
     return HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=message)
 
 
@@ -214,6 +229,20 @@ async def update_user_profile(
     return UserProfileResponse.model_validate(profile)
 
 
+@user_router.get("/cashflow", response_model=UserCashflowResponse)
+async def get_user_cashflow(
+    id_token: str = Depends(get_bearer_token),
+    accounts: UserAccount = Depends(get_user_account),
+) -> UserCashflowResponse:
+    try:
+        data = await accounts.get_personal_cashflow(id_token)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from None
+    except FirebaseError as exc:
+        raise _firebase_http_exception(exc) from None
+    return UserCashflowResponse.model_validate(data)
+
+
 @user_router.put("/cashflow", response_model=UserProfileResponse)
 async def upsert_user_cashflow(
     payload: PersonalCashflowSchema,
@@ -222,6 +251,22 @@ async def upsert_user_cashflow(
 ) -> UserProfileResponse:
     try:
         profile = await accounts.update_personal_cashflow(id_token, payload.model_dump())
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
+    except FirebaseError as exc:
+        raise _firebase_http_exception(exc) from None
+    return UserProfileResponse.model_validate(profile)
+
+
+@user_router.patch("/cashflow", response_model=UserProfileResponse)
+async def patch_user_cashflow(
+    payload: PersonalCashflowPatchRequest,
+    id_token: str = Depends(get_bearer_token),
+    accounts: UserAccount = Depends(get_user_account),
+) -> UserProfileResponse:
+    updates = payload.model_dump(exclude_unset=True)
+    try:
+        profile = await accounts.patch_personal_cashflow(id_token, updates)
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
     except FirebaseError as exc:
