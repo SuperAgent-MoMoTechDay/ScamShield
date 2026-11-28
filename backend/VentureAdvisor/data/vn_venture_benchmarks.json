@@ -1,0 +1,484 @@
+{
+  "metadata": {
+    "version": "2026.1",
+    "currency": "VND",
+    "market": "Vietnam Student Micro-Ventures (2025-2026)",
+    "notes": "Biểu phí sàn TMĐT và phân phối P10/P50/P90 chuẩn hóa phục vụ mô phỏng Monte Carlo định lượng."
+  },
+  "default_by_archetype": {
+    "INVENTORY_RESALE": "fashion_tiktok_shopee",
+    "MICRO_OFFLINE_FNB": "takeaway_coffee_tea_cart",
+    "CREATOR_AFFILIATE": "tiktok_shopee_affiliate",
+    "PASSIVE_POOL_CRYPTO": "friends_family_shop_equity",
+    "TOOL_SKILL_INVEST": "freelance_gear_equipment"
+  },
+  "benchmarks": {
+    "fashion_tiktok_shopee": {
+      "sub_category_id": "fashion_tiktok_shopee",
+      "archetype": "INVENTORY_RESALE",
+      "sub_category_label": "Thời trang phổ thông trên TikTok Shop / Shopee",
+      "lifecycle_status": "RED_OCEAN_SATURATED",
+      "crowding_score": 84,
+      "min_viable_capex_vnd": 8000000,
+      "benchmark_ranges": {
+        "platform_fee_pct": 14.0,
+        "affiliate_ads_take_rate_pct": 12.0,
+        "return_and_fail_rate_pct_p10": 5.0,
+        "return_and_fail_rate_pct_p50": 10.0,
+        "return_and_fail_rate_pct_p90": 18.0,
+        "return_shipping_cost_vnd": 22000,
+        "dead_stock_ratio_pct_p10": 8.0,
+        "dead_stock_ratio_pct_p50": 20.0,
+        "dead_stock_ratio_pct_p90": 38.0,
+        "dead_stock_liquidation_recovery_pct": 45.0,
+        "unit_cost_p50_vnd": 70000,
+        "market_price_p10_vnd": 69000,
+        "market_price_p50_vnd": 115000,
+        "market_price_p90_vnd": 189000,
+        "expected_monthly_units_p10": 15,
+        "expected_monthly_units_p50": 45,
+        "expected_monthly_units_p90": 110
+      },
+      "market_notes": [
+        "Cạnh tranh trực diện với các xưởng may gia công livestream bán lẻ ở vùng giá 69k–115k.",
+        "Tổng phí cố định, phí thanh toán và Freeship Xtra trên Shopee/TikTok Shop năm 2025–2026 thường chiếm 12%–16% doanh thu chưa gồm hoa hồng Affiliate/Ads.",
+        "Ngành thời trang có tỷ lệ hoàn đơn cao (8%–18%) do lệch size và tồn kho lẻ size khó thanh lý."
+      ],
+      "field_check_templates": [
+        "Bước 1 (0 ₫ tồn kho - 7 ngày): Đăng ký TikTok Affiliate gắn giỏ hàng của 3 shop đang bán đúng mẫu sản phẩm mục tiêu để đo khả năng làm content ra đơn trước khi tự nhập hàng.",
+        "Bước 2 (Khảo sát nguồn sỉ): Báo giá tối thiểu 3 kho sỉ/xưởng khác nhau và tính thử giá vốn đã cộng phí vận chuyển nội địa + bao bì.",
+        "Bước 3 (Test lô siêu nhỏ): Chỉ nhập tối đa 10–20 sản phẩm ở 1–2 màu và size phổ biến nhất sau khi kiểm chứng có nhu cầu thật."
+      ]
+    },
+    "cosmetics_skincare_resale": {
+      "sub_category_id": "cosmetics_skincare_resale",
+      "archetype": "INVENTORY_RESALE",
+      "sub_category_label": "Mỹ phẩm & Chăm sóc da bán lẻ online / xách tay",
+      "lifecycle_status": "RED_OCEAN_SATURATED",
+      "crowding_score": 86,
+      "min_viable_capex_vnd": 10000000,
+      "benchmark_ranges": {
+        "platform_fee_pct": 14.5,
+        "affiliate_ads_take_rate_pct": 13.0,
+        "return_and_fail_rate_pct_p10": 3.0,
+        "return_and_fail_rate_pct_p50": 7.0,
+        "return_and_fail_rate_pct_p90": 13.0,
+        "return_shipping_cost_vnd": 20000,
+        "dead_stock_ratio_pct_p10": 6.0,
+        "dead_stock_ratio_pct_p50": 18.0,
+        "dead_stock_ratio_pct_p90": 35.0,
+        "dead_stock_liquidation_recovery_pct": 35.0,
+        "unit_cost_p50_vnd": 120000,
+        "market_price_p10_vnd": 135000,
+        "market_price_p50_vnd": 185000,
+        "market_price_p90_vnd": 290000,
+        "expected_monthly_units_p10": 12,
+        "expected_monthly_units_p50": 35,
+        "expected_monthly_units_p90": 85
+      },
+      "market_notes": [
+        "Shop Mall chính hãng thường xuyên tung voucher giảm sâu khiến người bán nhỏ lẻ khó cạnh tranh về giá và niềm tin chính hãng.",
+        "Rủi ro cận hạn sử dụng (date ngắn), hàng giả từ nguồn sỉ trôi nổi và yêu cầu giấy tờ chứng minh nguồn gốc khi bán trên sàn TMĐT.",
+        "Tỷ lệ khách mua lại cao nhưng chi phí xây dựng uy tín ban đầu tốn nhiều thời gian."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Kiểm chứng pháp lý & nguồn hàng): Chỉ chọn nguồn có hóa đơn/chứng từ rõ ràng; tuyệt đối không ôm gói theo cấp bậc đại lý.",
+        "Bước 2 (Pre-order gom đơn 7 ngày): Nhận gom order từ bạn bè/nhóm KTX trước khi xuất tiền nhập lô để kiểm chứng đúng sản phẩm có nhu cầu.",
+        "Bước 3 (So giá sau voucher Mall): Kiểm tra giá thực khách trả trên gian hàng Mall vào ngày sale đôi để chắc chắn giá bán của mình không bị đắt hơn."
+      ]
+    },
+    "secondhand_vintage_thrift": {
+      "sub_category_id": "secondhand_vintage_thrift",
+      "archetype": "INVENTORY_RESALE",
+      "sub_category_label": "Đồ 2hand / Quần áo si / Phụ kiện vintage",
+      "lifecycle_status": "COMPETITIVE_MATURE",
+      "crowding_score": 72,
+      "min_viable_capex_vnd": 4000000,
+      "benchmark_ranges": {
+        "platform_fee_pct": 9.0,
+        "affiliate_ads_take_rate_pct": 8.0,
+        "return_and_fail_rate_pct_p10": 3.0,
+        "return_and_fail_rate_pct_p50": 6.5,
+        "return_and_fail_rate_pct_p90": 12.0,
+        "return_shipping_cost_vnd": 22000,
+        "dead_stock_ratio_pct_p10": 15.0,
+        "dead_stock_ratio_pct_p50": 30.0,
+        "dead_stock_ratio_pct_p90": 50.0,
+        "dead_stock_liquidation_recovery_pct": 25.0,
+        "unit_cost_p50_vnd": 45000,
+        "market_price_p10_vnd": 65000,
+        "market_price_p50_vnd": 110000,
+        "market_price_p90_vnd": 220000,
+        "expected_monthly_units_p10": 18,
+        "expected_monthly_units_p50": 48,
+        "expected_monthly_units_p90": 100
+      },
+      "market_notes": [
+        "Kiện nguyên (nguyên kiện 50–100kg) có tỷ lệ hàng lỗi, rách, lỗi mốt không bán được lên tới 25%–45% nếu chưa có kinh nghiệm chọn kho.",
+        "Phát sinh chi phí ẩn gồm tiền giặt ủi, hấp tẩy vết ố, chụp ảnh từng món độc bản và tốn rất nhiều công soạn hàng.",
+        "Biên lợi nhuận từng món đẹp tốt hơn hàng mới nhưng khó nhân quy mô nhanh vì mỗi mẫu chỉ có 1 cái."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Nhặt lẻ thay vì ôm nguyên kiện): Bắt đầu bằng việc đi nhặt lẻ (tuyển nước 1) 15–20 món có gu rõ ràng thay vì mua nguyên kiện mù.",
+        "Bước 2 (Đo thời gian xử lý/món): Tính thực tế số phút giặt ủi + chụp ảnh + đăng bài cho 10 món để kiểm tra xem công sức có vượt quá tiền lãi không.",
+        "Bước 3 (Test kênh bán 0đ phí): Đăng bán thử trên Instagram/nhóm sinh viên/chợ phiên cuối tuần trước khi chạy quảng cáo."
+      ]
+    },
+    "snacks_dorm_seasonal_resale": {
+      "sub_category_id": "snacks_dorm_seasonal_resale",
+      "archetype": "INVENTORY_RESALE",
+      "sub_category_label": "Đồ ăn vặt / Hoa lễ / Hàng theo mùa trong KTX & trường học",
+      "lifecycle_status": "COMPETITIVE_MATURE",
+      "crowding_score": 68,
+      "min_viable_capex_vnd": 2000000,
+      "benchmark_ranges": {
+        "platform_fee_pct": 5.0,
+        "affiliate_ads_take_rate_pct": 4.0,
+        "return_and_fail_rate_pct_p10": 2.0,
+        "return_and_fail_rate_pct_p50": 5.0,
+        "return_and_fail_rate_pct_p90": 12.0,
+        "return_shipping_cost_vnd": 15000,
+        "dead_stock_ratio_pct_p10": 5.0,
+        "dead_stock_ratio_pct_p50": 15.0,
+        "dead_stock_ratio_pct_p90": 35.0,
+        "dead_stock_liquidation_recovery_pct": 20.0,
+        "unit_cost_p50_vnd": 22000,
+        "market_price_p10_vnd": 28000,
+        "market_price_p50_vnd": 42000,
+        "market_price_p90_vnd": 75000,
+        "expected_monthly_units_p10": 35,
+        "expected_monthly_units_p50": 95,
+        "expected_monthly_units_p90": 220
+      },
+      "market_notes": [
+        "Bán trực tiếp trong KTX/cộng đồng sinh viên tiết kiệm phí sàn nhưng dễ gặp rủi ro nội quy KTX và hàng mau hỏng/quá mùa (hoa lễ 8/3, 20/10).",
+        "Nếu bán hàng theo dịp lễ, hàng tồn sau ngày lễ gần như mất 80%–100% giá trị.",
+        "Lợi thế lớn nhất là có thể gom đặt cọc trước (pre-order) để hạ rủi ro tồn kho về gần 0."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Kiểm tra nội quy): Xác nhận quy định buôn bán/ship hàng trong KTX hoặc khu vực cổng trường để tránh bị nhắc nhở/thu giữ.",
+        "Bước 2 (Gom Pre-order trước 48h): Đăng bài nhận cọc trước tối thiểu 30%–50% số lượng dự định nhập để đo lực mua thực tế.",
+        "Bước 3 (Khống chế hạn mức tồn): Với hàng tươi/hoa lễ, chỉ nhập tối đa bằng số đơn đã chốt + 15% dự phòng bán lẻ."
+      ]
+    },
+    "takeaway_coffee_tea_cart": {
+      "sub_category_id": "takeaway_coffee_tea_cart",
+      "archetype": "MICRO_OFFLINE_FNB",
+      "sub_category_label": "Xe cà phê mang đi / Trà sữa / Nước mía vỉa hè & cổng trường",
+      "lifecycle_status": "RED_OCEAN_SATURATED",
+      "crowding_score": 81,
+      "min_viable_capex_vnd": 10000000,
+      "benchmark_ranges": {
+        "unit_cost_p50_vnd": 7500,
+        "market_price_p10_vnd": 12000,
+        "market_price_p50_vnd": 18000,
+        "market_price_p90_vnd": 28000,
+        "expected_daily_customers_p10": 18,
+        "expected_daily_customers_p50": 38,
+        "expected_daily_customers_p90": 75,
+        "active_selling_days_per_month_p50": 22,
+        "daily_spoilage_pct_p50": 8.0,
+        "monthly_fixed_rent_p50_vnd": 2000000,
+        "sunk_equipment_capex_p50_vnd": 9000000,
+        "equipment_liquidation_loss_pct": 70.0
+      },
+      "market_notes": [
+        "Doanh thu phụ thuộc cực mạnh vào khung giờ vàng 6h30–8h30 sáng hoặc 15h30–18h chiều, bị ảnh hưởng trực tiếp bởi trời mưa, lịch thi và nghỉ hè của sinh viên.",
+        "Rủi ro trật tự đô thị nếu đứng vỉa hè tự phát không thuê ké hợp pháp trước cửa tiệm.",
+        "Xe đẩy, máy ép/máy pha cũ và bảng hiệu là chi phí chìm (Sunk Capex): khi thanh lý gấp thường mất 60%–75% giá trị ban đầu."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Đếm lưu lượng thực địa 2 buổi): Đứng bấm giờ đếm số sinh viên đi qua điểm dự kiến trong 2 khung giờ cao điểm (1 ngày nắng, 1 ngày cuối tuần) và đếm số quán đối thủ bán kính 200m.",
+        "Bước 2 (Chốt pháp lý chỗ đứng): Xác nhận rõ tiền điện, nước, chỗ gửi xe đẩy ban đêm và điều kiện hoàn cọc với chủ mặt bằng trước khi đặt cọc.",
+        "Bước 3 (Thuê/mua đồ thanh lý trước): Ưu tiên thuê hoặc mua lại máy/xe cũ đã qua sử dụng để giảm tối đa chi phí chìm nếu phải dừng sau 2 tháng."
+      ]
+    },
+    "street_food_breakfast_stall": {
+      "sub_category_id": "street_food_breakfast_stall",
+      "archetype": "MICRO_OFFLINE_FNB",
+      "sub_category_label": "Quán ăn sáng / Đồ ăn vặt / Tiệm nhỏ khu trọ & cổng trường",
+      "lifecycle_status": "COMPETITIVE_MATURE",
+      "crowding_score": 78,
+      "min_viable_capex_vnd": 18000000,
+      "benchmark_ranges": {
+        "unit_cost_p50_vnd": 14000,
+        "market_price_p10_vnd": 20000,
+        "market_price_p50_vnd": 28000,
+        "market_price_p90_vnd": 45000,
+        "expected_daily_customers_p10": 20,
+        "expected_daily_customers_p50": 42,
+        "expected_daily_customers_p90": 85,
+        "active_selling_days_per_month_p50": 23,
+        "daily_spoilage_pct_p50": 11.0,
+        "monthly_fixed_rent_p50_vnd": 5000000,
+        "sunk_equipment_capex_p50_vnd": 14000000,
+        "equipment_liquidation_loss_pct": 72.0
+      },
+      "market_notes": [
+        "Chi phí cố định (thuê mặt bằng, điện nước, gas, đặt cọc 1–2 tháng) và hao hụt thực phẩm tươi cuối ngày ăn mòn biên lợi nhuận rất nhanh khi vắng khách.",
+        "Vận hành quán ăn cần thời gian sơ chế sớm và dọn dẹp muộn, rất dễ ảnh hưởng lịch học nếu sinh viên tự làm một mình.",
+        "Chi phí sửa sang/trang trí mặt bằng gần như mất trắng 100% khi trả nhà."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Test món tại bếp nhà/online trước): Bán thử 30–50 phần qua nhóm cư dân/KTX hoặc Grab/ShopeeFood giao tại nhà trong 7 ngày để đo tỷ lệ khách quay lại trước khi thuê mặt bằng.",
+        "Bước 2 (Kiểm tra hợp đồng thuê): Đọc kỹ điều khoản cọc, thời gian báo trước khi trả mặt bằng và trách nhiệm sửa chữa (đưa qua bộ Soi Hợp Đồng Thuê của ScamSheild).",
+        "Bước 3 (Tính quỹ chịu lỗ 2 tháng đầu): Đảm bảo có sẵn tiền mặt gồng ít nhất 2 tháng tiền thuê cố định ngay cả khi doanh thu chỉ đạt 50% dự kiến."
+      ]
+    },
+    "micro_offline_service_sublease": {
+      "sub_category_id": "micro_offline_service_sublease",
+      "archetype": "MICRO_OFFLINE_FNB",
+      "sub_category_label": "Mô hình dịch vụ mặt bằng nhỏ / Photobooth / Thuê phòng cho thuê lại",
+      "lifecycle_status": "COMPETITIVE_MATURE",
+      "crowding_score": 74,
+      "min_viable_capex_vnd": 25000000,
+      "benchmark_ranges": {
+        "unit_cost_p50_vnd": 18000,
+        "market_price_p10_vnd": 50000,
+        "market_price_p50_vnd": 80000,
+        "market_price_p90_vnd": 150000,
+        "expected_daily_customers_p10": 5,
+        "expected_daily_customers_p50": 12,
+        "expected_daily_customers_p90": 26,
+        "active_selling_days_per_month_p50": 26,
+        "daily_spoilage_pct_p50": 3.0,
+        "monthly_fixed_rent_p50_vnd": 7000000,
+        "sunk_equipment_capex_p50_vnd": 20000000,
+        "equipment_liquidation_loss_pct": 65.0
+      },
+      "market_notes": [
+        "Mô hình thuê nhà/phòng cho thuê lại (sublease) tiềm ẩn rủi ro pháp lý rất lớn nếu hợp đồng chính không có điều khoản cho phép cho thuê lại bằng văn bản.",
+        "Trào lưu Photobooth/dịch vụ check-in có vòng đời ngắn, chi phí đầu tư thiết bị và decor ban đầu lớn nhưng tỷ lệ lấp đầy ngày thường thường thấp hơn dự tính.",
+        "Chỉ cần trống phòng hoặc vắng khách 1–2 tháng là toàn bộ lợi nhuận các tháng trước bị xóa sạch bởi tiền thuê cố định."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Kiểm tra quyền cho thuê lại/kinh doanh): Yêu cầu văn bản đồng ý rõ ràng từ chủ sở hữu hợp pháp và soi hợp đồng thuê trước khi đặt cọc.",
+        "Bước 2 (Khảo sát tỷ lệ lấp đầy ngày thường): Quan sát đối thủ tương tự vào thứ 3–thứ 5 (không chỉ cuối tuần) để ước lượng khách thực tế.",
+        "Bước 3 (Khống chế vốn chìm): Tính kịch bản xấu nhất nếu mất trắng tiền decor và bị phạt cọc khi nghỉ sớm sau 3 tháng."
+      ]
+    },
+    "tiktok_shopee_affiliate": {
+      "sub_category_id": "tiktok_shopee_affiliate",
+      "archetype": "CREATOR_AFFILIATE",
+      "sub_category_label": "Affiliate TikTok Shop / Shopee Video (Review & Gắn giỏ hàng)",
+      "lifecycle_status": "RED_OCEAN_SATURATED",
+      "crowding_score": 85,
+      "min_viable_capex_vnd": 1000000,
+      "benchmark_ranges": {
+        "videos_per_month_p50": 24,
+        "views_per_video_p10": 250,
+        "views_per_video_p50": 1400,
+        "views_per_video_p90": 12000,
+        "ctr_pct_p50": 2.2,
+        "conversion_rate_pct_p50": 1.6,
+        "avg_order_value_p50_vnd": 145000,
+        "commission_rate_pct_p50": 8.0,
+        "monthly_prop_sample_cost_vnd": 600000
+      },
+      "market_notes": [
+        "Phân phối lượt xem trên TikTok lệch phải rất mạnh: 70%–80% video của kênh mới nằm dưới 1.500 views, thu nhập 1–2 tháng đầu thường rất thấp hoặc bằng 0.",
+        "Tỷ lệ hoa hồng phổ biến thực tế sau khi trừ đơn hủy/hoàn dao động 5%–10% (trừ một số ngách mỹ phẩm/thực phẩm chức năng 12%–15% nhưng cạnh tranh gay gắt).",
+        "Ưu điểm lớn nhất với sinh viên là rủi ro mất tiền mặt cực thấp nếu không tốn tiền mua khóa học đắt đỏ hay mua mẫu tràn lan."
+      ],
+      "field_check_templates": [
+        "Bước 1 (30 video 0 ₫ vốn mẫu): Quay thử 15–20 video đầu tiên bằng chính đồ dùng sẵn có trong phòng trọ/KTX để kiểm tra năng lực giữ chân người xem (>30% xem hết 3 giây đầu).",
+        "Bước 2 (Chỉ chọn ngách có tỷ lệ hoàn thấp): Ưu tiên sản phẩm giá 100k–250k có đánh giá 4.8+ sao và hoa hồng >= 8% để không bị hụt doanh thu vì hoàn đơn.",
+        "Bước 3 (Đặt mốc đánh giá 30 ngày): Nếu sau 30 video nghiêm túc mà tổng lượt xem trung bình vẫn < 500 views/video, cần đổi format nội dung thay vì bỏ thêm tiền mua mẫu hay thiết bị."
+      ]
+    },
+    "dropship_pod_ecommerce": {
+      "sub_category_id": "dropship_pod_ecommerce",
+      "archetype": "CREATOR_AFFILIATE",
+      "sub_category_label": "Dropshipping / Print-on-Demand (POD) không ôm hàng",
+      "lifecycle_status": "COMPETITIVE_MATURE",
+      "crowding_score": 79,
+      "min_viable_capex_vnd": 3000000,
+      "benchmark_ranges": {
+        "videos_per_month_p50": 20,
+        "views_per_video_p10": 300,
+        "views_per_video_p50": 1600,
+        "views_per_video_p90": 11000,
+        "ctr_pct_p50": 2.0,
+        "conversion_rate_pct_p50": 1.3,
+        "avg_order_value_p50_vnd": 260000,
+        "commission_rate_pct_p50": 18.0,
+        "monthly_prop_sample_cost_vnd": 1200000
+      },
+      "market_notes": [
+        "Không phải ôm hàng nhưng dễ đốt tiền vào phí duy trì tài khoản, công cụ thiết kế, phí quảng cáo test mẫu và rủi ro bị khóa tài khoản do vi phạm bản quyền thiết kế (trademark/copyright).",
+        "Thời gian giao hàng chậm từ nhà cung cấp dễ làm tăng tỷ lệ hủy đơn hoặc tranh chấp hoàn tiền (chargeback).",
+        "Cảnh giác tuyệt đối với các lời mời 'Dropship đóng tiền nạp đơn trước nhận hoa hồng' — đó là biến tướng lừa đảo SCAM_TASK_CTV."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Kiểm chứng organic trước khi chạy Ads): Đăng 20 mẫu thiết kế/sản phẩm lên nền tảng miễn phí hoặc kênh organic để kiểm tra tỷ lệ bấm xem trước khi chi tiền chạy quảng cáo.",
+        "Bước 2 (Đặt thử 1 đơn từ nhà cung cấp): Tự đặt 1 đơn thật về địa chỉ của mình để đo tốc độ giao hàng và chất lượng in/đóng gói.",
+        "Bước 3 (Kiểm tra bản quyền): Rà soát thương hiệu/hình ảnh để tránh bị khóa shop và giam tiền payout."
+      ]
+    },
+    "content_channel_monetization": {
+      "sub_category_id": "content_channel_monetization",
+      "archetype": "CREATOR_AFFILIATE",
+      "sub_category_label": "Xây kênh YouTube / TikTok / Fanpage nhận booking & quảng cáo",
+      "lifecycle_status": "COMPETITIVE_MATURE",
+      "crowding_score": 76,
+      "min_viable_capex_vnd": 1500000,
+      "benchmark_ranges": {
+        "videos_per_month_p50": 16,
+        "views_per_video_p10": 400,
+        "views_per_video_p50": 2500,
+        "views_per_video_p90": 25000,
+        "ctr_pct_p50": 1.5,
+        "conversion_rate_pct_p50": 1.0,
+        "avg_order_value_p50_vnd": 180000,
+        "commission_rate_pct_p50": 7.0,
+        "monthly_prop_sample_cost_vnd": 500000
+      },
+      "market_notes": [
+        "RPM quảng cáo tại thị trường Việt Nam khá thấp (thường 0.3–1.2 USD/1.000 lượt xem dài); thu nhập bền vững chủ yếu đến từ booking nhãn hàng hoặc dịch vụ đi kèm sau khi vượt 10.000–30.000 followers.",
+        "Giai đoạn 2–4 tháng đầu gần như chắc chắn chưa có dòng tiền — cần xem đây là dự án xây kỹ năng/thương hiệu cá nhân song song với việc học.",
+        "Không nên vay tiền hoặc dồn toàn bộ tiết kiệm mua thiết bị quay dựng đắt đỏ khi chưa chứng minh được 10 video đạt tương tác tốt bằng điện thoại."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Dùng điện thoại sẵn có): Xuất bản đều đặn 12–15 video trong 30 ngày bằng điện thoại + micro cài áo giá rẻ (<300k) trước khi nâng cấp thiết bị.",
+        "Bước 2 (Phân tích 5 kênh cùng ngách): Ghi lại chủ đề nào kéo nhiều lượt lưu/bình luận nhất để tối ưu kịch bản.",
+        "Bước 3 (Kiểm soát quỹ thời gian học): Cố định khung giờ quay dựng không vượt quá 15 tiếng/tuần để tránh ảnh hưởng GPA."
+      ]
+    },
+    "friends_family_shop_equity": {
+      "sub_category_id": "friends_family_shop_equity",
+      "archetype": "PASSIVE_POOL_CRYPTO",
+      "sub_category_label": "Góp vốn thụ động vào quán / shop của bạn bè hoặc người thân",
+      "lifecycle_status": "COMPETITIVE_MATURE",
+      "crowding_score": 60,
+      "min_viable_capex_vnd": 5000000,
+      "benchmark_ranges": {
+        "expected_monthly_return_pct_p50": 2.2,
+        "monthly_return_volatility_pct": 8.5,
+        "illiquidity_or_dispute_haircut_prob_pct": 18.0,
+        "illiquidity_haircut_severity_pct": 45.0,
+        "horizon_months": 6,
+        "risk_profile": "ILLIQUID_PRIVATE_EQUITY"
+      },
+      "market_notes": [
+        "Rủi ro lớn nhất khi góp vốn cùng bạn bè/người quen là thiếu minh bạch sổ sách doanh thu, không có hợp đồng góp vốn bằng văn bản và rất khó rút vốn sớm khi cần tiền gấp.",
+        "Hầu hết mô hình F&B/shop bán lẻ nhỏ mất 6–18 tháng mới hoàn vốn gốc, nhiều quán lỗ 2–3 tháng đầu trước khi ổn định.",
+        "Mâu thuẫn phân chia lợi nhuận/lỗ khi kinh doanh xấu rất dễ làm mất cả tiền lẫn mối quan hệ nếu không chốt nguyên tắc chia lỗ từ đầu."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Soát sổ sách thực tế 3 tháng gần nhất): Xem sao kê doanh thu POS/chuyển khoản và hóa đơn chi phí cố định thay vì chỉ nghe ước lượng miệng.",
+        "Bước 2 (Ký Hợp đồng Góp vốn rõ ràng): Ghi rõ tỷ lệ vốn, cách chia lãi/lỗ, quyền kiểm tra sổ sách hàng tháng và điều kiện thoái vốn (đưa qua bộ Soi Hợp Đồng Đầu Tư của ScamSheild).",
+        "Bước 3 (Chốt trần rủi ro mất trắng): Chỉ góp số tiền dư mà nếu kẹt vốn 12 tháng hoặc mất 50% cũng không ảnh hưởng tiền học và tiền trọ."
+      ]
+    },
+    "crypto_forex_self_trade": {
+      "sub_category_id": "crypto_forex_self_trade",
+      "archetype": "PASSIVE_POOL_CRYPTO",
+      "sub_category_label": "Tự đầu tư Crypto / Coin / Forex khối lượng nhỏ",
+      "lifecycle_status": "HIGH_VOLATILITY",
+      "crowding_score": 80,
+      "min_viable_capex_vnd": 1000000,
+      "benchmark_ranges": {
+        "expected_monthly_return_pct_p50": 0.5,
+        "monthly_return_volatility_pct": 24.0,
+        "illiquidity_or_dispute_haircut_prob_pct": 8.0,
+        "illiquidity_haircut_severity_pct": 60.0,
+        "horizon_months": 6,
+        "risk_profile": "HIGH_VOLATILITY_SPECULATIVE"
+      },
+      "market_notes": [
+        "Thị trường Crypto/Forex biến động rất mạnh (biên độ 20%–50% trong vài tuần); dùng đòn bẩy (Futures/Margin) khiến tài khoản nhỏ có xác suất cháy tài khoản rất cao.",
+        "Tại Việt Nam, giao dịch Forex cá nhân chưa được cấp phép cho tổ chức trong nước và rủi ro sàn giả/ví lừa đảo rất phổ biến.",
+        "Sinh viên chỉ nên coi đây là khoản học phí tìm hiểu thị trường bằng tiền nhàn rỗi hoàn toàn (không vay mượn, không dùng tiền sinh hoạt)."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Cấm tuyệt đối đòn bẩy Futures/Margin): Nếu trải nghiệm, chỉ giao dịch giao ngay (Spot) trên sàn quốc tế lớn có thanh khoản cao, tuyệt đối không nạp vào app/sàn lạ do người khác giới thiệu.",
+        "Bước 2 (Tập trước trên tài khoản Demo 30 ngày): Ghi nhật ký giao dịch ít nhất 20 lệnh thử để đo mức sụt giảm thực tế trước khi nạp tiền thật.",
+        "Bước 3 (Khóa trần phân bổ <= 10% tổng thanh khoản): Không bao giờ nạp thêm tiền để gỡ lỗ (tránh tâm lý gỡ gạc)."
+      ]
+    },
+    "etf_fund_p2p_passive": {
+      "sub_category_id": "etf_fund_p2p_passive",
+      "archetype": "PASSIVE_POOL_CRYPTO",
+      "sub_category_label": "Quỹ ETF (VN30) / Chứng chỉ quỹ mở / Tích lũy định kỳ hợp pháp",
+      "lifecycle_status": "COMPETITIVE_MATURE",
+      "crowding_score": 45,
+      "min_viable_capex_vnd": 1000000,
+      "benchmark_ranges": {
+        "expected_monthly_return_pct_p50": 0.85,
+        "monthly_return_volatility_pct": 5.2,
+        "illiquidity_or_dispute_haircut_prob_pct": 0.5,
+        "illiquidity_haircut_severity_pct": 10.0,
+        "horizon_months": 6,
+        "risk_profile": "REGULATED_PASSIVE_MARKET"
+      },
+      "market_notes": [
+        "Quỹ ETF VN30 và chứng chỉ quỹ mở được Ủy ban Chứng khoán Nhà nước (UBCKNN) quản lý là kênh tích sản dài hạn minh bạch, phù hợp sinh viên đầu tư định kỳ (DCA).",
+        "Dù hợp pháp và an toàn pháp lý hơn kênh tự phát, quỹ cổ phiếu vẫn có thể giảm 10%–25% trong ngắn hạn 6–12 tháng theo chu kỳ VN-Index.",
+        "Nên lưu ý phí quản lý quỹ (0.6%–1.8%/năm) và phí bán sớm nếu rút trước 12 tháng."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Kiểm tra giấy phép công ty quản lý quỹ): Chỉ giao dịch qua công ty chứng khoán/quỹ được UBCKNN cấp phép (VD: Dragon Capital, VinaCapital, SSIAM, VCBF...).",
+        "Bước 2 (Xác định tầm nhìn >= 3 năm): Chỉ dùng khoản tiền không cần rút trong ít nhất 2–3 năm để tránh phải bán cắt lỗ khi thị trường điều chỉnh.",
+        "Bước 3 (So sánh với Cổ phiếu VN50): Đối chiếu thêm tại mục Tư vấn Cổ phiếu VN50 của ScamSheild để hiểu mức biến động chung của thị trường."
+      ]
+    },
+    "freelance_gear_equipment": {
+      "sub_category_id": "freelance_gear_equipment",
+      "archetype": "TOOL_SKILL_INVEST",
+      "sub_category_label": "Mua máy ảnh / Laptop / Thiết bị phục vụ làm Freelance",
+      "lifecycle_status": "SEASONAL_SERVICE",
+      "crowding_score": 66,
+      "min_viable_capex_vnd": 8000000,
+      "benchmark_ranges": {
+        "jobs_per_month_p10": 1.5,
+        "jobs_per_month_p50": 4.0,
+        "jobs_per_month_p90": 9.0,
+        "job_fee_p50_vnd": 750000,
+        "variable_cost_per_job_vnd": 120000,
+        "seasonality_low_factor": 0.55,
+        "seasonality_peak_factor": 1.35,
+        "resale_salvage_pct": 58.0,
+        "horizon_months": 6
+      },
+      "market_notes": [
+        "Dịch vụ chụp ảnh kỷ yếu, quay dựng, thiết kế có tính mùa vụ rất mạnh (đông khách dịp tốt nghiệp/lễ tết nhưng vắng vào mùa hè và mùa thi).",
+        "Người mới (newbie) chưa có portfolio thường mất 1–2 tháng đầu nhận job giá thấp hoặc chụp miễn phí để lấy ảnh mẫu trước khi có khách đều.",
+        "Thiết bị điện tử (máy ảnh, ống kính, laptop) vẫn giữ được 50%–65% giá trị thanh lý sau 6–12 tháng nếu mua máy cũ chất lượng tốt."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Thuê máy 2–3 buổi trước khi mua): Thuê bộ thiết bị dự định mua (200k–400k/ngày) để nhận thử 2–3 job thật hoặc chụp xây portfolio trước khi chi hàng chục triệu.",
+        "Bước 2 (Kiểm chứng kênh tìm khách): Khảo sát giá nhận job thực tế của sinh viên mới trong các group chụp ảnh/freelance để ước lượng chính xác đơn giá newbie.",
+        "Bước 3 (Ưu tiên máy cũ còn bảo hành): Mua thiết bị đã qua sử dụng từ cửa hàng uy tín giúp giảm ngay 25%–35% khấu hao ban đầu."
+      ]
+    },
+    "vocational_skill_course": {
+      "sub_category_id": "vocational_skill_course",
+      "archetype": "TOOL_SKILL_INVEST",
+      "sub_category_label": "Khóa học kỹ năng nghề / Ngoại ngữ / Chứng chỉ chuyên môn",
+      "lifecycle_status": "COMPETITIVE_MATURE",
+      "crowding_score": 70,
+      "min_viable_capex_vnd": 2000000,
+      "benchmark_ranges": {
+        "jobs_per_month_p10": 1.0,
+        "jobs_per_month_p50": 3.0,
+        "jobs_per_month_p90": 7.0,
+        "job_fee_p50_vnd": 900000,
+        "variable_cost_per_job_vnd": 80000,
+        "seasonality_low_factor": 0.70,
+        "seasonality_peak_factor": 1.20,
+        "resale_salvage_pct": 0.0,
+        "horizon_months": 6
+      },
+      "market_notes": [
+        "Học phí là chi phí chìm 100% (không có giá trị thanh lý lại nếu bỏ dở giữa chừng).",
+        "Giá trị thực tế phụ thuộc vào thời gian tự luyện tập sau giờ học và khả năng ra sản phẩm/chứng chỉ thật; không có khóa học hợp pháp nào cam kết thu nhập 30–50tr/tháng ngay sau vài tuần.",
+        "Nhiều kỹ năng nền tảng có thể tự học 60%–70% miễn phí trước khi trả tiền cho lớp chuyên sâu/mentor."
+      ],
+      "field_check_templates": [
+        "Bước 1 (Học thử tài liệu miễn phí 7 ngày): Tự học ít nhất 10 giờ kiến thức nền trên YouTube/Coursera để kiểm tra độ hợp nghề và kỷ luật tự học trước khi đóng học phí.",
+        "Bước 2 (Kiểm tra cựu học viên độc lập): Tìm đánh giá ngoài trang quảng cáo của trung tâm (hỏi trực tiếp 2–3 cựu học viên về chất lượng giảng viên và hỗ trợ đầu ra thực tế).",
+        "Bước 3 (Tuyệt đối không vay app/trả góp lãi cao): Chỉ đóng học phí từng giai đoạn nhỏ nếu trung tâm uy tín, không bị hối đóng cọc gấp để giữ ưu đãi."
+      ]
+    }
+  }
+}

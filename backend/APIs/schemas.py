@@ -222,3 +222,62 @@ class StockAnalyzeRequest(StockMemoStepRequest):
     include_ai_memo: bool = True
     include_chart_series: bool = False
     chart_days: StrictInt = Field(default=120, ge=20, le=800)
+
+
+class VentureUserOverridesSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    unit_cost_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    expected_price_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    expected_monthly_units: FiniteNumber | None = Field(default=None, ge=0)
+    expected_daily_customers: FiniteNumber | None = Field(default=None, ge=0)
+    monthly_fixed_rent_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    sunk_equipment_capex_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    promised_return_pct_per_month: FiniteNumber | None = Field(default=None, ge=0)
+
+
+class VentureAnalyzeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    idea_text: str = Field(min_length=5, max_length=4000)
+    capital_vnd: FiniteNumber = Field(ge=0)
+    weekly_hours: FiniteNumber = Field(default=15.0, ge=0, le=100)
+    user_overrides: VentureUserOverridesSchema | None = None
+    personal_cashflow: PersonalCashflowSchema | None = None
+    use_saved_cashflow: bool = True
+    include_web_signals: bool = True
+    enable_market_web_search: bool = False
+    include_ai_memo: bool = False
+    minimum_reserve_months: StrictInt = Field(default=2, ge=0, le=36)
+    n_simulations: StrictInt = Field(default=2000, ge=200, le=10000)
+    seed: StrictInt | None = Field(default=None, ge=0, le=2**32 - 1)
+    reasoning_effort: ReasoningEffort | None = "low"
+
+    @field_validator("idea_text")
+    @classmethod
+    def validate_idea_text(cls, value: str) -> str:
+        stripped = value.strip()
+        if len(stripped) < 5:
+            raise ValueError("idea_text must contain at least 5 non-whitespace characters")
+        return stripped
+
+    @field_validator("minimum_reserve_months", mode="before")
+    @classmethod
+    def normalize_venture_reserve_months(cls, value):
+        if type(value) is float and value.is_integer():
+            return int(value)
+        return value
+
+
+class VentureMemoRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    analysis_result: dict | None = None
+    analyze_request: VentureAnalyzeRequest | None = None
+    reasoning_effort: ReasoningEffort | None = "low"
+
+    @model_validator(mode="after")
+    def validate_memo_source(self) -> "VentureMemoRequest":
+        if self.analysis_result is None and self.analyze_request is None:
+            raise ValueError("Either 'analysis_result' or 'analyze_request' must be provided")
+        return self
