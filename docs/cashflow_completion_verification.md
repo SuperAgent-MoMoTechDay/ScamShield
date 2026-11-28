@@ -55,7 +55,7 @@ CI được bổ sung test Cashflow và database API. CI trên GitHub chưa ch�
 - Tạo và đăng nhập hai tài khoản tạm của lần chạy.
 - Đọc PersonalCashflow ban đầu là null.
 - PUT sáu trường, PATCH một trường, đọc lại và đưa hồ sơ lưu vào analyze_cashflow.
-- Kiểm tra trực tiếp Firestore bằng token người dùng thứ nhất, thao tác đọc và sửa hồ sơ người dùng thử thứ hai đều bị chặn với HTTP 403.
+- Kiểm tra trực tiếp Firestore bằng token người dùng thứ nhất, thao tác đọc và sửa hồ sơ người dùng thử thứ hai đều bị chặn với H TTP 403.
 - API chặn token thiếu hoặc sai với HTTP 401, số âm với HTTP 422.
 - Xóa PersonalCashflow, từ chối khởi tạo thiếu trường và chấp nhận khởi tạo sáu trường bằng 0.
 - Tạo dữ liệu số theo integerValue trên hồ sơ thử của chính lần chạy, đọc và cập nhật được qua API hiện tại.
