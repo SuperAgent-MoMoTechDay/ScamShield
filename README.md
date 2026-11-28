@@ -1,5 +1,7 @@
 # VeriVest AI
 
+[Proposal ghép module](docs/module_integration_proposal.md) và [kết quả kiểm thử Cashflow/Firebase](docs/cashflow_completion_verification.md) mô tả luồng tích hợp backend và các giới hạn dữ liệu hiện tại.
+
 ## Rà soát hồ sơ bất động sản
 
 Mở `/#ra-soat-bds` trên frontend để tải sổ đỏ, hợp đồng đặt cọc, hợp đồng mua bán hoặc hồ sơ dự án. Backend trả thông tin đọc được, dấu hiệu rủi ro, nguồn quy hoạch và các việc cần xác minh trước khi đặt cọc.
