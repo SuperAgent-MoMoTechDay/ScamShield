@@ -3,6 +3,7 @@ httpx
 python-dotenv
 google-auth[requests]
 fastapi
+python-multipart
 uvicorn
 pymupdf
 pymupdf4llm

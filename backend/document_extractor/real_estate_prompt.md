@@ -30,6 +30,7 @@ Trích xuất và đánh giá rủi ro thông tin bất động sản từ tài 
     "penalty_terms": null
   },
   "risk_findings": [],
+  "planning_reference": null,
   "missing_information": []
 }
 
@@ -56,3 +57,4 @@ Quy tắc:
     - Trích nguyên văn ngắn ở evidence_text; chỉ ghi source_page khi xác định rõ số trang; requires_verification mặc định true. Không có rủi ro thực chất thì trả [].
 - missing_information: đường dẫn các trường null, tọa độ rỗng và trạng thái not_checked/unknown, không trùng; ví dụ "property_info.area_m2". Không liệt kê trường bên trong risk_findings.
 - Nội dung tổng hợp bằng tiếng Việt. Đầu vào rỗng vẫn trả cấu trúc mặc định và điền missing_information.
+- planning_reference là null, hoặc object gồm decision_number, issue_date (YYYY-MM-DD) và project_name. Chỉ điền khi đọc được đủ ba dữ kiện về cùng một quyết định quy hoạch ghi trực tiếp trên hồ sơ; không suy đoán.
