@@ -1,6 +1,7 @@
 import asyncio
 import base64
 from collections.abc import Sequence
+from datetime import date
 import json
 import mimetypes
 import os
@@ -160,6 +161,22 @@ def normalize_real_estate_summary(
 
     normalized["risk_findings"] = findings
     normalized["missing_information"] = compute_missing_information(normalized)
+    reference = raw.get("planning_reference")
+    fields = ("decision_number", "issue_date", "project_name")
+    if isinstance(reference, dict) and all(
+        isinstance(reference.get(key), str) and 0 < len(reference[key].strip()) <= 200
+        for key in fields
+    ):
+        try:
+            issue_date = date.fromisoformat(reference["issue_date"].strip()).isoformat()
+        except ValueError:
+            pass
+        else:
+            normalized["planning_reference"] = {
+                "decision_number": reference["decision_number"].strip(),
+                "issue_date": issue_date,
+                "project_name": reference["project_name"].strip(),
+            }
     return normalized
 
 

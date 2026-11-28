@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { Hero } from "./components/Hero";
 import { ScamDemo } from "./components/ScamDemo";
+import { RealEstateReview } from "./components/RealEstateReview";
 import { HowItWorks } from "./components/HowItWorks";
 import { PersonalFinance } from "./components/PersonalFinance";
 import { ControlAndLimits } from "./components/ControlAndLimits";
 import { FaqSection } from "./components/FaqSection";
 import { FinalCtaFooter } from "./components/FinalCtaFooter";
 import { AuthView, type AuthMode } from "./components/AuthView";
+import { PersonalCashflowModal } from "./components/PersonalCashflowModal";
 import {
   AuthApiError,
   clearStoredSession,
@@ -32,6 +34,7 @@ export function App() {
   const [session, setSession] = useState<AuthSession | null>(() =>
     loadStoredSession()
   );
+  const [cashflowModalOpen, setCashflowModalOpen] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -74,6 +77,7 @@ export function App() {
             if (cancelled) return;
             clearStoredSession();
             setSession(null);
+            setCashflowModalOpen(false);
           }
         }
       }
@@ -95,6 +99,7 @@ export function App() {
     if (window.location.hash !== nextHash) {
       window.history.pushState(null, "", nextHash);
     }
+    setCashflowModalOpen(false);
     setAuthMode(mode);
   };
 
@@ -116,10 +121,35 @@ export function App() {
     closeAuth();
   };
 
+  const handleSessionUpdate = (nextSession: AuthSession, notice?: string) => {
+    setSession(nextSession);
+    saveStoredSession(nextSession);
+    if (notice) {
+      setAuthNotice(notice);
+    }
+  };
+
+  const handleSessionExpired = () => {
+    clearStoredSession();
+    setSession(null);
+    setCashflowModalOpen(false);
+    setAuthNotice("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+    openAuth("login");
+  };
+
   const handleLogout = () => {
     clearStoredSession();
     setSession(null);
+    setCashflowModalOpen(false);
     setAuthNotice("Bạn đã đăng xuất khỏi tài khoản ScamSheild.");
+  };
+
+  const handleOpenCashflow = () => {
+    if (!session) {
+      openAuth("login");
+      return;
+    }
+    setCashflowModalOpen(true);
   };
 
   const handleJumpToDemo = () => {
@@ -168,8 +198,19 @@ export function App() {
       <Header
         session={session}
         onOpenAuth={openAuth}
+        onOpenCashflow={handleOpenCashflow}
         onLogout={handleLogout}
       />
+
+      {session && cashflowModalOpen && (
+        <PersonalCashflowModal
+          session={session}
+          onClose={() => setCashflowModalOpen(false)}
+          onSessionUpdate={handleSessionUpdate}
+          onSessionExpired={handleSessionExpired}
+          onLogout={handleLogout}
+        />
+      )}
 
       {authNotice && (
         <div className="auth-toast" role="status" aria-live="polite">
@@ -188,8 +229,12 @@ export function App() {
       <main id="main-content">
         <Hero onJumpToDemo={handleJumpToDemo} />
         <ScamDemo demoHeadingRef={demoHeadingRef} />
+        <RealEstateReview />
         <HowItWorks />
-        <PersonalFinance />
+        <PersonalFinance
+          session={session}
+          onOpenCashflow={handleOpenCashflow}
+        />
         <ControlAndLimits />
         <FaqSection />
       </main>

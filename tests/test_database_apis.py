@@ -177,7 +177,9 @@ class DatabaseAPITests(unittest.IsolatedAsyncioTestCase):
     async def test_user_endpoints_require_bearer_token(self):
         for method, path, body in (
             ("GET", "/api/user/me", None),
+            ("GET", "/api/user/cashflow", None),
             ("PUT", "/api/user/cashflow", CASHFLOW),
+            ("PATCH", "/api/user/cashflow", {"income": 120}),
             ("DELETE", "/api/user/cashflow", None),
             ("PATCH", "/api/user/profile", {"name": "New Name"}),
         ):
@@ -220,6 +222,74 @@ class DatabaseAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(delete_response.status_code, 200)
         self.assertEqual(delete_response.json(), cleared)
         self.accounts.update_personal_cashflow.assert_awaited_with("test-id-token", None)
+
+    async def test_get_and_patch_user_cashflow(self):
+        self.accounts.get_personal_cashflow.return_value = {
+            "uid": SESSION["uid"],
+            "personal_cashflow": CASHFLOW,
+        }
+        get_resp = await self.client.get(
+            "/api/user/cashflow",
+            headers={"Authorization": "Bearer test-id-token"},
+        )
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertEqual(
+            get_resp.json(),
+            {"uid": SESSION["uid"], "personal_cashflow": CASHFLOW},
+        )
+        self.accounts.get_personal_cashflow.assert_awaited_once_with("test-id-token")
+
+        updated_cf = {**CASHFLOW, "income": 200}
+        updated_profile = {
+            "uid": SESSION["uid"],
+            "account": {**SESSION["account"], "PersonalCashflow": updated_cf},
+        }
+        self.accounts.patch_personal_cashflow.return_value = updated_profile
+        patch_resp = await self.client.patch(
+            "/api/user/cashflow",
+            headers={"Authorization": "Bearer test-id-token"},
+            json={"income": 200},
+        )
+        self.assertEqual(patch_resp.status_code, 200)
+        self.assertEqual(patch_resp.json(), updated_profile)
+        self.accounts.patch_personal_cashflow.assert_awaited_once_with(
+            "test-id-token", {"income": 200}
+        )
+
+    async def test_cashflow_rejects_negative_and_empty_patch_payloads(self):
+        bad_put = await self.client.put(
+            "/api/user/cashflow",
+            headers={"Authorization": "Bearer test-id-token"},
+            json={**CASHFLOW, "income": -5},
+        )
+        self.assertEqual(bad_put.status_code, 422)
+
+        for invalid_patch in ({}, {"income": None}, {"invest": -1}, {"unknown": 1}):
+            with self.subTest(invalid_patch=invalid_patch):
+                bad_patch = await self.client.patch(
+                    "/api/user/cashflow",
+                    headers={"Authorization": "Bearer test-id-token"},
+                    json=invalid_patch,
+                )
+                self.assertEqual(bad_patch.status_code, 422)
+        self.accounts.patch_personal_cashflow.assert_not_awaited()
+
+    async def test_cashflow_maps_firestore_status_codes_accurately(self):
+        for fb_message, expected_status in (
+            ("PERMISSION_DENIED: Missing or insufficient permissions.", 403),
+            ("UNAUTHENTICATED: Request had invalid authentication credentials.", 401),
+            ("INVALID_ARGUMENT: Invalid field value", 400),
+            ("NOT_FOUND: No document to update", 404),
+        ):
+            with self.subTest(fb_message=fb_message):
+                self.accounts.update_personal_cashflow.side_effect = FirebaseError(fb_message)
+                resp = await self.client.put(
+                    "/api/user/cashflow",
+                    headers={"Authorization": "Bearer test-id-token"},
+                    json=CASHFLOW,
+                )
+                self.assertEqual(resp.status_code, expected_status)
+                self.assertEqual(resp.json()["detail"], fb_message)
 
     async def test_patch_user_profile_variants_and_validation(self):
         updated_name = {

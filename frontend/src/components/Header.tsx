@@ -1,22 +1,27 @@
 import { useEffect, useRef, useState } from "react";
-import { List, SignOut, UserCircle, X } from "@phosphor-icons/react";
+import { List, SignOut, Wallet, X } from "@phosphor-icons/react";
 import { NAV_LINKS } from "../data/content";
 import type { AuthSession } from "../api/auth";
+import { getUserInitials } from "../utils/cashflow";
 
 interface HeaderProps {
   session: AuthSession | null;
   onOpenAuth: (mode?: "login" | "register") => void;
+  onOpenCashflow: () => void;
   onLogout: () => void;
 }
 
-export function Header({ session, onOpenAuth, onLogout }: HeaderProps) {
+export function Header({
+  session,
+  onOpenAuth,
+  onOpenCashflow,
+  onLogout,
+}: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
-  const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const updateScroll = () => {
@@ -26,32 +31,6 @@ export function Header({ session, onOpenAuth, onLogout }: HeaderProps) {
     window.addEventListener("scroll", updateScroll, { passive: true });
     return () => window.removeEventListener("scroll", updateScroll);
   }, []);
-
-  useEffect(() => {
-    if (!accountMenuOpen) return;
-
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        accountMenuRef.current &&
-        !accountMenuRef.current.contains(event.target as Node)
-      ) {
-        setAccountMenuOpen(false);
-      }
-    };
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setAccountMenuOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [accountMenuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -99,10 +78,20 @@ export function Header({ session, onOpenAuth, onLogout }: HeaderProps) {
     });
   };
 
+  const handleMobileCashflowClick = () => {
+    setMenuOpen(false);
+    requestAnimationFrame(() => {
+      onOpenCashflow();
+    });
+  };
+
   const handleMobileLogoutClick = () => {
     setMenuOpen(false);
     onLogout();
   };
+
+  const initials = session ? getUserInitials(session.account.Name) : "";
+  const hasCashflow = Boolean(session?.account.PersonalCashflow);
 
   return (
     <header
@@ -131,53 +120,28 @@ export function Header({ session, onOpenAuth, onLogout }: HeaderProps) {
 
         <div className="header-actions">
           {session ? (
-            <div ref={accountMenuRef} className="header-account-wrap">
-              <button
-                type="button"
-                className="btn btn-sm header-user-btn"
-                aria-expanded={accountMenuOpen}
-                aria-haspopup="menu"
-                onClick={() => setAccountMenuOpen((prev) => !prev)}
-              >
-                <UserCircle size={19} weight="fill" aria-hidden="true" />
+            <button
+              type="button"
+              className="header-avatar-btn"
+              onClick={onOpenCashflow}
+              aria-label={`Ảnh đại diện ${session.account.Name} — Nhập thông tin tài chính cá nhân`}
+              title="Nhấn để nhập / cập nhật thông tin tài chính cá nhân"
+            >
+              <span className="user-avatar" aria-hidden="true">
+                {initials}
+                <span
+                  className={`user-avatar-dot ${
+                    hasCashflow ? "is-saved" : "is-pending"
+                  }`}
+                />
+              </span>
+              <span className="header-avatar-text">
                 <span className="header-user-name">{session.account.Name}</span>
-              </button>
-
-              {accountMenuOpen && (
-                <div
-                  className="header-account-popover"
-                  role="menu"
-                  aria-label="Thông tin tài khoản"
-                >
-                  <div className="account-popover-meta">
-                    <strong className="account-popover-name">
-                      {session.account.Name}
-                    </strong>
-                    <span className="account-popover-email">
-                      {session.account.Email}
-                    </span>
-                    <span className="account-popover-status">
-                      {session.account.PersonalCashflow
-                        ? "Đã lưu hồ sơ dòng tiền cá nhân"
-                        : "Chưa thiết lập hồ sơ dòng tiền"}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="account-logout-btn"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      onLogout();
-                    }}
-                  >
-                    <SignOut size={17} weight="bold" aria-hidden="true" />
-                    <span>Đăng xuất</span>
-                  </button>
-                </div>
-              )}
-            </div>
+                <span className="header-user-sub">
+                  {hasCashflow ? "Tài chính cá nhân" : "Nhập dòng tiền"}
+                </span>
+              </span>
+            </button>
           ) : (
             <button
               type="button"
@@ -252,10 +216,23 @@ export function Header({ session, onOpenAuth, onLogout }: HeaderProps) {
             <div className="mobile-drawer-footer">
               {session ? (
                 <div className="mobile-account-box">
-                  <div className="mobile-account-info">
-                    <strong>{session.account.Name}</strong>
-                    <span>{session.account.Email}</span>
+                  <div className="mobile-account-row">
+                    <span className="user-avatar" aria-hidden="true">
+                      {initials}
+                    </span>
+                    <div className="mobile-account-info">
+                      <strong>{session.account.Name}</strong>
+                      <span>{session.account.Email}</span>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-full"
+                    onClick={handleMobileCashflowClick}
+                  >
+                    <Wallet size={17} weight="fill" aria-hidden="true" />
+                    <span>Thông tin tài chính cá nhân</span>
+                  </button>
                   <button
                     type="button"
                     className="btn btn-secondary btn-full"

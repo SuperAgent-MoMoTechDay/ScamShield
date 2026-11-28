@@ -20,15 +20,15 @@ class FinancialHealth:
     monthly_expenses: float
     monthly_debt_payment: float
     monthly_surplus: float
-    debt_to_income_ratio: float
+    debt_to_income_ratio: float | None
 
 
 @dataclass
 class InvestmentImpact:
     investment_amount: float
     remaining_liquidity: float
-    liquidity_allocation_ratio: float
-    emergency_runway_months: float
+    liquidity_allocation_ratio: float | None
+    emergency_runway_months: float | None
 
 
 @dataclass
@@ -36,7 +36,7 @@ class StressTest:
     income_drop_pct: float
     expense_increase_pct: float
     stressed_monthly_surplus: float
-    deficit_runway_months: float
+    deficit_runway_months: float | None
 
 
 @dataclass
@@ -44,6 +44,7 @@ class Recommendation:
     status: str
     minimum_reserve_months: int
     suggested_max_investment: float
+    reasons: list[str] = field(default_factory=list)
 
 
 @dataclass

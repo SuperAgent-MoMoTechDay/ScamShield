@@ -229,7 +229,113 @@ class UserAccountTests(unittest.IsolatedAsyncioTestCase):
             await self.accounts.update_personal_cashflow("   ", CASHFLOW)
         with self.assertRaises((TypeError, ValueError)):
             await self.accounts.update_personal_cashflow("test-id-token", {"income": 1})
+        with self.assertRaises(ValueError):
+            await self.accounts.update_personal_cashflow("test-id-token", {**CASHFLOW, "income": -10})
         self.assertEqual(self.requests, [])
+
+    async def test_get_personal_cashflow_returns_uid_and_cashflow(self):
+        self.responses = [
+            (200, {"users": [{"localId": AUTH["localId"]}]}),
+            (200, {"fields": {
+                "Name": {"stringValue": "User"},
+                "Email": {"stringValue": AUTH["email"]},
+                "PersonalCashflow": {"mapValue": {"fields": {
+                    key: {"doubleValue": value} for key, value in CASHFLOW.items()
+                }}},
+            }}),
+        ]
+        result = await self.accounts.get_personal_cashflow("test-id-token")
+        self.assertEqual(result, {"uid": AUTH["localId"], "personal_cashflow": CASHFLOW})
+
+    async def test_patch_personal_cashflow_merges_existing_fields(self):
+        merged = {**CASHFLOW, "income": 150.0, "invest": 35.0}
+        self.responses = [
+            (200, {"users": [{"localId": AUTH["localId"]}]}),
+            (200, {"updateTime": "2026-11-28T00:00:00Z", "fields": {
+                "Name": {"stringValue": "User"},
+                "Email": {"stringValue": AUTH["email"]},
+                "PersonalCashflow": {"mapValue": {"fields": {
+                    key: {"doubleValue": value} for key, value in CASHFLOW.items()
+                }}},
+            }}),
+            (200, {"fields": {
+                "Name": {"stringValue": "User"},
+                "Email": {"stringValue": AUTH["email"]},
+                "PersonalCashflow": {"mapValue": {"fields": {
+                    key: {"doubleValue": value} for key, value in merged.items()
+                }}},
+            }}),
+        ]
+        profile = await self.accounts.patch_personal_cashflow(
+            "test-id-token", {"income": 150, "invest": 35}
+        )
+        self.assertEqual(profile["account"]["PersonalCashflow"], merged)
+        patch_req = self.requests[2]
+        self.assertEqual(patch_req.method, "PATCH")
+        self.assertEqual(
+            patch_req.url.params.get_list("updateMask.fieldPaths"),
+            ["PersonalCashflow"],
+        )
+        self.assertEqual(patch_req.url.params["currentDocument.updateTime"], "2026-11-28T00:00:00Z")
+        self.assertEqual(
+            json.loads(patch_req.content)["fields"]["PersonalCashflow"]["mapValue"]["fields"],
+            {key: {"doubleValue": value} for key, value in merged.items()},
+        )
+
+    async def test_patch_personal_cashflow_requires_all_fields_when_uninitialized(self):
+        self.responses = [
+            (200, {"users": [{"localId": AUTH["localId"]}]}),
+            (200, {"fields": {
+                "Name": {"stringValue": "User"},
+                "Email": {"stringValue": AUTH["email"]},
+                "PersonalCashflow": {"nullValue": None},
+            }}),
+        ]
+        with self.assertRaisesRegex(ValueError, "not initialized"):
+            await self.accounts.patch_personal_cashflow("test-id-token", {"income": 150})
+        self.assertEqual(len(self.requests), 2)
+
+    async def test_patch_rejects_stale_profile_without_retrying_a_destructive_write(self):
+        self.responses = [
+            (200, {"users": [{"localId": AUTH["localId"]}]}),
+            (200, {"updateTime": "2026-11-28T00:00:00Z", "fields": {
+                "Name": {"stringValue": "User"},
+                "Email": {"stringValue": AUTH["email"]},
+                "PersonalCashflow": {"mapValue": {"fields": {
+                    key: {"doubleValue": value} for key, value in CASHFLOW.items()
+                }}},
+            }}),
+            (400, {"error": {"status": "FAILED_PRECONDITION", "message": "The profile changed"}}),
+        ]
+        with self.assertRaisesRegex(FirebaseError, "FAILED_PRECONDITION"):
+            await self.accounts.patch_personal_cashflow("test-id-token", {"invest": 50})
+        self.assertEqual(len(self.requests), 3)
+        self.assertEqual(self.requests[-1].url.params["currentDocument.updateTime"], "2026-11-28T00:00:00Z")
+
+    async def test_patch_personal_cashflow_rejects_invalid_inputs_before_request(self):
+        with self.assertRaises(ValueError):
+            await self.accounts.patch_personal_cashflow("test-id-token", {})
+        with self.assertRaises(ValueError):
+            await self.accounts.patch_personal_cashflow("test-id-token", {"unknown": 10})
+        with self.assertRaises(ValueError):
+            await self.accounts.patch_personal_cashflow("test-id-token", {"income": -1})
+        self.assertEqual(self.requests, [])
+
+    async def test_firestore_error_preserves_canonical_status_code(self):
+        self.responses = [
+            (200, {"users": [{"localId": AUTH["localId"]}]}),
+            (403, {"error": {
+                "code": 403,
+                "message": "Missing or insufficient permissions.",
+                "status": "PERMISSION_DENIED",
+            }}),
+        ]
+        with self.assertRaises(FirebaseError) as caught:
+            await self.accounts.update_personal_cashflow("test-id-token", CASHFLOW)
+        self.assertEqual(
+            str(caught.exception),
+            "PERMISSION_DENIED: Missing or insufficient permissions.",
+        )
 
 
 if __name__ == "__main__":

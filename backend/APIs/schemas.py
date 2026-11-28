@@ -17,12 +17,37 @@ FiniteNumber = StrictInt | StrictFloat
 class PersonalCashflowSchema(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    income: FiniteNumber
-    essential_spending: FiniteNumber
-    non_essential: FiniteNumber
-    repay: FiniteNumber
-    liquidity: FiniteNumber
-    invest: FiniteNumber
+    income: FiniteNumber = Field(ge=0)
+    essential_spending: FiniteNumber = Field(ge=0)
+    non_essential: FiniteNumber = Field(ge=0)
+    repay: FiniteNumber = Field(ge=0)
+    liquidity: FiniteNumber = Field(ge=0)
+    invest: FiniteNumber = Field(ge=0)
+
+
+class PersonalCashflowPatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    income: FiniteNumber | None = Field(default=None, ge=0)
+    essential_spending: FiniteNumber | None = Field(default=None, ge=0)
+    non_essential: FiniteNumber | None = Field(default=None, ge=0)
+    repay: FiniteNumber | None = Field(default=None, ge=0)
+    liquidity: FiniteNumber | None = Field(default=None, ge=0)
+    invest: FiniteNumber | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def validate_has_updates(self) -> "PersonalCashflowPatchRequest":
+        if not self.model_fields_set:
+            raise ValueError("At least one PersonalCashflow field must be provided")
+        for field_name in self.model_fields_set:
+            if getattr(self, field_name) is None:
+                raise ValueError(f"Field '{field_name}' must not be null")
+        return self
+
+
+class UserCashflowResponse(BaseModel):
+    uid: str
+    personal_cashflow: PersonalCashflowSchema | None = None
 
 
 class RegisterRequest(BaseModel):
@@ -178,6 +203,13 @@ class StockSuitabilityStepRequest(StockSymbolRequest):
     income_drop_pct: FiniteNumber = Field(default=30.0, ge=0, le=100)
     expense_increase_pct: FiniteNumber = Field(default=10.0, ge=0)
     minimum_reserve_months: StrictInt = Field(default=6, ge=0, le=60)
+
+    @field_validator("minimum_reserve_months", mode="before")
+    @classmethod
+    def normalize_integer_months(cls, value):
+        if type(value) is float and value.is_integer():
+            return int(value)
+        return value
 
 
 class StockMemoStepRequest(StockSuitabilityStepRequest):

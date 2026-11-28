@@ -4,11 +4,15 @@ python-dotenv
 google-auth[requests]
 arch>=8,<10
 fastapi
+python-multipart
 uvicorn
 pymupdf
 pymupdf4llm
 python-docx
 numpy
+pandas
+scipy
+pyarrow
 opencv-python-headless
 onnxruntime
 paddleocr

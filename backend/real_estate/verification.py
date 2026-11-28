@@ -11,6 +11,7 @@ import httpx
 from .search import RealEstateSearchResult
 
 _MAX_PAGE_BYTES = 2_000_000
+_MAX_PDF_TEXT_PAGES = 15
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,19 @@ def _is_official_url(url: str) -> bool:
         return False
 
 
+def _pdf_text(content: bytes) -> str:
+    import pymupdf
+
+    try:
+        with pymupdf.open(stream=content, filetype="pdf") as document:
+            if document.needs_pass:
+                return ""
+            page_limit = min(document.page_count, _MAX_PDF_TEXT_PAGES)
+            return " ".join(page.get_text() for page in document.pages(0, page_limit))
+    except (ValueError, RuntimeError):
+        return ""
+
+
 async def _verify_source(
     url: str, claim: PlanningClaim, client: httpx.AsyncClient
 ) -> VerifiedPlanningSource | None:
@@ -87,16 +101,24 @@ async def _verify_source(
         async with client.stream("GET", url, follow_redirects=False) as response:
             response.raise_for_status()
             mime = response.headers.get("content-type", "").split(";", 1)[0].lower()
-            if mime not in {"text/html", "text/plain"}:
+            if mime not in {"text/html", "text/plain", "application/pdf"}:
                 return None
             content = bytearray()
             async for chunk in response.aiter_bytes(chunk_size=16_384):
                 content.extend(chunk)
                 if len(content) > _MAX_PAGE_BYTES:
                     return None
-            text = content.decode(response.encoding or "utf-8", errors="replace")
+            encoding = response.encoding or "utf-8"
     except httpx.HTTPError:
         return None
+
+    if mime == "application/pdf":
+        text = await asyncio.to_thread(_pdf_text, bytes(content))
+    else:
+        try:
+            text = content.decode(encoding, errors="replace")
+        except LookupError:
+            return None
 
     if mime == "text/html":
         page = _PageText()
