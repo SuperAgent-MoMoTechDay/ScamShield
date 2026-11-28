@@ -204,6 +204,13 @@ class StockSuitabilityStepRequest(StockSymbolRequest):
     expense_increase_pct: FiniteNumber = Field(default=10.0, ge=0)
     minimum_reserve_months: StrictInt = Field(default=6, ge=0, le=60)
 
+    @field_validator("minimum_reserve_months", mode="before")
+    @classmethod
+    def normalize_integer_months(cls, value):
+        if type(value) is float and value.is_integer():
+            return int(value)
+        return value
+
 
 class StockMemoStepRequest(StockSuitabilityStepRequest):
     news_context: str | None = None

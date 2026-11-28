@@ -9,6 +9,9 @@ pymupdf
 pymupdf4llm
 python-docx
 numpy
+pandas
+scipy
+pyarrow
 opencv-python-headless
 onnxruntime
 paddleocr

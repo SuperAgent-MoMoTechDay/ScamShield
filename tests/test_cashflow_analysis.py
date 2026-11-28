@@ -135,8 +135,17 @@ class CashflowTests(unittest.TestCase):
                 "personal_cashflow": asdict(PersonalCashflow(0, 0, 0, 0, 0, 0)),
                 "intended_investment_vnd": 0,
                 "use_saved_cashflow": False,
+                "minimum_reserve_months": 6.0,
             })
         self.assertEqual(response.status_code, 200, response.text)
         result = response.json()["data"]
         self.assertEqual(result["suitability_status"], "BLOCKED")
         self.assertIsNone(result["cashflow_fit"]["post_investment_runway_months"])
+
+    def test_stock_request_rejects_ambiguous_months(self):
+        from pydantic import ValidationError
+        from backend.APIs.schemas import StockSuitabilityStepRequest
+
+        for value in (True, "6", 6.1):
+            with self.subTest(value=value), self.assertRaises(ValidationError):
+                StockSuitabilityStepRequest(symbol="VCB", minimum_reserve_months=value)
