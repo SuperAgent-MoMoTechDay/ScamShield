@@ -64,7 +64,7 @@ async def _ocr_file(
     ocr_base_url: str = OCR_API_BASE_URL,
     timeout: float = 180.0,
 ) -> str:
-    effective_ocr_key = ocr_api_key or os.getenv("OCR_API_KEY")
+    effective_ocr_key = ocr_api_key or os.getenv("OPENAI_API_KEY")
     if effective_ocr_key:
         ocr_llm = OCRLLM(
             api_key=effective_ocr_key,

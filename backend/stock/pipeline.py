@@ -4,7 +4,7 @@ Luồng xử lý tuần tự cho 1 mã cổ phiếu + `PersonalCashflow`:
     1. Tính năng 1 (Quant Lite):          `get_symbol_quant` / `analyze_symbol_quant`
     2. Tính năng 2 (Fundamental Score):   `get_symbol_fundamentals` + `get_symbol_scorecard` / `score_symbol`
     3. Tính năng 3 (Suitability & Rules): `assess_stock_suitability_from_records` (Lô 100 cp, CF-01..06, STK-RF01..06)
-    4. Tính năng 4 (AI Investment Memo):  `StockMemoGenerator.generate_memo_from_records` (OCR_API_KEY)
+    4. Tính năng 4 (AI Investment Memo):  `StockMemoGenerator.generate_memo_from_records` (OPENAI_API_KEY)
 """
 
 from __future__ import annotations
@@ -116,7 +116,7 @@ async def _step4_ai_memo(
     memo_generator: Optional[StockMemoGenerator],
     reasoning_effort: Optional[str] = DEFAULT_MEMO_REASONING_EFFORT,
 ) -> Dict[str, Any]:
-    """Bước 4: AI Investment Memo đối xứng (Bull vs. Bear) sử dụng `OCR_API_KEY`."""
+    """Bước 4: AI Investment Memo đối xứng (Bull vs. Bear) sử dụng `OPENAI_API_KEY`."""
     generator = memo_generator or StockMemoGenerator(reasoning_effort=reasoning_effort)
     return await generator.generate_memo_from_records(
         fundamentals=fundamentals,

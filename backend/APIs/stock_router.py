@@ -8,7 +8,7 @@ Thiết kế tối ưu cho trải nghiệm Frontend hiển thị từng bước 
     4. `POST /api/stock/step/quant`       — Bước 1 độc lập (Quant Lite + tùy chọn chuỗi giá vẽ biểu đồ)
     5. `POST /api/stock/step/fundamental` — Bước 2 độc lập (Fundamental Scorecard 4 trụ cột + link BCTC gốc)
     6. `POST /api/stock/step/suitability` — Bước 3 độc lập (< 2ms, tối ưu khi kéo thanh trượt số tiền mua)
-    7. `POST /api/stock/step/memo`        — Bước 4 độc lập (AI Investment Memo bằng `OCR_API_KEY` + TTL cache)
+    7. `POST /api/stock/step/memo`        — Bước 4 độc lập (AI Investment Memo bằng `OPENAI_API_KEY` + TTL cache)
 """
 
 from __future__ import annotations

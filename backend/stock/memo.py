@@ -3,7 +3,7 @@
 Nguyên tắc cốt lõi:
     1. Python tính 100% chỉ số Quant, Fundamental Scorecard, Quy đổi lô chẵn 100 cp và Luật cứng
        (`STK-RF01..06`, `CF-01..06`) trước khi gọi LLM.
-    2. LLM (dùng `OCR_API_KEY` tại `OCR_API_BASE_URL`) CHỈ đóng vai trò diễn giải cô đọng từ JSON
+    2. LLM (dùng `OPENAI_API_KEY` tại `OCR_API_BASE_URL`) CHỈ đóng vai trò diễn giải cô đọng từ JSON
        số liệu thật -> không tự tính toán, không bịa số, không phím giá mục tiêu.
     3. Đầu ra được ép JSON chuẩn và chuẩn hóa hậu kiểm (schema + enum + guardrail) để Frontend
        render trực tiếp các thẻ Badge, 3 Bull / 3 Bear, Dòng tiền & Watchlist mà không cần parse chữ.
@@ -398,7 +398,7 @@ def _normalize_memo_output(
 
 
 class StockMemoGenerator:
-    """Async LLM client sinh AI Investment Memo đối xứng bằng `OCR_API_KEY`."""
+    """Async LLM client sinh AI Investment Memo đối xứng bằng `OPENAI_API_KEY`."""
 
     def __init__(
         self,
@@ -410,9 +410,9 @@ class StockMemoGenerator:
         reasoning_effort: Optional[str] = DEFAULT_MEMO_REASONING_EFFORT,
         max_retries: int = 2,
     ) -> None:
-        self.api_key = api_key or os.getenv("OCR_API_KEY")
+        self.api_key = api_key or os.getenv("OPENAI_API_KEY")
         if not self.api_key:
-            raise ValueError("Missing OCR_API_KEY in .env")
+            raise ValueError("Missing OPENAI_API_KEY in .env")
         self.model = model
         self.api_url = f"{base_url.rstrip('/')}/chat/completions"
         self.timeout = timeout

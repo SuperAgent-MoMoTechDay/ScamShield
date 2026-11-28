@@ -1,4 +1,4 @@
-"""Unit tests for Feature 4: AI Investment Memo (`backend/stock/memo.py`) using OCR_API_KEY."""
+"""Unit tests for Feature 4: AI Investment Memo (`backend/stock/memo.py`) using OPENAI_API_KEY."""
 
 from __future__ import annotations
 
@@ -33,14 +33,14 @@ def _mock_httpx_response(payload: dict) -> MagicMock:
 
 
 class StockMemoTests(unittest.IsolatedAsyncioTestCase):
-    def test_requires_ocr_api_key(self):
+    def test_requires_openai_api_key(self):
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(ValueError):
                 StockMemoGenerator(api_key=None)
 
-        with patch.dict(os.environ, {"OCR_API_KEY": "test-ocr-key"}, clear=True):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-openai-key"}, clear=True):
             gen = StockMemoGenerator()
-            self.assertEqual(gen.api_key, "test-ocr-key")
+            self.assertEqual(gen.api_key, "test-openai-key")
 
     def test_build_memo_input_payload_is_compact_and_regime_aware(self):
         # Bank (VCB)
@@ -133,7 +133,7 @@ class StockMemoTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(norm["stance_badge"], "AVOID")
 
-    async def test_generate_symbol_memo_uses_ocr_api_key_and_parses_json(self):
+    async def test_generate_symbol_memo_uses_openai_api_key_and_parses_json(self):
         llm_json = {
             "archetype_code": "DEFENSIVE_DIVIDEND",
             "stock_archetype": "Ngân hàng Phòng thủ",

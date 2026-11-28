@@ -179,7 +179,7 @@ class InvestmentContractOCRFallbackTests(unittest.IsolatedAsyncioTestCase):
             mock_ocr_llm.extract = AsyncMock(return_value="Hợp đồng vay vốn 500 triệu")
 
             with (
-                patch.dict(os.environ, {"OCR_API_KEY": "ocr-key"}),
+                patch.dict(os.environ, {"OPENAI_API_KEY": "ocr-key"}),
                 patch(
                     "backend.document_extractor.pipeline._ocr_fallback.OCRLLM",
                     return_value=mock_ocr_llm,
@@ -203,7 +203,7 @@ class InvestmentContractOCRFallbackTests(unittest.IsolatedAsyncioTestCase):
             mock_local_ocr = MagicMock()
             mock_local_ocr.extract = AsyncMock(return_value="Nội dung từ LocalOCR")
 
-            env_without_ocr = {k: v for k, v in os.environ.items() if k != "OCR_API_KEY"}
+            env_without_ocr = {k: v for k, v in os.environ.items() if k != "OPENAI_API_KEY"}
             with (
                 patch.dict(os.environ, env_without_ocr, clear=True),
                 patch(
@@ -232,7 +232,7 @@ class InvestmentContractOCRFallbackTests(unittest.IsolatedAsyncioTestCase):
             mock_local_ocr = MagicMock()
             mock_local_ocr.extract = AsyncMock(return_value="Nội dung PDF scan")
 
-            env_without_ocr = {k: v for k, v in os.environ.items() if k != "OCR_API_KEY"}
+            env_without_ocr = {k: v for k, v in os.environ.items() if k != "OPENAI_API_KEY"}
             with (
                 patch.dict(os.environ, env_without_ocr, clear=True),
                 patch(
@@ -267,7 +267,7 @@ class InvestmentContractOCRFallbackTests(unittest.IsolatedAsyncioTestCase):
             mock_ocr_llm.extract = AsyncMock(side_effect=["Trang 1", "Trang 2"])
 
             with (
-                patch.dict(os.environ, {"OCR_API_KEY": "ocr-key"}),
+                patch.dict(os.environ, {"OPENAI_API_KEY": "ocr-key"}),
                 patch(
                     "backend.document_extractor.pipeline._ocr_fallback.TextExtractor",
                     return_value=mock_extractor,
@@ -523,7 +523,7 @@ class RentalContractPipelineTests(unittest.IsolatedAsyncioTestCase):
             mock_ocr_llm.extract = AsyncMock(return_value="Hợp đồng thuê phòng P201")
 
             with (
-                patch.dict(os.environ, {"OCR_API_KEY": "ocr-key"}),
+                patch.dict(os.environ, {"OPENAI_API_KEY": "ocr-key"}),
                 patch(
                     "backend.document_extractor.pipeline._ocr_fallback.OCRLLM",
                     return_value=mock_ocr_llm,

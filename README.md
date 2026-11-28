@@ -6,7 +6,7 @@
 
 Mở `/#ra-soat-bds` trên frontend để tải sổ đỏ, hợp đồng đặt cọc, hợp đồng mua bán hoặc hồ sơ dự án. Backend trả thông tin đọc được, dấu hiệu rủi ro, nguồn quy hoạch và các việc cần xác minh trước khi đặt cọc.
 
-Chạy backend từ thư mục gốc bằng `python -m uvicorn backend.APIs.app:app`. Đặt `OCR_API_KEY` trong `backend/.env` để đọc hồ sơ và `LLM_API_KEY` để tra cứu web. Frontend chạy bằng `npm run dev` từ thư mục `frontend` và chuyển tiếp API tới cổng 8000 theo mặc định.
+Chạy backend từ thư mục gốc bằng `python -m uvicorn backend.APIs.app:app`. Đặt `OPENAI_API_KEY` trong `backend/.env` để đọc hồ sơ và `LLM_API_KEY` để tra cứu web. Frontend chạy bằng `npm run dev` từ thư mục `frontend` và chuyển tiếp API tới cổng 8000 theo mặc định.
 
 `POST /api/real-estate/analyze` nhận multipart `files` lặp lại theo thứ tự trang, hỗ trợ PDF/PNG/JPEG với giới hạn 12 trang và 20 MB, và cờ `include_web` mặc định bật. Trạng thái `decision_reference_matched` cho biết số, ngày và tên dự án khớp với nội dung nguồn chính thức. Phạm vi áp dụng cho thửa đất vẫn cần xác minh với cơ quan có thẩm quyền.
 

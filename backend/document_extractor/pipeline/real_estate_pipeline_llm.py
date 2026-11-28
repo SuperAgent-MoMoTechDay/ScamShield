@@ -232,9 +232,9 @@ class RealEstatePipelineLLM:
         verify_company: bool = False,
         web_search: Any = None,
     ) -> None:
-        self.api_key = api_key or os.getenv("OCR_API_KEY")
+        self.api_key = api_key or os.getenv("OPENAI_API_KEY")
         if not self.api_key:
-            raise ValueError("Missing OCR_API_KEY in .env")
+            raise ValueError("Missing OPENAI_API_KEY in .env")
         self.model = model
         self.api_url = f"{base_url.rstrip('/')}/chat/completions"
         self.timeout = timeout
