@@ -64,6 +64,86 @@ Kiểm tra không gọi Firebase thật:
 python -m unittest discover -s tests -p 'test_user_account.py' -v
 ```
 
+## Lịch sử hội thoại bất động sản
+
+Bốn API dưới đây yêu cầu `Authorization: Bearer <Firebase ID token>`. Backend
+kiểm tra token qua Firebase Authentication và lấy UID từ kết quả xác thực;
+request không nhận UID do client cung cấp.
+
+| Method | Đường dẫn | Kết quả |
+| --- | --- | --- |
+| POST | `/api/real-estate/conversations` | Tạo hội thoại, HTTP 201 |
+| GET | `/api/real-estate/conversations` | Liệt kê hội thoại của người dùng |
+| GET | `/api/real-estate/conversations/{id}/messages` | Đọc tin nhắn trong hội thoại |
+| GET | `/api/real-estate/conversations/{id}/analyses/{analysis_id}` | Đọc một lần phân tích đã lưu |
+
+POST nhận JSON `{"title": "Hồ sơ đặt cọc"}` hoặc `{}` để dùng tên mặc định.
+Tên phải có nội dung sau khi bỏ khoảng trắng đầu/cuối, tối đa 200 ký tự.
+ID được backend tạo bằng UUID hex. Các ID trên URL chỉ chấp nhận chữ ASCII,
+chữ số, dấu gạch ngang và gạch dưới, dài 1–128 ký tự.
+
+```text
+UserAccount/{uid}/RealEstateConversations/{conversation_id}
+  title: string
+  created_at: Timestamp
+  updated_at: Timestamp
+  last_message_preview: string = ""
+  latest_analysis_id: string | null
+  active_analysis_id: string | null
+  archived: boolean = false
+  schema_version: integer = 1
+  Messages/{message_id}
+  Analyses/{analysis_id}
+```
+
+Response tạo hội thoại gồm các trường metadata trên và `id`. Timestamp được
+lưu bằng kiểu Firestore Timestamp và trả qua API dưới dạng chuỗi ISO 8601 UTC.
+Hai API danh sách nhận `limit` (1–100, mặc định 20) và `page_token` tùy chọn;
+trả `{"items": [...], "next_page_token": "..."}`. Khi không còn trang,
+`next_page_token` là `null`. Dùng token trả về cho lần gọi sau trên cùng URL;
+không sửa hoặc tự tạo token. Phân trang dùng [Firestore ListDocuments](https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/list).
+Hội thoại sắp theo `updated_at desc, __name__ desc`; tin nhắn theo
+`created_at asc, __name__ asc` để có thứ tự xác định khi thời gian bằng nhau.
+Danh sách hội thoại bao gồm cả hội thoại có `archived = true`.
+
+`Messages` dùng schema `RealEstateMessageResponse` trong
+`backend/APIs/real_estate_schemas.py`: `role` (`user`/`assistant`), `type`
+(`text`/`document_upload`/`analysis_result`), `content`, `attachments`,
+`analysis_ids`, `reply_to_message_id`, `request_id`, `status`
+(`pending`/`streaming`/`completed`/`failed`) và `created_at`.
+Mỗi attachment gồm `attachment_id`, `filename`, `content_type`, `size_bytes`,
+`order` (từ 0) và `storage_path` có thể null. Nội dung PDF/ảnh không nằm trong
+Firestore; đường dẫn Storage dành cho bước tích hợp lưu tệp sau này.
+
+`Analyses` dùng `RealEstateAnalysisResponse`: `source_message_id`, `request_id`,
+`status` (`processing`/`completed`/`failed`), `include_web`, `created_at`,
+`completed_at`, `result`, `error` (`code`, `message`) và `schema_version`.
+`result` chứa đủ `document`, `risk`, `planning`, `verification_checklist`,
+`page_count` như response `/analyze`. Writer phải lưu `coordinates_vn2000`
+dưới dạng `[{"x": ..., "y": ...}]`; API đọc đổi lại thành `[[x, y], ...]`.
+`id` trong các response được lấy từ ID document, không cần lưu thành field.
+
+API trả 401 khi thiếu/sai/hết hạn token, 404 khi không tìm thấy hội thoại hoặc
+báo cáo trong UID đã xác thực, 422 với payload/query/ID không hợp lệ.
+Hội thoại có tồn tại nhưng chưa có tin nhắn trả danh sách rỗng. Phản hồi thành
+công có `Cache-Control: no-store`.
+
+Cần publish lại `backend/Database/firestore.rules` trước khi dùng trên Firebase.
+Rules chỉ cho chủ sở hữu tạo hội thoại với metadata ban đầu và đọc lịch sử;
+không cho client sửa metadata hay ghi/sửa/xóa tin nhắn và báo cáo. Bước ghi
+kết quả sau này cần dùng backend có quyền IAM và kiểm tra UID đã xác thực.
+
+**Phạm vi hiện tại:** bốn API tạo/đọc lịch sử đã có; `/analyze` vẫn giữ nguyên
+contract và chưa tự ghi vào `Messages`/`Analyses`. Chưa có API gửi tin nhắn,
+chat liên tục, tải tệp vào Storage, cập nhật/ẩn/xóa hội thoại hoặc publish rules.
+Hội thoại mới vì vậy có danh sách tin nhắn rỗng cho đến khi tích hợp bước ghi.
+
+Kiểm thử mô phỏng Firebase, không gọi mạng hoặc LLM thật:
+
+```sh
+python -m unittest tests.test_real_estate_history_api -v
+```
+
 ## Thông tin cổ phiếu và vàng theo ngày
 
 ```python

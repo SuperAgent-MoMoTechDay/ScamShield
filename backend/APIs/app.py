@@ -30,6 +30,10 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=[
+            "X-Real-Estate-Conversation-Id",
+            "X-Real-Estate-Analysis-Id",
+        ],
     )
     app.include_router(auth_router)
     app.include_router(user_router)
