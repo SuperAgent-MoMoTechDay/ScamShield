@@ -3,197 +3,164 @@
   border-block: 1px solid var(--border-brand);
 }
 
-.estate-form,
+.estate-intro {
+  max-width: 760px;
+}
+
+.estate-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
 .estate-card {
   min-width: 0;
-  padding: clamp(18px, 3vw, 28px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 28px 26px;
   border: 1px solid var(--border-light);
   border-radius: var(--radius-card);
   background: var(--surface-white);
-  overflow-wrap: anywhere;
+  box-shadow: 0 6px 22px rgba(20, 36, 52, 0.04);
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
 }
 
-.estate-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: 14px;
-  max-width: 720px;
+.estate-card:hover {
+  border-color: var(--border-brand);
+  box-shadow: 0 14px 32px rgba(16, 47, 70, 0.08);
 }
 
-.estate-upload,
-.estate-opt-in,
-.estate-error {
+.estate-card-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
+  margin-bottom: 4px;
 }
 
-.estate-upload {
-  min-height: 44px;
-  color: var(--ocean-800);
-  cursor: pointer;
-}
-
-.estate-upload svg,
-.estate-error svg {
-  flex: none;
-}
-
-.estate-upload small {
-  display: block;
-  margin-top: 4px;
-  color: var(--ink-700);
-}
-
-.estate-form input[type="file"] {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 44px;
-  font: inherit;
-}
-
-.estate-form input::file-selector-button {
-  min-height: 44px;
-  margin-inline-end: 8px;
-  padding-inline: 12px;
-  border: 1px solid var(--border-brand);
-  border-radius: var(--radius-control);
+.estate-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   background: var(--teal-tint);
-  color: var(--ocean-900);
-  font: inherit;
-  cursor: pointer;
-}
-
-.estate-opt-in {
-  min-height: 44px;
-  cursor: pointer;
-}
-
-.estate-opt-in input {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  accent-color: var(--teal-deep);
-}
-
-.estate-form button:disabled {
-  cursor: not-allowed;
-  opacity: 0.62;
-}
-
-.estate-file-note,
-.estate-file-list,
-.estate-status,
-.estate-error {
-  margin: 0;
-  color: var(--ink-700);
-}
-
-.estate-file-list {
-  padding-inline-start: 1.35rem;
-}
-
-.estate-error {
-  color: var(--ocean-800);
-}
-
-.estate-status:not(:empty) {
-  margin: 18px 0;
-}
-
-.estate-result {
-  display: grid;
-  align-items: start;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.estate-card h3 {
-  margin: 0 0 8px;
-  font-size: 1.25rem;
-}
-
-.estate-card p,
-.estate-card blockquote {
-  margin: 0 0 8px;
-  color: var(--ink-700);
-}
-
-.estate-card a {
   color: var(--teal-deep);
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
-.estate-fields {
-  display: grid;
+.estate-card-index {
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--ink-500);
+  font-variant-numeric: tabular-nums;
+}
+
+.estate-card-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--teal-deep);
+}
+
+.estate-card-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.28;
+  letter-spacing: -0.018em;
+  color: var(--ink-900);
+}
+
+.estate-card-desc {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.62;
+  color: var(--ink-700);
+}
+
+.estate-footer-bar {
+  margin-top: 24px;
+  padding: 20px 24px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-card);
+  background: var(--surface-white);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.estate-scope {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
-  margin: 16px 0;
+  min-width: 0;
 }
 
-.estate-fields > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+.estate-scope-label {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink-500);
+  letter-spacing: 0.02em;
+}
+
+.estate-scope-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
-.estate-fields dt {
-  color: var(--ink-700);
-}
-
-.estate-fields dd {
-  margin: 0;
+.estate-scope-item {
+  padding: 5px 12px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  color: var(--ink-900);
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
-.estate-verdict {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+.estate-demo-link {
+  flex: 0 0 auto;
+  display: inline-flex;
   align-items: center;
+  gap: 7px;
+  font-size: 0.90625rem;
+  font-weight: 700;
+  color: var(--teal-cta);
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    gap var(--dur-fast) var(--ease-out);
 }
 
-.estate-verdict strong,
-.estate-evidence li > span {
-  padding: 3px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--teal-tint);
-  color: var(--ocean-900);
-  font-size: 0.875rem;
+.estate-demo-link:hover {
+  color: var(--teal-cta-hover);
+  gap: 10px;
 }
 
-.estate-evidence {
-  list-style: none;
-  padding: 0;
-}
+@media (max-width: 768px) {
+  .estate-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-.estate-evidence li {
-  border-top: 1px solid var(--border-light);
-  padding-block: 12px;
-}
+  .estate-card {
+    padding: 22px 20px;
+  }
 
-.estate-evidence li > span {
-  display: inline-block;
-  margin: 0 0 5px 6px;
-}
-
-.estate-company a + a {
-  margin-inline-start: 8px;
-}
-
-.estate-checklist {
-  padding-inline-start: 1.35rem;
-}
-
-.estate-checklist li + li {
-  margin-top: 9px;
-}
-
-@media (max-width: 740px) {
-  .estate-result {
-    grid-template-columns: 1fr;
+  .estate-footer-bar {
+    padding: 18px 20px;
   }
 }
