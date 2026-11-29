@@ -35,11 +35,32 @@
   --surface-white: #FFFFFF;
   --surface-tint: #F4FAFB;
   --surface-subtle: #F5F8FC;
-  --ink-900: #142434;
-  --ink-700: #354B5E;
-  --ink-500: #52677A;
-  --border-light: #D9E2EB;
-  --border-brand: rgba(8, 124, 131, 0.2);
+  --surface-canvas: #F3F7FA;
+  --ink-900: #0D2030;
+  --ink-800: #1E3446;
+  --ink-700: #354C60;
+  --ink-600: #455D71;
+  --ink-500: #566E82;
+  --ink-400: #7B90A3;
+  --border-light: #D5E0EA;
+  --border-strong: #B8C9D8;
+  --border-brand: rgba(8, 124, 131, 0.28);
+
+  /* Semantic Status (Light Editorial Surfaces) */
+  --status-safe-bg: #E6F4F5;
+  --status-safe-border: rgba(8, 124, 131, 0.32);
+  --status-safe-text: #066369;
+  --status-safe-accent: #087C83;
+
+  --status-high-bg: #FFF7ED;
+  --status-high-border: #FDBA74;
+  --status-high-text: #9A3412;
+  --status-high-accent: #EA580C;
+
+  --status-danger-bg: #FEF2F2;
+  --status-danger-border: #FCA5A5;
+  --status-danger-text: #991B1B;
+  --status-danger-accent: #DC2626;
 
   /* Dark-Surface Text & Dividers */
   --text-on-dark: #FFFFFF;

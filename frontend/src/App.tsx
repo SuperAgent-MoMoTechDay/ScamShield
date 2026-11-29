@@ -13,6 +13,7 @@ import { FinalCtaFooter } from "./components/FinalCtaFooter";
 import { AuthView, type AuthMode } from "./components/AuthView";
 import { PersonalCashflowModal } from "./components/PersonalCashflowModal";
 import { DashboardPage } from "./components/DashboardPage";
+import { FraudDetectionPage } from "./components/FraudDetectionPage";
 import { RealEstatePage } from "./components/RealEstatePage";
 import {
   AuthApiError,
@@ -38,6 +39,11 @@ function isDashboardRoute(pathname: string): boolean {
 function isRealEstateRoute(pathname: string): boolean {
   const normalized = pathname.replace(/\/+$/, "") || "/";
   return normalized === "/real-estate";
+}
+
+function isFraudDetectionRoute(pathname: string): boolean {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  return normalized === "/fraud-detection";
 }
 
 export function App() {
@@ -221,18 +227,34 @@ export function App() {
     );
   }
 
-  if (isDashboardRoute(pathname) || isRealEstateRoute(pathname)) {
+  if (
+    isDashboardRoute(pathname) ||
+    isRealEstateRoute(pathname) ||
+    isFraudDetectionRoute(pathname)
+  ) {
     const isRealEstate = isRealEstateRoute(pathname);
+    const isFraudDetection = isFraudDetectionRoute(pathname);
     return (
       <div className="page-shell">
         <a href="#main-content" className="skip-link">
           {isRealEstate
             ? "Chuyển tới nội dung thẩm định BĐS"
-            : "Chuyển tới nội dung Dashboard"}
+            : isFraudDetection
+              ? "Chuyển tới nội dung phát hiện gian lận"
+              : "Chuyển tới nội dung Dashboard"}
         </a>
 
         {isRealEstate ? (
           <RealEstatePage
+            session={session}
+            onNavigate={navigateTo}
+            onOpenAuth={openAuth}
+            onOpenCashflow={handleOpenCashflow}
+            onSessionUpdate={handleSessionUpdate}
+            onLogout={handleLogout}
+          />
+        ) : isFraudDetection ? (
+          <FraudDetectionPage
             session={session}
             onNavigate={navigateTo}
             onOpenAuth={openAuth}

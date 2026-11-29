@@ -1,14 +1,21 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Buildings,
   ChartLineUp,
   ChatCircleText,
+  Command,
   FileMagnifyingGlass,
-  GearSix,
   House,
   Info,
   List,
-  Plus,
+  MagnifyingGlass,
   SignIn,
   SignOut,
   SquaresFour,
@@ -32,6 +39,7 @@ export type WorkspaceNavId =
 interface SidebarNavItem {
   id: WorkspaceNavId;
   label: string;
+  shortLabel: string;
   icon: typeof SquaresFour;
 }
 
@@ -44,64 +52,105 @@ export interface WorkspaceQuickAction {
   icon: typeof FileMagnifyingGlass;
 }
 
+interface CommandItem {
+  id: string;
+  label: string;
+  hint: string;
+  group: "Không gian" | "Tài khoản";
+  icon: typeof SquaresFour;
+  onSelect: () => void;
+}
+
 export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
-  { id: "overview", label: "Tổng quan", icon: SquaresFour },
-  { id: "contracts", label: "Kiểm tra hợp đồng", icon: FileMagnifyingGlass },
-  { id: "real-estate", label: "Kiểm tra BĐS", icon: Buildings },
-  { id: "advisor", label: "Cố vấn tài chính", icon: Wallet },
-  { id: "stocks", label: "Phân tích cổ phiếu", icon: ChartLineUp },
-  { id: "ai-chat", label: "Trò chuyện AI", icon: ChatCircleText },
+  { id: "overview", label: "Tổng quan", shortLabel: "Tổng quan", icon: SquaresFour },
+  {
+    id: "contracts",
+    label: "Kiểm tra hợp đồng",
+    shortLabel: "Hợp đồng",
+    icon: FileMagnifyingGlass,
+  },
+  {
+    id: "real-estate",
+    label: "Thẩm định BĐS",
+    shortLabel: "Bất động sản",
+    icon: Buildings,
+  },
+  {
+    id: "advisor",
+    label: "Cố vấn dòng tiền",
+    shortLabel: "Dòng tiền",
+    icon: Wallet,
+  },
+  {
+    id: "stocks",
+    label: "Phân tích cổ phiếu",
+    shortLabel: "Cổ phiếu",
+    icon: ChartLineUp,
+  },
+  {
+    id: "ai-chat",
+    label: "Trò chuyện AI",
+    shortLabel: "Trò chuyện AI",
+    icon: ChatCircleText,
+  },
+];
+
+const TOP_NAV_IDS: WorkspaceNavId[] = [
+  "overview",
+  "contracts",
+  "real-estate",
+  "advisor",
 ];
 
 export const WORKSPACE_QUICK_ACTIONS: WorkspaceQuickAction[] = [
   {
     id: "contracts",
-    title: "Hợp đồng",
-    eyebrow: "Contract & Scam Scan",
+    title: "Kiểm tra hợp đồng & gian lận",
+    eyebrow: "Contract Risk Intelligence",
     description:
-      "Rà soát điều khoản bất thường, dấu hiệu lừa đảo và mâu thuẫn pháp lý trước khi ký.",
-    ctaLabel: "Kiểm tra hợp đồng",
+      "Rà soát điều khoản đầu tư, lao động, thuê nhà và đối chiếu mã số thuế, cảnh báo lừa đảo công khai trước khi ký.",
+    ctaLabel: "Mở phòng rà soát hợp đồng",
     icon: FileMagnifyingGlass,
   },
   {
     id: "real-estate",
-    title: "BĐS",
+    title: "Thẩm định hồ sơ BĐS",
     eyebrow: "Real Estate Due Diligence",
     description:
-      "Thẩm định sổ đỏ, hợp đồng đặt cọc, tiến độ thanh toán và đối chiếu thông tin quy hoạch.",
-    ctaLabel: "Thẩm định hồ sơ BĐS",
+      "Đọc sổ đỏ, hợp đồng đặt cọc, kiểm tra 5 hạng mục pháp lý và đối chiếu nguồn quy hoạch chính thức.",
+    ctaLabel: "Mở phòng thẩm định BĐS",
     icon: Buildings,
   },
   {
     id: "advisor",
-    title: "Cố vấn",
+    title: "Cố vấn dòng tiền cá nhân",
     eyebrow: "Personal Cashflow",
     description:
-      "Đo sức chịu tải dòng tiền cá nhân, quỹ dự phòng 6 tháng và hạn mức xuống tiền an toàn.",
+      "Đo sức chịu tải tài chính, quỹ dự phòng 6 tháng, tỷ lệ DTI và hạn mức xuống tiền an toàn.",
     ctaLabel: "Đánh giá dòng tiền",
     icon: Wallet,
   },
   {
     id: "stocks",
-    title: "Cổ phiếu",
+    title: "Phân tích cổ phiếu VN50",
     eyebrow: "Equity Intelligence",
     description:
-      "Đọc dữ liệu doanh nghiệp, định giá cơ bản và nhận diện rủi ro trọng yếu trên thị trường.",
-    ctaLabel: "Phân tích cổ phiếu",
+      "Đọc dữ liệu cơ bản doanh nghiệp, định giá và mô hình định lượng rủi ro thị trường.",
+    ctaLabel: "Xem phạm vi phân tích",
     icon: ChartLineUp,
   },
 ];
 
 interface WorkspaceShellProps {
   activeNav: WorkspaceNavId;
-  title: string;
-  subtitle: string;
+  title?: string;
+  subtitle?: string;
+  hidePageHeader?: boolean;
   session: AuthSession | null;
   onNavigate: (path: string) => void;
   onOpenAuth: (mode?: AuthMode) => void;
   onOpenCashflow: () => void;
   onLogout: () => void;
-  showQuickCheckMenu?: boolean;
   topbarActions?: ReactNode;
   externalNotice?: string | null;
   onClearExternalNotice?: () => void;
@@ -112,310 +161,493 @@ export function WorkspaceShell({
   activeNav,
   title,
   subtitle,
+  hidePageHeader = false,
   session,
   onNavigate,
   onOpenAuth,
   onOpenCashflow,
   onLogout,
-  showQuickCheckMenu = false,
   topbarActions,
   externalNotice,
   onClearExternalNotice,
   children,
 }: WorkspaceShellProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
   const [moduleNotice, setModuleNotice] = useState<string | null>(null);
-  const quickMenuRef = useRef<HTMLDivElement | null>(null);
+  const commandInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (!quickMenuOpen) return;
-    const handleOutside = (event: MouseEvent) => {
-      if (
-        quickMenuRef.current &&
-        !quickMenuRef.current.contains(event.target as Node)
-      ) {
-        setQuickMenuOpen(false);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen((prev) => !prev);
+        setMobileNavOpen(false);
+        return;
+      }
+      if (event.key === "Escape") {
+        setCommandOpen(false);
+        setMobileNavOpen(false);
       }
     };
-    const handleEsc = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setQuickMenuOpen(false);
-    };
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEsc);
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEsc);
-    };
-  }, [quickMenuOpen]);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   useEffect(() => {
-    if (!sidebarOpen) return;
+    if (!commandOpen) {
+      setCommandQuery("");
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      commandInputRef.current?.focus();
+    }, 30);
+    return () => window.clearTimeout(timer);
+  }, [commandOpen]);
+
+  useEffect(() => {
+    if (!commandOpen && !mobileNavOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const handleEsc = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSidebarOpen(false);
-    };
-    document.addEventListener("keydown", handleEsc);
     return () => {
       document.body.style.overflow = prevOverflow;
-      document.removeEventListener("keydown", handleEsc);
     };
-  }, [sidebarOpen]);
+  }, [commandOpen, mobileNavOpen]);
 
-  const handleModuleSelect = (id: WorkspaceNavId, label: string) => {
-    setSidebarOpen(false);
-    setQuickMenuOpen(false);
-    setModuleNotice(null);
-    onClearExternalNotice?.();
+  const handleModuleSelect = useCallback(
+    (id: WorkspaceNavId, label: string) => {
+      setMobileNavOpen(false);
+      setCommandOpen(false);
+      setModuleNotice(null);
+      onClearExternalNotice?.();
 
-    if (id === "overview") {
-      onNavigate("/dashboard");
-      return;
-    }
+      if (id === "overview") {
+        onNavigate("/dashboard");
+        return;
+      }
 
-    if (id === "real-estate") {
-      onNavigate("/real-estate");
-      return;
-    }
+      if (id === "contracts") {
+        onNavigate("/fraud-detection");
+        return;
+      }
 
-    if (id === "advisor") {
-      onOpenCashflow();
-      return;
-    }
+      if (id === "real-estate") {
+        onNavigate("/real-estate");
+        return;
+      }
 
-    setModuleNotice(
-      `Trang "${label}" sẽ được xây dựng ở bước tiếp theo. Hiện tại bạn có thể sử dụng Tổng quan (/dashboard), Thẩm định BĐS (/real-estate) và Cố vấn tài chính.`
-    );
-  };
+      if (id === "advisor") {
+        onOpenCashflow();
+        return;
+      }
 
-  const handleOpenSettings = () => {
-    setSidebarOpen(false);
+      setModuleNotice(
+        `Phân hệ "${label}" đang được hoàn thiện cho đợt phát hành tiếp theo. Hiện tại bạn có thể sử dụng Tổng quan, Kiểm tra hợp đồng, Thẩm định BĐS và Cố vấn dòng tiền.`
+      );
+    },
+    [onClearExternalNotice, onNavigate, onOpenCashflow]
+  );
+
+  const topNavItems = useMemo(
+    () =>
+      TOP_NAV_IDS.map((id) =>
+        SIDEBAR_NAV_ITEMS.find((item) => item.id === id)
+      ).filter((item): item is SidebarNavItem => Boolean(item)),
+    []
+  );
+
+  const commandItems = useMemo<CommandItem[]>(() => {
+    const items: CommandItem[] = [
+      {
+        id: "cmd-overview",
+        label: "Tổng quan không gian làm việc",
+        hint: "Chỉ số dòng tiền, phân hệ sẵn sàng và lịch sử gần đây",
+        group: "Không gian",
+        icon: SquaresFour,
+        onSelect: () => handleModuleSelect("overview", "Tổng quan"),
+      },
+      {
+        id: "cmd-contracts",
+        label: "Kiểm tra hợp đồng & phát hiện gian lận",
+        hint: "Đầu tư, lao động, thuê nhà và xác minh doanh nghiệp",
+        group: "Không gian",
+        icon: FileMagnifyingGlass,
+        onSelect: () => handleModuleSelect("contracts", "Kiểm tra hợp đồng"),
+      },
+      {
+        id: "cmd-real-estate",
+        label: "Thẩm định hồ sơ bất động sản",
+        hint: "Sổ đỏ, hợp đồng đặt cọc và đối chiếu nguồn quy hoạch",
+        group: "Không gian",
+        icon: Buildings,
+        onSelect: () => handleModuleSelect("real-estate", "Thẩm định BĐS"),
+      },
+      {
+        id: "cmd-advisor",
+        label: "Hồ sơ dòng tiền & hạn mức đầu tư",
+        hint: "Tính quỹ dự phòng 6 tháng, DTI và kịch bản căng thẳng",
+        group: "Không gian",
+        icon: Wallet,
+        onSelect: () => handleModuleSelect("advisor", "Cố vấn dòng tiền"),
+      },
+      {
+        id: "cmd-stocks",
+        label: "Phân tích cổ phiếu VN50",
+        hint: "Đang hoàn thiện cho đợt phát hành tiếp theo",
+        group: "Không gian",
+        icon: ChartLineUp,
+        onSelect: () => handleModuleSelect("stocks", "Phân tích cổ phiếu"),
+      },
+      {
+        id: "cmd-home",
+        label: "Về trang chủ ScamShield",
+        hint: "Mở trang giới thiệu hệ sinh thái sản phẩm",
+        group: "Tài khoản",
+        icon: House,
+        onSelect: () => {
+          setCommandOpen(false);
+          onNavigate("/");
+        },
+      },
+    ];
+
     if (session) {
-      onOpenCashflow();
+      items.push({
+        id: "cmd-logout",
+        label: "Đăng xuất tài khoản",
+        hint: session.account.Email,
+        group: "Tài khoản",
+        icon: SignOut,
+        onSelect: () => {
+          setCommandOpen(false);
+          onLogout();
+        },
+      });
     } else {
-      onOpenAuth("login");
+      items.push({
+        id: "cmd-login",
+        label: "Đăng nhập tài khoản",
+        hint: "Đồng bộ hồ sơ dòng tiền và lịch sử thẩm định",
+        group: "Tài khoản",
+        icon: SignIn,
+        onSelect: () => {
+          setCommandOpen(false);
+          onOpenAuth("login");
+        },
+      });
     }
-  };
+
+    return items;
+  }, [handleModuleSelect, onLogout, onNavigate, onOpenAuth, session]);
+
+  const filteredCommands = useMemo(() => {
+    const q = commandQuery.trim().toLowerCase();
+    if (!q) return commandItems;
+    return commandItems.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        item.hint.toLowerCase().includes(q)
+    );
+  }, [commandItems, commandQuery]);
 
   const userInitials = session ? getUserInitials(session.account.Name) : "KH";
   const activeNotice = externalNotice ?? moduleNotice;
 
   return (
-    <div className="dash-shell">
-      {sidebarOpen && (
-        <div
-          className="dash-sidebar-backdrop"
-          role="presentation"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+    <div className="ws-shell">
+      <div className="ws-atmosphere" aria-hidden="true" />
+      <div className="ws-grain" aria-hidden="true" />
 
-      <aside
-        className={`dash-sidebar ${sidebarOpen ? "is-open" : ""}`}
-        aria-label="Điều hướng không gian làm việc"
-      >
-        <div className="dash-sidebar-head">
-          <button
-            type="button"
-            className="dash-brand-btn"
-            onClick={() => onNavigate("/")}
-            title="Quay về trang chủ ScamShield"
-          >
-            <span className="dash-brand-mark" aria-hidden="true">
-              <img
-                src={mascotAvatar}
-                alt=""
-                className="dash-brand-mascot"
-              />
-            </span>
-            <span className="dash-brand-copy">
-              <span className="dash-brand-name">
-                Scam<span className="dash-brand-accent">Shield</span>
+      {/* Architectural Single-Line Top Navigation (<= 62px) */}
+      <header className="ws-nav-wrap">
+        <div className="ws-nav-bar">
+          <div className="ws-nav-left">
+            <button
+              type="button"
+              className="ws-brand-btn"
+              onClick={() => onNavigate("/")}
+              title="Quay về trang chủ ScamShield"
+            >
+              <span className="ws-brand-mark" aria-hidden="true">
+                <img src={mascotAvatar} alt="" className="ws-brand-img" />
               </span>
-              <span className="dash-brand-sub">Financial Intelligence</span>
-            </span>
-          </button>
+              <span className="ws-brand-wordmark">
+                Scam<span>Shield</span>
+              </span>
+            </button>
 
-          <button
-            type="button"
-            className="dash-sidebar-close"
-            aria-label="Đóng thanh điều hướng"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <X size={20} weight="bold" aria-hidden="true" />
-          </button>
-        </div>
-
-        <nav className="dash-nav" aria-label="Danh mục chức năng">
-          <ul className="dash-nav-list">
-            {SIDEBAR_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = item.id === activeNav;
-              return (
-                <li key={item.id}>
+            <nav className="ws-nav-links" aria-label="Điều hướng không gian làm việc">
+              {topNavItems.map((item) => {
+                const isActive = item.id === activeNav;
+                return (
                   <button
+                    key={item.id}
                     type="button"
-                    className={`dash-nav-item ${isActive ? "is-active" : ""}`}
+                    className={`ws-nav-link ${isActive ? "is-active" : ""}`}
                     aria-current={isActive ? "page" : undefined}
                     onClick={() => handleModuleSelect(item.id, item.label)}
                   >
+                    {item.shortLabel}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="ws-nav-right">
+            <button
+              type="button"
+              className="ws-cmd-trigger"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Mở bảng lệnh nhanh"
+            >
+              <MagnifyingGlass size={15} weight="bold" aria-hidden="true" />
+              <span className="ws-cmd-text">Lệnh nhanh</span>
+              <kbd className="ws-cmd-kbd">
+                <Command size={11} weight="bold" aria-hidden="true" />K
+              </kbd>
+            </button>
+
+            <div className="ws-user-chip">
+              <span className="ws-user-avatar" aria-hidden="true">
+                {userInitials}
+              </span>
+              <span className="ws-user-name">
+                {session ? session.account.Name : "Khách"}
+              </span>
+              {session ? (
+                <button
+                  type="button"
+                  className="ws-user-icon-btn"
+                  aria-label="Đăng xuất"
+                  title="Đăng xuất"
+                  onClick={onLogout}
+                >
+                  <SignOut size={16} weight="bold" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ws-user-icon-btn"
+                  aria-label="Đăng nhập"
+                  title="Đăng nhập"
+                  onClick={() => onOpenAuth("login")}
+                >
+                  <SignIn size={16} weight="bold" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="ws-mobile-menu-btn"
+              aria-label="Mở danh mục điều hướng"
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen(true)}
+            >
+              <List size={20} weight="bold" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main id="main-content" className="ws-main">
+        {!hidePageHeader && (title || topbarActions) && (
+          <div className="ws-page-header">
+            <div className="ws-page-heading">
+              {title && <h1 className="ws-page-title">{title}</h1>}
+              {subtitle && <p className="ws-page-subtitle">{subtitle}</p>}
+            </div>
+            {topbarActions && (
+              <div className="ws-page-actions">{topbarActions}</div>
+            )}
+          </div>
+        )}
+
+        {activeNotice && (
+          <div className="ws-notice" role="status">
+            <div className="ws-notice-copy">
+              <Info size={18} weight="fill" aria-hidden="true" />
+              <span>{activeNotice}</span>
+            </div>
+            <button
+              type="button"
+              className="ws-notice-close"
+              aria-label="Đóng thông báo"
+              onClick={() => {
+                setModuleNotice(null);
+                onClearExternalNotice?.();
+              }}
+            >
+              <X size={16} weight="bold" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {children}
+      </main>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileNavOpen && (
+        <div
+          className="ws-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu điều hướng"
+        >
+          <div
+            className="ws-overlay-backdrop"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <div className="ws-mobile-drawer">
+            <div className="ws-mobile-drawer-head">
+              <span className="ws-brand-wordmark">
+                Scam<span>Shield</span>
+              </span>
+              <button
+                type="button"
+                className="ws-icon-close"
+                aria-label="Đóng menu"
+                onClick={() => setMobileNavOpen(false)}
+              >
+                <X size={18} weight="bold" aria-hidden="true" />
+              </button>
+            </div>
+
+            <nav className="ws-mobile-drawer-nav" aria-label="Danh mục di động">
+              {SIDEBAR_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = item.id === activeNav;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`ws-mobile-link ${isActive ? "is-active" : ""}`}
+                    onClick={() => handleModuleSelect(item.id, item.label)}
+                  >
                     <Icon
-                      size={19}
+                      size={18}
                       weight={isActive ? "fill" : "regular"}
                       aria-hidden="true"
                     />
                     <span>{item.label}</span>
                   </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+                );
+              })}
+            </nav>
 
-        <div className="dash-sidebar-footer">
-          <button
-            type="button"
-            className="dash-nav-item dash-settings-btn"
-            onClick={handleOpenSettings}
-          >
-            <GearSix size={19} weight="regular" aria-hidden="true" />
-            <span>Cài đặt</span>
-          </button>
-
-          <div className="dash-user-card">
-            <span className="dash-user-avatar" aria-hidden="true">
-              {userInitials}
-            </span>
-            <div className="dash-user-meta">
-              <strong>
-                {session ? session.account.Name : "Khách trải nghiệm"}
-              </strong>
-              <span>
-                {session ? session.account.Email : "Chưa đăng nhập tài khoản"}
-              </span>
-            </div>
-            {session ? (
+            <div className="ws-mobile-drawer-foot">
               <button
                 type="button"
-                className="dash-user-action"
-                aria-label="Đăng xuất"
-                title="Đăng xuất"
-                onClick={onLogout}
+                className="ws-mobile-link"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  onNavigate("/");
+                }}
               >
-                <SignOut size={17} weight="bold" aria-hidden="true" />
+                <House size={18} weight="regular" aria-hidden="true" />
+                <span>Trang chủ</span>
               </button>
-            ) : (
-              <button
-                type="button"
-                className="dash-user-action"
-                aria-label="Đăng nhập"
-                title="Đăng nhập"
-                onClick={() => onOpenAuth("login")}
-              >
-                <SignIn size={17} weight="bold" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        </div>
-      </aside>
 
-      <div className="dash-main-wrap">
-        <header className="dash-topbar">
-          <div className="dash-topbar-left">
-            <button
-              type="button"
-              className="dash-menu-trigger"
-              aria-label="Mở menu điều hướng"
-              aria-expanded={sidebarOpen}
-              onClick={() => setSidebarOpen(true)}
-            >
-              <List size={21} weight="bold" aria-hidden="true" />
-            </button>
-            <div className="dash-topbar-heading">
-              <h1 className="dash-page-title">{title}</h1>
-              <span className="dash-page-sub">{subtitle}</span>
-            </div>
-          </div>
-
-          <div className="dash-topbar-actions">
-            <button
-              type="button"
-              className="dash-home-link"
-              onClick={() => onNavigate("/")}
-            >
-              <House size={16} weight="bold" aria-hidden="true" />
-              <span>Trang chủ</span>
-            </button>
-
-            {topbarActions}
-
-            {showQuickCheckMenu && (
-              <div className="dash-quick-menu-wrap" ref={quickMenuRef}>
+              {session ? (
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm dash-new-check-btn"
-                  aria-expanded={quickMenuOpen}
-                  aria-haspopup="menu"
-                  onClick={() => setQuickMenuOpen((prev) => !prev)}
+                  className="ws-mobile-link"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    onLogout();
+                  }}
                 >
-                  <Plus size={16} weight="bold" aria-hidden="true" />
-                  <span>Kiểm tra mới</span>
+                  <SignOut size={18} weight="regular" aria-hidden="true" />
+                  <span>Đăng xuất ({session.account.Name})</span>
                 </button>
-
-                {quickMenuOpen && (
-                  <div className="dash-quick-menu" role="menu">
-                    <span className="dash-quick-menu-label">
-                      Chọn tác vụ kiểm tra
-                    </span>
-                    {WORKSPACE_QUICK_ACTIONS.map((action) => {
-                      const Icon = action.icon;
-                      return (
-                        <button
-                          key={action.id}
-                          type="button"
-                          role="menuitem"
-                          className="dash-quick-menu-item"
-                          onClick={() =>
-                            handleModuleSelect(action.id, action.ctaLabel)
-                          }
-                        >
-                          <Icon size={17} weight="duotone" aria-hidden="true" />
-                          <span>{action.ctaLabel}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
+              ) : (
+                <button
+                  type="button"
+                  className="ws-mobile-link"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    onOpenAuth("login");
+                  }}
+                >
+                  <SignIn size={18} weight="regular" aria-hidden="true" />
+                  <span>Đăng nhập</span>
+                </button>
+              )}
+            </div>
           </div>
-        </header>
+        </div>
+      )}
 
-        <main id="main-content" className="dash-content">
-          {activeNotice && (
-            <div className="dash-module-notice" role="status">
-              <div className="dash-module-notice-copy">
-                <Info size={18} weight="fill" aria-hidden="true" />
-                <span>{activeNotice}</span>
-              </div>
+      {/* Global Command Palette (Cmd+K / Ctrl+K) */}
+      {commandOpen && (
+        <div
+          className="ws-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Bảng lệnh nhanh"
+        >
+          <div
+            className="ws-overlay-backdrop"
+            onClick={() => setCommandOpen(false)}
+          />
+          <div className="ws-palette">
+            <div className="ws-palette-input-wrap">
+              <MagnifyingGlass size={18} weight="bold" aria-hidden="true" />
+              <label htmlFor="ws-command-search" className="ws-sr-only">
+                Tìm kiếm tác vụ hoặc điều hướng
+              </label>
+              <input
+                ref={commandInputRef}
+                id="ws-command-search"
+                type="text"
+                value={commandQuery}
+                onChange={(e) => setCommandQuery(e.target.value)}
+                placeholder="Tìm tác vụ: hợp đồng, bất động sản, dòng tiền..."
+                className="ws-palette-input"
+              />
               <button
                 type="button"
-                className="dash-notice-close"
-                aria-label="Đóng thông báo"
-                onClick={() => {
-                  setModuleNotice(null);
-                  onClearExternalNotice?.();
-                }}
+                className="ws-icon-close"
+                aria-label="Đóng bảng lệnh"
+                onClick={() => setCommandOpen(false)}
               >
                 <X size={16} weight="bold" aria-hidden="true" />
               </button>
             </div>
-          )}
 
-          {children}
-        </main>
-      </div>
+            <div className="ws-palette-list">
+              {filteredCommands.length === 0 ? (
+                <p className="ws-palette-empty">
+                  Không tìm thấy lệnh phù hợp với "{commandQuery}".
+                </p>
+              ) : (
+                filteredCommands.map((cmd) => {
+                  const Icon = cmd.icon;
+                  return (
+                    <button
+                      key={cmd.id}
+                      type="button"
+                      className="ws-palette-item"
+                      onClick={cmd.onSelect}
+                    >
+                      <span className="ws-palette-icon" aria-hidden="true">
+                        <Icon size={18} weight="duotone" />
+                      </span>
+                      <span className="ws-palette-copy">
+                        <strong>{cmd.label}</strong>
+                        <span>{cmd.hint}</span>
+                      </span>
+                      <span className="ws-palette-group">{cmd.group}</span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
