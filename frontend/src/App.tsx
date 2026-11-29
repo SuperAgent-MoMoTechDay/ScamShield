@@ -12,6 +12,7 @@ import { FaqSection } from "./components/FaqSection";
 import { FinalCtaFooter } from "./components/FinalCtaFooter";
 import { AuthView, type AuthMode } from "./components/AuthView";
 import { PersonalCashflowModal } from "./components/PersonalCashflowModal";
+import { DashboardPage } from "./components/DashboardPage";
 import {
   AuthApiError,
   clearStoredSession,
@@ -28,8 +29,16 @@ function getAuthModeFromHash(hash: string): AuthMode | null {
   return null;
 }
 
+function isDashboardRoute(pathname: string): boolean {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  return normalized === "/dashboard";
+}
+
 export function App() {
   const demoHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const [pathname, setPathname] = useState<string>(
+    () => window.location.pathname
+  );
   const [authMode, setAuthMode] = useState<AuthMode | null>(() =>
     getAuthModeFromHash(window.location.hash)
   );
@@ -40,14 +49,15 @@ export function App() {
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    const syncFromHash = () => {
+    const syncLocation = () => {
+      setPathname(window.location.pathname);
       setAuthMode(getAuthModeFromHash(window.location.hash));
     };
-    window.addEventListener("hashchange", syncFromHash);
-    window.addEventListener("popstate", syncFromHash);
+    window.addEventListener("hashchange", syncLocation);
+    window.addEventListener("popstate", syncLocation);
     return () => {
-      window.removeEventListener("hashchange", syncFromHash);
-      window.removeEventListener("popstate", syncFromHash);
+      window.removeEventListener("hashchange", syncLocation);
+      window.removeEventListener("popstate", syncLocation);
     };
   }, []);
 
@@ -96,10 +106,24 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [authNotice]);
 
+  const navigateTo = (nextPath: string) => {
+    if (window.location.pathname !== nextPath || window.location.hash) {
+      window.history.pushState(null, "", nextPath);
+    }
+    setPathname(nextPath);
+    setAuthMode(null);
+    setCashflowModalOpen(false);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
+
   const openAuth = (mode: AuthMode = "login") => {
     const nextHash = mode === "register" ? "#dang-ky" : "#dang-nhap";
     if (window.location.hash !== nextHash) {
-      window.history.pushState(null, "", nextHash);
+      window.history.pushState(
+        null,
+        "",
+        window.location.pathname + window.location.search + nextHash
+      );
     }
     setCashflowModalOpen(false);
     setAuthMode(mode);
@@ -191,6 +215,48 @@ export function App() {
     );
   }
 
+  if (isDashboardRoute(pathname)) {
+    return (
+      <div className="page-shell">
+        <a href="#main-content" className="skip-link">
+          Chuyển tới nội dung Dashboard
+        </a>
+
+        <DashboardPage
+          session={session}
+          onNavigateHome={() => navigateTo("/")}
+          onOpenAuth={openAuth}
+          onOpenCashflow={handleOpenCashflow}
+          onLogout={handleLogout}
+        />
+
+        {session && cashflowModalOpen && (
+          <PersonalCashflowModal
+            session={session}
+            onClose={() => setCashflowModalOpen(false)}
+            onSessionUpdate={handleSessionUpdate}
+            onSessionExpired={handleSessionExpired}
+            onLogout={handleLogout}
+          />
+        )}
+
+        {authNotice && (
+          <div className="auth-toast" role="status" aria-live="polite">
+            <span>{authNotice}</span>
+            <button
+              type="button"
+              className="auth-toast-close"
+              aria-label="Đóng thông báo"
+              onClick={() => setAuthNotice(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="page-shell">
       <a href="#main-content" className="skip-link">
@@ -201,6 +267,7 @@ export function App() {
         session={session}
         onOpenAuth={openAuth}
         onOpenCashflow={handleOpenCashflow}
+        onNavigateDashboard={() => navigateTo("/dashboard")}
         onLogout={handleLogout}
       />
 

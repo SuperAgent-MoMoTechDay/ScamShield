@@ -8,6 +8,7 @@ interface HeaderProps {
   session: AuthSession | null;
   onOpenAuth: (mode?: "login" | "register") => void;
   onOpenCashflow: () => void;
+  onNavigateDashboard: () => void;
   onLogout: () => void;
 }
 
@@ -15,6 +16,7 @@ export function Header({
   session,
   onOpenAuth,
   onOpenCashflow,
+  onNavigateDashboard,
   onLogout,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -115,6 +117,27 @@ export function Header({
                 </a>
               </li>
             ))}
+            <li>
+              <a
+                href="/dashboard"
+                className="nav-link"
+                onClick={(event) => {
+                  if (
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey ||
+                    event.button !== 0
+                  ) {
+                    return;
+                  }
+                  event.preventDefault();
+                  onNavigateDashboard();
+                }}
+              >
+                Dashboard
+              </a>
+            </li>
           </ul>
         </nav>
 
@@ -210,6 +233,28 @@ export function Header({
                     </a>
                   </li>
                 ))}
+                <li>
+                  <a
+                    href="/dashboard"
+                    className="mobile-nav-link"
+                    onClick={(event) => {
+                      if (
+                        event.metaKey ||
+                        event.ctrlKey ||
+                        event.shiftKey ||
+                        event.altKey ||
+                        event.button !== 0
+                      ) {
+                        return;
+                      }
+                      event.preventDefault();
+                      setMenuOpen(false);
+                      onNavigateDashboard();
+                    }}
+                  >
+                    Dashboard
+                  </a>
+                </li>
               </ul>
             </nav>
 
