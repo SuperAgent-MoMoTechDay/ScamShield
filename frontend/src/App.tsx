@@ -13,6 +13,7 @@ import { FinalCtaFooter } from "./components/FinalCtaFooter";
 import { AuthView, type AuthMode } from "./components/AuthView";
 import { PersonalCashflowModal } from "./components/PersonalCashflowModal";
 import { DashboardPage } from "./components/DashboardPage";
+import { RealEstatePage } from "./components/RealEstatePage";
 import {
   AuthApiError,
   clearStoredSession,
@@ -32,6 +33,11 @@ function getAuthModeFromHash(hash: string): AuthMode | null {
 function isDashboardRoute(pathname: string): boolean {
   const normalized = pathname.replace(/\/+$/, "") || "/";
   return normalized === "/dashboard";
+}
+
+function isRealEstateRoute(pathname: string): boolean {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  return normalized === "/real-estate";
 }
 
 export function App() {
@@ -215,20 +221,34 @@ export function App() {
     );
   }
 
-  if (isDashboardRoute(pathname)) {
+  if (isDashboardRoute(pathname) || isRealEstateRoute(pathname)) {
+    const isRealEstate = isRealEstateRoute(pathname);
     return (
       <div className="page-shell">
         <a href="#main-content" className="skip-link">
-          Chuyển tới nội dung Dashboard
+          {isRealEstate
+            ? "Chuyển tới nội dung thẩm định BĐS"
+            : "Chuyển tới nội dung Dashboard"}
         </a>
 
-        <DashboardPage
-          session={session}
-          onNavigateHome={() => navigateTo("/")}
-          onOpenAuth={openAuth}
-          onOpenCashflow={handleOpenCashflow}
-          onLogout={handleLogout}
-        />
+        {isRealEstate ? (
+          <RealEstatePage
+            session={session}
+            onNavigate={navigateTo}
+            onOpenAuth={openAuth}
+            onOpenCashflow={handleOpenCashflow}
+            onSessionUpdate={handleSessionUpdate}
+            onLogout={handleLogout}
+          />
+        ) : (
+          <DashboardPage
+            session={session}
+            onNavigate={navigateTo}
+            onOpenAuth={openAuth}
+            onOpenCashflow={handleOpenCashflow}
+            onLogout={handleLogout}
+          />
+        )}
 
         {session && cashflowModalOpen && (
           <PersonalCashflowModal
@@ -300,7 +320,9 @@ export function App() {
         <EcosystemModules />
         <UniqueSellingPoints />
         <ScamDemo demoHeadingRef={demoHeadingRef} />
-        <RealEstateReview />
+        <RealEstateReview
+          onNavigateRealEstate={() => navigateTo("/real-estate")}
+        />
         <HowItWorks />
         <PersonalFinance
           session={session}

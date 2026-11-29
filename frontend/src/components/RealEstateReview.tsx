@@ -50,7 +50,13 @@ const SUPPORTED_DOCUMENTS = [
   "Hồ sơ dự án",
 ] as const;
 
-export function RealEstateReview() {
+interface RealEstateReviewProps {
+  onNavigateRealEstate?: () => void;
+}
+
+export function RealEstateReview({
+  onNavigateRealEstate,
+}: RealEstateReviewProps) {
   const { ref, isVisible } = useReveal<HTMLElement>();
 
   return (
@@ -110,10 +116,33 @@ export function RealEstateReview() {
             </ul>
           </div>
 
-          <a href="#trai-nghiem" className="estate-demo-link">
-            <span>Xem minh họa trích đoạn BĐS</span>
-            <ArrowRight size={16} weight="bold" aria-hidden="true" />
-          </a>
+          <div className="estate-footer-actions">
+            <a
+              href="/real-estate"
+              className="btn btn-primary btn-sm estate-launch-btn"
+              onClick={(event) => {
+                if (
+                  !onNavigateRealEstate ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey ||
+                  event.button !== 0
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                onNavigateRealEstate();
+              }}
+            >
+              <span>Mở công cụ thẩm định BĐS</span>
+              <ArrowRight size={16} weight="bold" aria-hidden="true" />
+            </a>
+            <a href="#trai-nghiem" className="estate-demo-link">
+              <span>Xem minh họa trích đoạn BĐS</span>
+              <ArrowRight size={16} weight="bold" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </div>
     </section>
