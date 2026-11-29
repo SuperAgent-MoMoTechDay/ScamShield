@@ -14,6 +14,7 @@ import {
   ClockCounterClockwise,
   FileMagnifyingGlass,
   Info,
+  Lightbulb,
   Minus,
   ShieldWarning,
   SlidersHorizontal,
@@ -23,6 +24,7 @@ import {
 import type { AuthSession } from "../api/auth";
 import { listFraudConversations } from "../api/fraud";
 import { listRealEstateConversations } from "../api/realEstate";
+import { listVentureConversations } from "../api/venture";
 import type { AuthMode } from "./AuthView";
 import { formatVnd } from "../data/content";
 import { computeCashflowSummary } from "../utils/cashflow";
@@ -195,8 +197,12 @@ export function DashboardPage({
         limit: 4,
         signal: controller.signal,
       }),
+      listVentureConversations(sessionToken, {
+        limit: 4,
+        signal: controller.signal,
+      }),
     ])
-      .then(([fraudRes, estateRes]) => {
+      .then(([fraudRes, estateRes, ventureRes]) => {
         if (controller.signal.aborted) return;
 
         const merged: ActivityItem[] = [];
@@ -243,6 +249,29 @@ export function DashboardPage({
               badge: hasAnalysis ? "Đã lưu báo cáo" : "Phiên thẩm định",
               isLive: true,
               targetPath: "/real-estate",
+            });
+          }
+        }
+
+        if (ventureRes.status === "fulfilled") {
+          for (const conv of ventureRes.value.items) {
+            const hasAnalysis = Boolean(
+              conv.active_analysis_id || conv.latest_analysis_id
+            );
+            const ts = Date.parse(conv.updated_at || conv.created_at) || 0;
+            merged.push({
+              id: `live-venture-${conv.id}`,
+              category: "Tư vấn khởi nghiệp",
+              title: conv.title,
+              detail:
+                conv.last_message_preview ||
+                "Mở phòng tư vấn ý tưởng để xem lại mô phỏng Monte Carlo và bài phản biện.",
+              timeLabel: formatVietnamDateTime(conv.updated_at || conv.created_at),
+              sortTime: ts,
+              tone: hasAnalysis ? "safe" : "neutral",
+              badge: hasAnalysis ? "Đã lưu kịch bản" : "Phiên tư vấn",
+              isLive: true,
+              targetPath: "/venture-advisor",
             });
           }
         }
@@ -550,7 +579,41 @@ export function DashboardPage({
             </div>
           </button>
 
-          {/* Cell 3: Personal Cashflow Advisor & Live Reserve Bar (col-span-7) */}
+          {/* Cell 3: Student VentureAdvisor (col-span-5, READY) */}
+          <button
+            type="button"
+            className="sc-tile sc-tile-venture-ready"
+            onPointerMove={handleSpotlightMove}
+            onClick={() => onNavigate("/venture-advisor")}
+          >
+            <div className="sc-tile-content">
+              <div className="sc-tile-top">
+                <span className="sc-tile-icon" aria-hidden="true">
+                  <Lightbulb size={22} weight="duotone" />
+                </span>
+                <span className="sc-flag is-safe">Sẵn sàng</span>
+              </div>
+
+              <div className="sc-tile-body">
+                <h2 className="sc-tile-title">Tư vấn ý tưởng &amp; khởi nghiệp</h2>
+                <p className="sc-tile-desc">
+                  Lọc bẫy tài chính, chạy 2.000 kịch bản Monte Carlo tìm Điểm Gãy hòa vốn, so sánh chi phí cơ hội và lập kế hoạch thử nghiệm 48 giờ.
+                </p>
+                <div className="sc-tile-tags" aria-label="Tính năng nổi bật">
+                  <span>15 ngách chuẩn</span>
+                  <span>Monte Carlo 2.000</span>
+                  <span>Devil's Advocate</span>
+                </div>
+              </div>
+
+              <span className="sc-tile-cta">
+                <span>Mở phòng tư vấn ý tưởng</span>
+                <ArrowRight size={16} weight="bold" aria-hidden="true" />
+              </span>
+            </div>
+          </button>
+
+          {/* Cell 4: Personal Cashflow Advisor & Live Reserve Bar (col-span-7) */}
           <div
             className="sc-tile sc-tile-advisor"
             onPointerMove={handleSpotlightMove}

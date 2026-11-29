@@ -13,9 +13,10 @@ import {
   ArrowUp,
   ArrowUpRight,
   Buildings,
+  CaretDown,
+  CaretUp,
   CheckCircle,
   CheckSquare,
-  ClockCounterClockwise,
   CloudArrowUp,
   Compass,
   DownloadSimple,
@@ -126,7 +127,7 @@ const VERDICT_META: Record<
   CRITICAL: {
     tone: "critical",
     badge: "Rủi ro nghiêm trọng",
-    headline: "Cảnh báo rủi ro nghiêm trọng — Nên tạm dừng giao dịch",
+    headline: "Cảnh báo rủi ro nghiêm trọng: nên tạm dừng giao dịch",
     summary:
       "Phát hiện mâu thuẫn cốt lõi hoặc cảnh báo lừa đảo nghiêm trọng. Khuyến nghị tạm dừng chuyển tiền và kiểm chứng tại cơ quan chức năng.",
   },
@@ -406,6 +407,7 @@ export function RealEstatePage({
   const [progressStage, setProgressStage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<RealEstateReport | null>(null);
+  const [intakeExpanded, setIntakeExpanded] = useState(false);
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [showCoordinates, setShowCoordinates] = useState(false);
 
@@ -461,11 +463,11 @@ export function RealEstatePage({
 
   useEffect(() => {
     mountedRef.current = true;
-    document.title = "Thẩm định Bất động sản — ScamShield Financial Intelligence";
+    document.title = "Thẩm định Bất động sản - ScamShield Financial Intelligence";
     return () => {
       mountedRef.current = false;
       document.title =
-        "ScamShield — Nền tảng Financial Intelligence, Chống Lừa Đảo & Hỗ Trợ Quyết Định Tài Chính Cá Nhân";
+        "ScamShield - Nền tảng Financial Intelligence, Chống Lừa Đảo & Hỗ Trợ Quyết Định Tài Chính Cá Nhân";
       abortRef.current?.abort();
       historyListAbortRef.current?.abort();
       conversationAbortRef.current?.abort();
@@ -476,6 +478,12 @@ export function RealEstatePage({
       });
     };
   }, []);
+
+  useEffect(() => {
+    if (report) {
+      setIntakeExpanded(false);
+    }
+  }, [report]);
 
   useEffect(() => {
     if (!busy) {
@@ -1028,7 +1036,7 @@ export function RealEstatePage({
         return;
       }
 
-      // Never disrupt or clear the displayed report — show a quiet retryable badge
+      // Never disrupt or clear the displayed report; show a quiet retryable badge
       const isNotFound =
         lastError instanceof AuthApiError && lastError.status === 404;
       setSyncState({
@@ -1398,61 +1406,44 @@ export function RealEstatePage({
   return (
     <WorkspaceShell
       activeNav="real-estate"
-      title="Thẩm định Bất động sản"
-      subtitle="Đọc hồ sơ đa trang · Bộ quy tắc pháp lý RE-* · Đối chiếu quy hoạch & pháp nhân"
+      title="Thẩm định hồ sơ bất động sản"
+      subtitle="Đọc sổ đỏ, hợp đồng đặt cọc đa trang, kiểm tra 5 hạng mục pháp lý và đối chiếu nguồn quy hoạch chính thức"
       session={session}
       onNavigate={onNavigate}
       onOpenAuth={onOpenAuth}
       onOpenCashflow={onOpenCashflow}
       onLogout={onLogout}
       topbarActions={
-        <div className="re-topbar-tools">
-          <button
-            type="button"
-            className="dash-home-link"
-            onClick={() => setHistoryDrawerOpen(true)}
-            title="Mở lịch sử hội thoại thẩm định bất động sản"
-          >
-            <ClockCounterClockwise size={16} weight="bold" aria-hidden="true" />
-            <span>
-              Lịch sử
-              {session && conversations.length > 0
-                ? ` (${conversations.length})`
-                : ""}
-            </span>
-          </button>
-
-          {report && (
-            <>
-              <button
-                type="button"
-                className="dash-home-link"
-                onClick={handleExportJson}
-                title="Tải xuống báo cáo định dạng JSON"
-              >
-                <DownloadSimple size={16} weight="bold" aria-hidden="true" />
-                <span>Xuất JSON</span>
-              </button>
-              <button
-                type="button"
-                className="dash-home-link"
-                onClick={() => window.print()}
-                title="In hoặc lưu báo cáo PDF"
-              >
-                <Printer size={16} weight="bold" aria-hidden="true" />
-                <span>In báo cáo</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm dash-new-check-btn"
-                onClick={handleResetAll}
-              >
-                <CloudArrowUp size={16} weight="bold" aria-hidden="true" />
-                <span>Hồ sơ mới</span>
-              </button>
-            </>
-          )}
-        </div>
+        report ? (
+          <div className="re-topbar-tools">
+            <button
+              type="button"
+              className="dash-home-link"
+              onClick={handleExportJson}
+              title="Tải xuống báo cáo định dạng JSON"
+            >
+              <DownloadSimple size={16} weight="bold" aria-hidden="true" />
+              <span>Xuất JSON</span>
+            </button>
+            <button
+              type="button"
+              className="dash-home-link"
+              onClick={() => window.print()}
+              title="In hoặc lưu báo cáo PDF"
+            >
+              <Printer size={16} weight="bold" aria-hidden="true" />
+              <span>In báo cáo</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm dash-new-check-btn"
+              onClick={handleResetAll}
+            >
+              <CloudArrowUp size={16} weight="bold" aria-hidden="true" />
+              <span>Thẩm định hồ sơ khác</span>
+            </button>
+          </div>
+        ) : undefined
       }
     >
       {/* Non-blocking Conversation History Context & Messages Bar */}
@@ -1495,312 +1486,372 @@ export function RealEstatePage({
         onDismissSync={() => setSyncState({ status: "idle" })}
       />
 
-      {/* Upload & Intake Workspace */}
-      <section className="re-intake-grid" aria-labelledby="re-upload-heading">
-        <form className="re-upload-card" onSubmit={handleSubmit}>
-          <div className="re-card-header">
-            <div className="re-card-title-group">
-              <span className="re-eyebrow">POST /api/real-estate/analyze</span>
-              <h2 id="re-upload-heading" className="re-card-title">
-                Tải hồ sơ bất động sản theo đúng thứ tự trang
-              </h2>
-            </div>
-            {queuedFiles.length > 0 && !busy && (
-              <button
-                type="button"
-                className="re-text-danger-btn"
-                onClick={handleClearFiles}
-              >
-                <Trash size={15} weight="bold" aria-hidden="true" />
-                <span>Xóa tất cả</span>
-              </button>
-            )}
-          </div>
-
-          <div
-            className={`re-dropzone ${isDragging ? "is-dragging" : ""} ${
-              busy ? "is-disabled" : ""
-            }`}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            onClick={() => {
-              if (!busy) fileInputRef.current?.click();
-            }}
-            role="button"
-            tabIndex={busy ? -1 : 0}
-            aria-label="Chọn hoặc kéo thả tệp PDF, PNG, JPEG để thẩm định"
-            onKeyDown={(event) => {
-              if (!busy && (event.key === "Enter" || event.key === " ")) {
-                event.preventDefault();
-                fileInputRef.current?.click();
-              }
-            }}
-          >
-            <input
-              ref={fileInputRef}
-              id="re-file-input"
-              type="file"
-              className="re-sr-input"
-              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-              multiple
-              disabled={busy}
-              onChange={handleFileInputChange}
-            />
-            <span className="re-dropzone-icon" aria-hidden="true">
-              <CloudArrowUp size={28} weight="duotone" />
+      {/* Adaptive Document Workbench: Collapses into Compact Source Bar when report is ready */}
+      {report && !intakeExpanded ? (
+        <div className="re-source-bar" aria-label="Tóm tắt hồ sơ bất động sản đang xem">
+          <div className="re-source-bar-left">
+            <span className="re-source-bar-icon" aria-hidden="true">
+              <Buildings size={18} weight="duotone" />
             </span>
-            <div className="re-dropzone-copy">
+            <div className="re-source-bar-copy">
               <strong>
-                Kéo thả hồ sơ vào đây hoặc nhấn để chọn tệp từ thiết bị
+                {DOCUMENT_TYPE_LABELS[report.document.document_type] ??
+                  report.document.document_type}
               </strong>
               <span>
-                Hỗ trợ PDF, PNG, JPEG · Tối đa {MAX_REAL_ESTATE_FILES} trang ·
-                Tổng dung lượng không quá 20 MB
+                {report.page_count} trang đã phân tích
+                {report.document.property_info.address
+                  ? `, ${report.document.property_info.address}`
+                  : ""}
               </span>
             </div>
           </div>
-
-          {/* Quota Bar */}
-          <div className="re-quota-bar" aria-label="Hạn mức tệp tải lên">
-            <div className="re-quota-row">
-              <span>
-                Đã chọn{" "}
-                <strong>
-                  {queuedFiles.length}/{MAX_REAL_ESTATE_FILES}
-                </strong>{" "}
-                tệp
-              </span>
-              <span>
-                Dung lượng:{" "}
-                <strong>{formatFileSize(totalBytes)}</strong> / 20 MB
-              </span>
-            </div>
-            <div className="re-quota-track" aria-hidden="true">
-              <div
-                className={`re-quota-fill ${sizePct > 85 ? "is-near-limit" : ""}`}
-                style={{ width: `${sizePct}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Ordered File List */}
-          {queuedFiles.length > 0 && (
-            <div className="re-queue-wrap">
-              <div className="re-queue-head">
-                <span>Thứ tự trang sẽ gửi lên AI phân tích</span>
-                <small>Dùng mũi tên để sắp xếp đúng thứ tự Trang 1 → N</small>
-              </div>
-              <ol className="re-file-queue">
-                {queuedFiles.map((item, index) => {
-                  const isPdf =
-                    item.file.type === "application/pdf" ||
-                    item.file.name.toLowerCase().endsWith(".pdf");
-                  return (
-                    <li key={item.id} className="re-file-row">
-                      <span className="re-file-order" aria-label={`Thứ tự ${index + 1}`}>
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-
-                      <div className="re-file-thumb" aria-hidden="true">
-                        {item.previewUrl ? (
-                          <img src={item.previewUrl} alt="" />
-                        ) : isPdf ? (
-                          <FilePdf size={22} weight="duotone" />
-                        ) : (
-                          <FileImage size={22} weight="duotone" />
-                        )}
-                      </div>
-
-                      <div className="re-file-meta">
-                        <strong title={item.file.name}>{item.file.name}</strong>
-                        <span>
-                          {isPdf ? "PDF" : "Ảnh"} · {formatFileSize(item.file.size)}
-                        </span>
-                      </div>
-
-                      <div className="re-file-actions">
-                        <button
-                          type="button"
-                          className="re-icon-btn"
-                          disabled={busy || index === 0}
-                          aria-label={`Đưa ${item.file.name} lên trước`}
-                          title="Đưa lên trước"
-                          onClick={() => handleMoveFile(index, -1)}
-                        >
-                          <ArrowUp size={15} weight="bold" />
-                        </button>
-                        <button
-                          type="button"
-                          className="re-icon-btn"
-                          disabled={busy || index === queuedFiles.length - 1}
-                          aria-label={`Đưa ${item.file.name} xuống sau`}
-                          title="Đưa xuống sau"
-                          onClick={() => handleMoveFile(index, 1)}
-                        >
-                          <ArrowDown size={15} weight="bold" />
-                        </button>
-                        <button
-                          type="button"
-                          className="re-icon-btn is-danger"
-                          disabled={busy}
-                          aria-label={`Xóa ${item.file.name}`}
-                          title="Xóa tệp"
-                          onClick={() => handleRemoveFile(item.id)}
-                        >
-                          <X size={15} weight="bold" />
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          )}
-
-          {/* Options & Submit */}
-          <div className="re-options-box">
-            <label className="re-checkbox-row">
-              <input
-                type="checkbox"
-                checked={includeWeb}
-                disabled={busy}
-                onChange={(event) => setIncludeWeb(event.target.checked)}
-              />
-              <span className="re-checkbox-copy">
-                <strong>
-                  Tra cứu quy hoạch chính thức &amp; xác minh pháp nhân trên web
-                </strong>
-                <small>
-                  Hệ thống chỉ gửi địa chỉ, số tờ/số thửa, số quyết định quy
-                  hoạch hoặc tên doanh nghiệp — không đưa tên chủ sở hữu cá nhân
-                  vào truy vấn quy hoạch.
-                </small>
-              </span>
-            </label>
-
-            <p className="re-privacy-note">
-              <Info size={16} weight="fill" aria-hidden="true" />
-              <span>
-                Hồ sơ được xử lý tạm thời và tự động xóa khỏi máy chủ ngay sau
-                khi trả kết quả. Khuyến nghị che số CCCD hoặc dữ liệu nhạy cảm
-                không cần thiết trước khi tải lên.
-              </span>
-            </p>
-          </div>
-
-          {error && (
-            <div className="re-error-banner" role="alert">
-              <WarningCircle size={19} weight="fill" aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div className="re-submit-row">
+          <div className="re-source-bar-actions">
             <button
-              type="submit"
-              className="btn btn-primary re-submit-btn"
-              disabled={busy || queuedFiles.length === 0}
+              type="button"
+              className="re-context-btn"
+              onClick={() => setIntakeExpanded(true)}
             >
-              <MagnifyingGlass size={18} weight="bold" aria-hidden="true" />
-              <span>
-                {busy
-                  ? "Đang thẩm định hồ sơ..."
-                  : queuedFiles.length > 0
-                    ? `Bắt đầu thẩm định (${queuedFiles.length} tệp)`
-                    : "Bắt đầu thẩm định hồ sơ"}
-              </span>
+              <span>Mở lại khung tải hồ sơ</span>
+              <CaretDown size={14} weight="bold" aria-hidden="true" />
             </button>
-
-            {busy && (
-              <button
-                type="button"
-                className="btn btn-secondary re-cancel-btn"
-                onClick={handleCancelAnalyze}
-              >
-                <X size={16} weight="bold" aria-hidden="true" />
-                <span>Hủy phân tích</span>
-              </button>
-            )}
           </div>
-
-          {/* Live Processing Progress */}
-          {busy && (
-            <div className="re-progress-box" role="status" aria-live="polite">
-              <div className="re-progress-head">
-                <span className="re-spinner" aria-hidden="true" />
-                <strong>Hệ thống đang thẩm định hồ sơ bất động sản...</strong>
+        </div>
+      ) : (
+        <section
+          className="re-intake-workbench"
+          aria-labelledby="re-upload-heading"
+        >
+          <form className="re-upload-card" onSubmit={handleSubmit}>
+            <div className="re-card-header">
+              <div className="re-card-title-group">
+                <h2 id="re-upload-heading" className="re-card-title">
+                  Tải hồ sơ bất động sản theo đúng thứ tự trang
+                </h2>
+                <p className="re-card-lead">
+                  Hỗ trợ bản scan PDF hoặc ảnh chụp rõ nét của sổ đỏ, hợp đồng đặt cọc, hợp đồng chuyển nhượng và hồ sơ dự án.
+                </p>
               </div>
-              <ol className="re-progress-steps">
-                <li
-                  className={
-                    progressStage > 1
-                      ? "is-done"
-                      : progressStage === 1
-                        ? "is-active"
-                        : ""
-                  }
-                >
-                  <span>01</span>
-                  <p>Chuẩn hóa trang tài liệu &amp; trích xuất dữ kiện bằng Vision AI</p>
-                </li>
-                <li
-                  className={
-                    progressStage > 2
-                      ? "is-done"
-                      : progressStage === 2
-                        ? "is-active"
-                        : ""
-                  }
-                >
-                  <span>02</span>
-                  <p>Chạy bộ quy tắc pháp lý &amp; rủi ro giao dịch (RE-L, RE-P, RE-I)</p>
-                </li>
-                <li className={progressStage >= 3 ? "is-active" : ""}>
-                  <span>03</span>
-                  <p>
-                    {includeWeb
-                      ? "Đối chiếu nguồn quy hoạch (.gov.vn) & xác minh doanh nghiệp"
-                      : "Tổng hợp điểm rủi ro và danh mục xác minh trước khi đặt cọc"}
-                  </p>
-                </li>
-              </ol>
+              <div className="re-source-bar-actions">
+                {queuedFiles.length > 0 && !busy && (
+                  <button
+                    type="button"
+                    className="re-text-danger-btn"
+                    onClick={handleClearFiles}
+                  >
+                    <Trash size={15} weight="bold" aria-hidden="true" />
+                    <span>Xóa tất cả</span>
+                  </button>
+                )}
+                {report && (
+                  <button
+                    type="button"
+                    className="re-context-btn"
+                    onClick={() => setIntakeExpanded(false)}
+                  >
+                    <span>Thu gọn</span>
+                    <CaretUp size={14} weight="bold" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
-          )}
-        </form>
 
-        {/* Side Guide Panel */}
-        <aside className="re-guide-card" aria-label="Phạm vi thẩm định hồ sơ BĐS">
-          <div className="re-card-header">
-            <div className="re-card-title-group">
-              <span className="re-eyebrow">Phạm vi rà soát</span>
-              <h2 className="re-card-title">Hồ sơ hỗ trợ &amp; Quy trình AI</h2>
-            </div>
-          </div>
-
-          <ul className="re-guide-list">
-            {SUPPORTED_GUIDE.map((item, idx) => (
-              <li key={item.title} className="re-guide-item">
-                <span className="re-guide-num">0{idx + 1}</span>
-                <div>
+            {/* Integrated 4-Column Supported Document Scope Strip */}
+            <div
+              className="re-scope-strip is-four"
+              aria-label="Các loại hồ sơ bất động sản hỗ trợ"
+            >
+              {SUPPORTED_GUIDE.map((item) => (
+                <div key={item.title} className="re-scope-item">
                   <strong>{item.title}</strong>
                   <p>{item.detail}</p>
                 </div>
-              </li>
-            ))}
-          </ul>
+              ))}
+            </div>
 
-          <div className="re-guide-footnote">
-            <ShieldCheck size={18} weight="duotone" aria-hidden="true" />
-            <p>
-              <strong>Nguyên tắc thận trọng:</strong> Đọc hồ sơ bằng AI không
-              thay thế xác nhận pháp lý tại Văn phòng Đăng ký đất đai hay công
-              chứng viên — các mục chưa kiểm chứng luôn được đánh dấu rõ để bạn
-              đối chiếu trực tiếp.
-            </p>
-          </div>
-        </aside>
-      </section>
+            <div
+              className={`re-dropzone ${isDragging ? "is-dragging" : ""} ${
+                busy ? "is-disabled" : ""
+              }`}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => {
+                if (!busy) fileInputRef.current?.click();
+              }}
+              role="button"
+              tabIndex={busy ? -1 : 0}
+              aria-label="Chọn hoặc kéo thả tệp PDF, PNG, JPEG để thẩm định"
+              onKeyDown={(event) => {
+                if (!busy && (event.key === "Enter" || event.key === " ")) {
+                  event.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+            >
+              <input
+                ref={fileInputRef}
+                id="re-file-input"
+                type="file"
+                className="re-sr-input"
+                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                multiple
+                disabled={busy}
+                onChange={handleFileInputChange}
+              />
+              <span className="re-dropzone-icon" aria-hidden="true">
+                <CloudArrowUp size={28} weight="duotone" />
+              </span>
+              <div className="re-dropzone-copy">
+                <strong>
+                  Kéo thả hồ sơ vào đây hoặc nhấn để chọn tệp từ thiết bị
+                </strong>
+                <span>
+                  Hỗ trợ PDF, PNG, JPEG. Tối đa {MAX_REAL_ESTATE_FILES} trang,
+                  tổng dung lượng không quá 20 MB.
+                </span>
+              </div>
+            </div>
+
+            {/* Quota Bar */}
+            {queuedFiles.length > 0 && (
+              <div className="re-quota-bar" aria-label="Hạn mức tệp tải lên">
+                <div className="re-quota-row">
+                  <span>
+                    Đã chọn{" "}
+                    <strong>
+                      {queuedFiles.length}/{MAX_REAL_ESTATE_FILES}
+                    </strong>{" "}
+                    tệp
+                  </span>
+                  <span>
+                    Dung lượng:{" "}
+                    <strong>{formatFileSize(totalBytes)}</strong> / 20 MB
+                  </span>
+                </div>
+                <div className="re-quota-track" aria-hidden="true">
+                  <div
+                    className={`re-quota-fill ${sizePct > 85 ? "is-near-limit" : ""}`}
+                    style={{ width: `${sizePct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Ordered File List */}
+            {queuedFiles.length > 0 && (
+              <div className="re-queue-wrap">
+                <div className="re-queue-head">
+                  <span>Thứ tự trang sẽ gửi lên AI phân tích</span>
+                  <small>Dùng mũi tên để sắp xếp đúng thứ tự Trang 1 đến N</small>
+                </div>
+                <ol className="re-file-queue">
+                  {queuedFiles.map((item, index) => {
+                    const isPdf =
+                      item.file.type === "application/pdf" ||
+                      item.file.name.toLowerCase().endsWith(".pdf");
+                    return (
+                      <li key={item.id} className="re-file-row">
+                        <span className="re-file-order" aria-label={`Thứ tự ${index + 1}`}>
+                          {index + 1}.
+                        </span>
+
+                        <div className="re-file-thumb" aria-hidden="true">
+                          {item.previewUrl ? (
+                            <img src={item.previewUrl} alt="" />
+                          ) : isPdf ? (
+                            <FilePdf size={22} weight="duotone" />
+                          ) : (
+                            <FileImage size={22} weight="duotone" />
+                          )}
+                        </div>
+
+                        <div className="re-file-meta">
+                          <strong title={item.file.name}>{item.file.name}</strong>
+                          <span>
+                            {isPdf ? "PDF" : "Ảnh"} ({formatFileSize(item.file.size)})
+                          </span>
+                        </div>
+
+                        <div className="re-file-actions">
+                          <button
+                            type="button"
+                            className="re-icon-btn"
+                            disabled={busy || index === 0}
+                            aria-label={`Đưa ${item.file.name} lên trước`}
+                            title="Đưa lên trước"
+                            onClick={() => handleMoveFile(index, -1)}
+                          >
+                            <ArrowUp size={15} weight="bold" />
+                          </button>
+                          <button
+                            type="button"
+                            className="re-icon-btn"
+                            disabled={busy || index === queuedFiles.length - 1}
+                            aria-label={`Đưa ${item.file.name} xuống sau`}
+                            title="Đưa xuống sau"
+                            onClick={() => handleMoveFile(index, 1)}
+                          >
+                            <ArrowDown size={15} weight="bold" />
+                          </button>
+                          <button
+                            type="button"
+                            className="re-icon-btn is-danger"
+                            disabled={busy}
+                            aria-label={`Xóa ${item.file.name}`}
+                            title="Xóa tệp"
+                            onClick={() => handleRemoveFile(item.id)}
+                          >
+                            <X size={15} weight="bold" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            )}
+
+            {/* Options & Privacy */}
+            <div className="re-options-box">
+              <label className="re-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={includeWeb}
+                  disabled={busy}
+                  onChange={(event) => setIncludeWeb(event.target.checked)}
+                />
+                <span className="re-checkbox-copy">
+                  <strong>
+                    Tra cứu quy hoạch chính thức &amp; xác minh pháp nhân trên web
+                  </strong>
+                  <small>
+                    Hệ thống chỉ gửi địa chỉ, số tờ/số thửa, số quyết định quy
+                    hoạch hoặc tên doanh nghiệp, không đưa tên chủ sở hữu cá nhân
+                    vào truy vấn quy hoạch.
+                  </small>
+                </span>
+              </label>
+
+              <p className="re-privacy-note">
+                <Info size={16} weight="fill" aria-hidden="true" />
+                <span>
+                  Hồ sơ được xử lý tạm thời và tự động xóa khỏi máy chủ ngay sau
+                  khi trả kết quả. Khuyến nghị che số CCCD hoặc dữ liệu nhạy cảm
+                  không cần thiết trước khi tải lên.
+                </span>
+              </p>
+            </div>
+
+            {error && (
+              <div className="re-error-banner" role="alert">
+                <WarningCircle size={19} weight="fill" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div className="re-submit-row">
+              <div className="re-submit-group">
+                <button
+                  type="submit"
+                  className="btn btn-primary re-submit-btn"
+                  disabled={busy || queuedFiles.length === 0}
+                >
+                  <MagnifyingGlass size={18} weight="bold" aria-hidden="true" />
+                  <span>
+                    {busy
+                      ? "Đang thẩm định hồ sơ..."
+                      : queuedFiles.length > 0
+                        ? `Bắt đầu thẩm định (${queuedFiles.length} tệp)`
+                        : "Bắt đầu thẩm định hồ sơ"}
+                  </span>
+                </button>
+
+                {busy && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary re-cancel-btn"
+                    onClick={handleCancelAnalyze}
+                  >
+                    <X size={16} weight="bold" aria-hidden="true" />
+                    <span>Hủy phân tích</span>
+                  </button>
+                )}
+              </div>
+
+              <p className="re-caution-inline">
+                <ShieldCheck size={16} weight="duotone" aria-hidden="true" />
+                <span>
+                  Kết quả AI hỗ trợ rà soát sớm, không thay thế xác nhận tại Văn phòng Đăng ký đất đai hay công chứng viên.
+                </span>
+              </p>
+            </div>
+          </form>
+
+          {/* Light Editorial Stepper + Report Skeleton Shimmer while Processing */}
+          {busy && (
+            <div className="re-progress-shell" role="status" aria-live="polite">
+              <div className="re-progress-box">
+                <div className="re-progress-head">
+                  <span>Hệ thống đang thẩm định hồ sơ bất động sản</span>
+                  <span className="re-progress-pulse">
+                    <span className="re-spinner-tiny" aria-hidden="true" />
+                    <span>Bước {Math.max(1, progressStage)}/3</span>
+                  </span>
+                </div>
+                <ol className="re-progress-steps">
+                  <li
+                    className={
+                      progressStage > 1
+                        ? "is-done"
+                        : progressStage === 1
+                          ? "is-active"
+                          : ""
+                    }
+                  >
+                    <span className="re-progress-indicator" aria-hidden="true">
+                      {progressStage > 1 ? "✓" : "1"}
+                    </span>
+                    <p>Đọc nội dung tài liệu và trích xuất dữ kiện thửa đất, giao dịch</p>
+                  </li>
+                  <li
+                    className={
+                      progressStage > 2
+                        ? "is-done"
+                        : progressStage === 2
+                          ? "is-active"
+                          : ""
+                    }
+                  >
+                    <span className="re-progress-indicator" aria-hidden="true">
+                      {progressStage > 2 ? "✓" : "2"}
+                    </span>
+                    <p>Kiểm định bộ quy tắc pháp lý, tiền cọc và điều khoản chuyển nhượng</p>
+                  </li>
+                  <li className={progressStage >= 3 ? "is-active" : ""}>
+                    <span className="re-progress-indicator" aria-hidden="true">
+                      3
+                    </span>
+                    <p>
+                      {includeWeb
+                        ? "Đối chiếu nguồn quy hoạch chính thức và xác minh pháp nhân"
+                        : "Tổng hợp điểm rủi ro và danh mục xác minh trước khi đặt cọc"}
+                    </p>
+                  </li>
+                </ol>
+              </div>
+
+              <div className="re-skeleton-report" aria-hidden="true">
+                <div className="re-skeleton-banner" />
+                <div className="re-skeleton-cols">
+                  <div className="re-skeleton-panel" />
+                  <div className="re-skeleton-panel" />
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Report Results */}
       {report && verdictMeta && planningMeta && (
@@ -1843,31 +1894,32 @@ export function RealEstatePage({
                 <p className="re-verdict-summary">{verdictMeta.summary}</p>
               </div>
 
-              <div className="re-score-box" aria-label={`Điểm rủi ro ${report.risk.risk_score} trên 100`}>
+              <div
+                className={`re-score-box is-${verdictMeta.tone}`}
+                aria-label={`Điểm rủi ro ${report.risk.risk_score} trên 100`}
+              >
                 <span className="re-score-label">Điểm rủi ro tổng hợp</span>
                 <div className="re-score-value">
                   <strong>{report.risk.risk_score}</strong>
                   <span>/ 100</span>
                 </div>
-                <div className="re-score-bar" aria-hidden="true">
+                <div className="re-score-line" aria-hidden="true">
                   <div
-                    className={`re-score-bar-fill is-${verdictMeta.tone}`}
+                    className={`re-score-line-fill is-${verdictMeta.tone}`}
                     style={{
                       width: `${Math.min(100, Math.max(4, report.risk.risk_score))}%`,
                     }}
                   />
                 </div>
                 <div className="re-score-scale" aria-hidden="true">
-                  <span>0 · An toàn</span>
-                  <span>15</span>
-                  <span>40</span>
-                  <span>70 · Nghiêm trọng</span>
+                  <span>0 (An toàn)</span>
+                  <span>100 (Nghiêm trọng)</span>
                 </div>
               </div>
             </div>
 
-            <dl className="dash-kpi-strip re-kpi-strip">
-              <div className="dash-kpi-item">
+            <dl className="re-kpi-strip">
+              <div className="re-kpi-item">
                 <dt>Quy tắc kích hoạt</dt>
                 <dd
                   className={
@@ -1878,7 +1930,7 @@ export function RealEstatePage({
                 >
                   {report.risk.triggered_rules.length} quy tắc
                 </dd>
-                <span className="dash-kpi-note">
+                <span className="re-kpi-note">
                   {
                     report.risk.triggered_rules.filter(
                       (r) => r.severity === "high" || r.severity === "critical"
@@ -1888,15 +1940,15 @@ export function RealEstatePage({
                 </span>
               </div>
 
-              <div className="dash-kpi-item">
-                <dt>Phát hiện từ AI Vision</dt>
+              <div className="re-kpi-item">
+                <dt>Phát hiện từ AI đọc hồ sơ</dt>
                 <dd>{report.risk.llm_risk_findings.length} mục</dd>
-                <span className="dash-kpi-note">
-                  Trích dẫn theo trang &amp; câu chữ gốc
+                <span className="re-kpi-note">
+                  Trích dẫn theo trang và câu chữ gốc
                 </span>
               </div>
 
-              <div className="dash-kpi-item">
+              <div className="re-kpi-item">
                 <dt>Đối chiếu quy hoạch</dt>
                 <dd
                   className={
@@ -1909,17 +1961,17 @@ export function RealEstatePage({
                 >
                   {planningMeta.shortLabel}
                 </dd>
-                <span className="dash-kpi-note">
+                <span className="re-kpi-note">
                   {report.planning.sources.length} nguồn thu thập
                 </span>
               </div>
 
-              <div className="dash-kpi-item">
+              <div className="re-kpi-item">
                 <dt>Mục cần xác minh</dt>
                 <dd>
                   {completedChecklistCount}/{report.verification_checklist.length}
                 </dd>
-                <span className="dash-kpi-note">
+                <span className="re-kpi-note">
                   {report.document.missing_information.length} trường còn thiếu
                 </span>
               </div>
@@ -2165,8 +2217,8 @@ export function RealEstatePage({
                     })}
                   </dl>
                   <p className="re-panel-footnote">
-                    Chỉ đọc ảnh/PDF không thể khẳng định hiện trạng thế chấp,
-                    tranh chấp hay quy hoạch tại thời điểm giao dịch — hệ thống
+                    Chỉ đọc ảnh hoặc PDF không thể khẳng định hiện trạng thế chấp,
+                    tranh chấp hay quy hoạch tại thời điểm giao dịch. Hệ thống
                     chủ động giữ trạng thái “Cần xác minh thực tế”.
                   </p>
                 </div>
@@ -2201,7 +2253,7 @@ export function RealEstatePage({
 
                   {report.document.planning_reference && (
                     <div className="re-planning-ref-box">
-                      <span className="re-eyebrow">
+                      <span className="re-planning-ref-label">
                         Quyết định ghi trong hồ sơ
                       </span>
                       <strong>
@@ -2209,7 +2261,7 @@ export function RealEstatePage({
                       </strong>
                       <span>
                         Ngày ban hành:{" "}
-                        {report.document.planning_reference.issue_date} · Dự án:{" "}
+                        {report.document.planning_reference.issue_date}. Dự án:{" "}
                         {report.document.planning_reference.project_name}
                       </span>
                     </div>
@@ -2311,6 +2363,22 @@ export function RealEstatePage({
                 </div>
 
                 <div className="re-panel-body">
+                  <div className="re-checklist-progress" aria-hidden="true">
+                    <div
+                      className="re-checklist-progress-fill"
+                      style={{
+                        width: `${
+                          report.verification_checklist.length > 0
+                            ? Math.round(
+                                (completedChecklistCount /
+                                  report.verification_checklist.length) *
+                                  100
+                              )
+                            : 0
+                        }%`,
+                      }}
+                    />
+                  </div>
                   <p className="re-muted-note">
                     Đánh dấu từng mục sau khi bạn đã tự kiểm chứng bản gốc tại
                     văn phòng công chứng hoặc cơ quan đăng ký đất đai.

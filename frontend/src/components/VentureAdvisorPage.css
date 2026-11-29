@@ -1,0 +1,783 @@
+/* ==========================================================================
+   VentureAdvisor Studio (/venture-advisor)
+   Architectural Light Editorial + Strict 0px Shape Lock + Monte Carlo Precision
+   ========================================================================== */
+
+/* ---------- Quick Sample Idea Bar ---------- */
+.va-samples-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.va-samples-label {
+  font-size: 0.78125rem;
+  font-weight: 700;
+  color: var(--ws-text-muted);
+  margin-right: 4px;
+}
+
+.va-sample-chip {
+  min-height: 32px;
+  padding: 4px 11px;
+  border: 1px solid var(--ws-border);
+  border-radius: var(--ws-radius);
+  background-color: var(--ws-surface-muted);
+  color: var(--ws-text-secondary);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.va-sample-chip:hover:not(:disabled) {
+  border-color: var(--ws-accent);
+  background-color: var(--ws-accent-soft);
+  color: var(--ws-accent);
+}
+
+.va-sample-chip.is-scam-test:hover:not(:disabled) {
+  border-color: var(--ws-danger);
+  background-color: var(--ws-danger-bg);
+  color: var(--ws-danger-text);
+}
+
+.va-sample-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- Core Numeric Controls (Capital + Weekly Hours) ---------- */
+.va-core-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.va-control-block {
+  padding: 16px 18px;
+  border: 1px solid var(--ws-border);
+  background-color: var(--ws-surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.va-control-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.va-control-head label {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ws-text);
+}
+
+.va-control-readout {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ws-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.va-control-readout.is-warn {
+  color: var(--ws-warn-text);
+}
+
+.va-money-input-wrap {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--ws-border-strong);
+  background-color: var(--ws-surface);
+}
+
+.va-money-input-wrap:focus-within {
+  border-color: var(--ws-accent);
+  box-shadow: 0 0 0 2px rgba(8, 124, 131, 0.14);
+}
+
+.va-money-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--ws-text);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.va-money-unit {
+  padding: 0 12px;
+  border-left: 1px solid var(--ws-border);
+  background-color: var(--ws-surface-muted);
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.78125rem;
+  font-weight: 700;
+  color: var(--ws-text-muted);
+}
+
+.va-preset-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.va-preset-btn {
+  min-height: 28px;
+  padding: 2px 9px;
+  border: 1px solid var(--ws-border);
+  border-radius: var(--ws-radius);
+  background-color: var(--ws-surface);
+  color: var(--ws-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.va-preset-btn:hover:not(:disabled),
+.va-preset-btn.is-active {
+  border-color: var(--ws-accent);
+  background-color: var(--ws-accent-soft);
+  color: var(--ws-accent);
+}
+
+.va-hours-slider {
+  width: 100%;
+  height: 5px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--ws-border-strong);
+  border-radius: 0;
+  outline: none;
+  cursor: pointer;
+  margin: 6px 0;
+}
+
+.va-hours-slider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 14px;
+  height: 18px;
+  border-radius: 0;
+  background: var(--ws-accent);
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(8, 28, 44, 0.25);
+  cursor: pointer;
+}
+
+.va-hours-slider::-moz-range-thumb {
+  width: 14px;
+  height: 18px;
+  border-radius: 0;
+  background: var(--ws-accent);
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(8, 28, 44, 0.25);
+  cursor: pointer;
+}
+
+.va-hours-scale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--ws-text-muted);
+}
+
+/* ---------- Collapsible Advanced Overrides & Tier-1 Benchmarks ---------- */
+.va-expanders-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.va-expander-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--ws-border);
+  border-radius: var(--ws-radius);
+  background-color: var(--ws-surface);
+  color: var(--ws-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.va-expander-btn:hover,
+.va-expander-btn.is-open {
+  border-color: var(--ws-accent);
+  background-color: var(--ws-accent-soft);
+  color: var(--ws-accent);
+}
+
+.va-advanced-panel {
+  padding: 18px 20px;
+  border: 1px solid var(--ws-border);
+  background-color: var(--ws-surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.va-overrides-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.va-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.va-field label {
+  font-size: 0.78125rem;
+  font-weight: 700;
+  color: var(--ws-text-secondary);
+}
+
+.va-field input,
+.va-field select {
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--ws-border);
+  border-radius: var(--ws-radius);
+  background-color: var(--ws-surface);
+  color: var(--ws-text);
+  font-size: 0.84375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.va-field input:focus,
+.va-field select:focus {
+  outline: none;
+  border-color: var(--ws-accent);
+  box-shadow: 0 0 0 2px rgba(8, 124, 131, 0.14);
+}
+
+.va-check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ws-border);
+}
+
+/* ---------- Tier 1 Benchmark Explorer (15 Niches across 5 Archetypes) ---------- */
+.va-benchmarks-panel {
+  padding: 20px 22px;
+  border: 1px solid var(--ws-border);
+  background-color: var(--ws-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.va-bench-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.va-bench-head h3 {
+  margin: 0;
+  font-size: 0.96875rem;
+  font-weight: 800;
+  color: var(--ws-text);
+}
+
+.va-bench-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.va-bench-tab {
+  min-height: 32px;
+  padding: 4px 11px;
+  border: 1px solid var(--ws-border);
+  border-radius: var(--ws-radius);
+  background-color: var(--ws-surface-muted);
+  color: var(--ws-text-secondary);
+  font-size: 0.78125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.va-bench-tab.is-active {
+  border-color: var(--ws-accent);
+  background-color: var(--ws-accent);
+  color: #ffffff;
+}
+
+.va-bench-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.va-bench-card {
+  padding: 14px 16px;
+  border: 1px solid var(--ws-border);
+  background-color: var(--ws-surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.va-bench-card:hover {
+  border-color: var(--ws-accent);
+  background-color: var(--ws-accent-soft);
+}
+
+.va-bench-card strong {
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--ws-text);
+  line-height: 1.35;
+}
+
+.va-bench-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--ws-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- SCAM_BLOCK Forensic Circuit Breaker ---------- */
+.va-scam-block-box {
+  padding: 20px 24px;
+  background-color: var(--ws-danger-bg);
+  border: 1px solid var(--ws-danger-border);
+  border-left: 4px solid var(--ws-danger);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.va-scam-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.va-scam-block-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ws-danger-text);
+}
+
+.va-scam-block-body {
+  margin: 0;
+  font-size: 0.90625rem;
+  line-height: 1.6;
+  color: var(--ws-text);
+}
+
+/* ---------- Devil's Advocate Memo Panel (Post-Result Secondary Call) ---------- */
+.va-memo-panel {
+  background-color: var(--ws-surface);
+  border: 1px solid var(--ws-border);
+  border-left: 3px solid var(--ocean-900);
+}
+
+.va-memo-cta-strip {
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.va-memo-cta-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 380px;
+}
+
+.va-memo-cta-copy strong {
+  font-size: 0.96875rem;
+  font-weight: 800;
+  color: var(--ws-text);
+}
+
+.va-memo-cta-copy p {
+  margin: 0;
+  font-size: 0.84375rem;
+  line-height: 1.5;
+  color: var(--ws-text-secondary);
+}
+
+.va-memo-body {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.va-memo-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.32;
+  color: var(--ws-text);
+}
+
+.va-memo-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.va-memo-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.va-memo-col h3 {
+  margin: 0;
+  font-size: 0.84375rem;
+  font-weight: 800;
+  color: var(--ws-text);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--ws-border);
+}
+
+.va-memo-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--ws-text-secondary);
+}
+
+.va-memo-action-bar {
+  padding: 14px 16px;
+  background-color: var(--ws-accent-soft);
+  border: 1px solid var(--ws-accent-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.va-memo-action-bar span {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ws-accent);
+}
+
+.va-memo-action-bar strong {
+  font-size: 0.90625rem;
+  color: var(--ws-text);
+  line-height: 1.5;
+}
+
+.va-memo-skeleton {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.va-memo-skel-line {
+  height: 18px;
+  background: linear-gradient(90deg, #f5f8fc 0%, #e6f0f4 50%, #f5f8fc 100%);
+  background-size: 200% 100%;
+  animation: reShimmer 1.4s ease-in-out infinite;
+}
+
+.va-memo-skel-line.is-wide {
+  width: 78%;
+  height: 24px;
+}
+
+.va-memo-skel-line.is-mid {
+  width: 92%;
+}
+
+.va-memo-skel-line.is-short {
+  width: 58%;
+}
+
+/* ---------- Monte Carlo Quantiles Strip (P05 / P50 / P90) ---------- */
+.va-mc-quantiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.va-mc-cell {
+  padding: 14px 16px;
+  border: 1px solid var(--ws-border);
+  background-color: var(--ws-surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.va-mc-cell.is-p50 {
+  border-color: var(--ws-accent-border);
+  background-color: var(--ws-accent-soft);
+}
+
+.va-mc-cell span {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ws-text-muted);
+}
+
+.va-mc-cell strong {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--ws-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.va-mc-cell strong.is-neg {
+  color: var(--ws-danger-text);
+}
+
+.va-mc-cell strong.is-pos {
+  color: var(--ws-accent);
+}
+
+.va-mc-cell small {
+  font-size: 0.75rem;
+  color: var(--ws-text-secondary);
+}
+
+/* Opportunity Cost Comparison Table */
+.va-opp-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.va-opp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.va-opp-table th,
+.va-opp-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--ws-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.va-opp-table th {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ws-text-muted);
+  white-space: nowrap;
+}
+
+.va-opp-table td.is-num,
+.va-opp-table th.is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.va-opp-table tr.is-primary-option {
+  background-color: var(--ws-accent-soft);
+}
+
+.va-opp-table tr.is-primary-option td:first-child {
+  font-weight: 800;
+  color: var(--ws-text);
+}
+
+.va-opp-val.is-neg {
+  color: var(--ws-danger-text);
+  font-weight: 700;
+}
+
+.va-opp-val.is-pos {
+  color: var(--ws-accent);
+  font-weight: 700;
+}
+
+/* Budget Guardrail & Kill Criteria */
+.va-budget-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.va-budget-box {
+  padding: 14px 16px;
+  border: 1px solid var(--ws-border);
+  background-color: var(--ws-surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.va-budget-box.is-cap {
+  border-color: var(--ws-accent-border);
+  background-color: var(--ws-accent-soft);
+}
+
+.va-budget-box.is-blocked {
+  border-color: var(--ws-danger-border);
+  background-color: var(--ws-danger-bg);
+}
+
+.va-budget-box span {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ws-text-muted);
+}
+
+.va-budget-box strong {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--ws-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.va-kill-box {
+  padding: 14px 16px;
+  border: 1px solid var(--ws-warn-border);
+  border-left: 3px solid var(--ws-warn);
+  background-color: var(--ws-warn-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.va-kill-box.is-danger {
+  border-color: var(--ws-danger-border);
+  border-left-color: var(--ws-danger);
+  background-color: var(--ws-danger-bg);
+}
+
+.va-kill-box strong {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--ws-warn-text);
+}
+
+.va-kill-box.is-danger strong {
+  color: var(--ws-danger-text);
+}
+
+.va-kill-box p {
+  margin: 0;
+  font-size: 0.84375rem;
+  line-height: 1.55;
+  color: var(--ws-text);
+}
+
+/* Ecosystem Bridge Box */
+.va-bridge-card {
+  padding: 16px 18px;
+  border: 1px solid var(--ws-accent-border);
+  background-color: var(--ws-accent-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.va-bridge-card p {
+  margin: 0;
+  font-size: 0.84375rem;
+  line-height: 1.55;
+  color: var(--ws-text-secondary);
+}
+
+.va-bridge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1080px) {
+  .va-overrides-grid,
+  .va-bench-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .va-core-grid,
+  .va-memo-columns,
+  .va-mc-quantiles,
+  .va-check-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .va-overrides-grid,
+  .va-bench-grid,
+  .va-budget-pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .va-samples-row,
+  .va-expanders-row,
+  .va-benchmarks-panel,
+  .va-bridge-card {
+    display: none !important;
+  }
+}

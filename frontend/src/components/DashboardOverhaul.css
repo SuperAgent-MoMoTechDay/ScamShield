@@ -125,6 +125,12 @@ button.sc-tile:active {
   background: linear-gradient(150deg, #ffffff 0%, #edf5f8 100%);
 }
 
+.sc-tile-venture-ready {
+  grid-column: span 5;
+  border-top: 3px solid var(--ws-accent);
+  background: linear-gradient(155deg, #ffffff 0%, #f1f8f8 100%);
+}
+
 .sc-tile-advisor {
   grid-column: span 7;
   border-top: 3px solid var(--ws-border-strong);
@@ -132,7 +138,7 @@ button.sc-tile:active {
 }
 
 .sc-tile-stocks {
-  grid-column: span 5;
+  grid-column: span 12;
   background-color: var(--ws-surface-muted);
 }
 
@@ -1166,6 +1172,7 @@ button.sc-tile:hover .sc-tile-cta {
 @media (max-width: 900px) {
   .sc-tile-contract-ready,
   .sc-tile-estate,
+  .sc-tile-venture-ready,
   .sc-tile-advisor,
   .sc-tile-stocks {
     grid-column: span 12;

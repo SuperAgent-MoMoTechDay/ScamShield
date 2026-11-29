@@ -14,6 +14,7 @@ import {
   FileMagnifyingGlass,
   House,
   Info,
+  Lightbulb,
   List,
   MagnifyingGlass,
   SignIn,
@@ -32,6 +33,7 @@ export type WorkspaceNavId =
   | "overview"
   | "contracts"
   | "real-estate"
+  | "venture"
   | "advisor"
   | "stocks"
   | "ai-chat";
@@ -76,6 +78,12 @@ export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
     icon: Buildings,
   },
   {
+    id: "venture",
+    label: "Tư vấn khởi nghiệp",
+    shortLabel: "Khởi nghiệp",
+    icon: Lightbulb,
+  },
+  {
     id: "advisor",
     label: "Cố vấn dòng tiền",
     shortLabel: "Dòng tiền",
@@ -99,6 +107,7 @@ const TOP_NAV_IDS: WorkspaceNavId[] = [
   "overview",
   "contracts",
   "real-estate",
+  "venture",
   "advisor",
 ];
 
@@ -237,13 +246,18 @@ export function WorkspaceShell({
         return;
       }
 
+      if (id === "venture") {
+        onNavigate("/venture-advisor");
+        return;
+      }
+
       if (id === "advisor") {
         onOpenCashflow();
         return;
       }
 
       setModuleNotice(
-        `Phân hệ "${label}" đang được hoàn thiện cho đợt phát hành tiếp theo. Hiện tại bạn có thể sử dụng Tổng quan, Kiểm tra hợp đồng, Thẩm định BĐS và Cố vấn dòng tiền.`
+        `Phân hệ "${label}" đang được hoàn thiện cho đợt phát hành tiếp theo. Hiện tại bạn có thể sử dụng Tổng quan, Kiểm tra hợp đồng, Thẩm định BĐS, Tư vấn khởi nghiệp và Cố vấn dòng tiền.`
       );
     },
     [onClearExternalNotice, onNavigate, onOpenCashflow]
@@ -282,6 +296,14 @@ export function WorkspaceShell({
         group: "Không gian",
         icon: Buildings,
         onSelect: () => handleModuleSelect("real-estate", "Thẩm định BĐS"),
+      },
+      {
+        id: "cmd-venture",
+        label: "Tư vấn ý tưởng & khởi nghiệp sinh viên",
+        hint: "Mô phỏng 2.000 kịch bản Monte Carlo, Điểm Gãy và phản biện Devil's Advocate",
+        group: "Không gian",
+        icon: Lightbulb,
+        onSelect: () => handleModuleSelect("venture", "Tư vấn khởi nghiệp"),
       },
       {
         id: "cmd-advisor",

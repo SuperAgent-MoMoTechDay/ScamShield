@@ -185,7 +185,7 @@ export function RealEstateHistoryDrawer({
                       type="text"
                       maxLength={200}
                       className="re-drawer-input"
-                      placeholder="VD: Đặt cọc căn hộ Q2 — Để trống dùng tên mặc định"
+                      placeholder="VD: Đặt cọc căn hộ Q2 (để trống dùng tên mặc định)"
                       value={newTitle}
                       onChange={(event) => setNewTitle(event.target.value)}
                       disabled={creating}
@@ -250,8 +250,8 @@ export function RealEstateHistoryDrawer({
                   <ChatCircleText size={28} weight="duotone" aria-hidden="true" />
                   <strong>Chưa có hội thoại nào được lưu</strong>
                   <p>
-                    Khi bạn thẩm định hồ sơ BĐS, hệ thống sẽ tự động tạo phiên
-                    lịch sử sau khi hiển thị kết quả — hoặc bạn có thể tạo mới
+                    Khi bạn thẩm định hồ sơ BĐS, hệ thống sẽ tự động lưu phiên
+                    lịch sử sau khi hiển thị kết quả, hoặc bạn có thể tạo mới
                     ngay phía trên.
                   </p>
                 </div>

@@ -14,9 +14,10 @@ import {
   ArrowUp,
   Briefcase,
   Buildings,
+  CaretDown,
+  CaretUp,
   CheckCircle,
   CheckSquare,
-  ClockCounterClockwise,
   CloudArrowUp,
   CurrencyCircleDollar,
   FileDoc,
@@ -1030,6 +1031,7 @@ export function FraudDetectionPage({
   const [progressStep, setProgressStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<FraudReport | null>(null);
+  const [intakeExpanded, setIntakeExpanded] = useState(false);
   const [reportDocType, setReportDocType] =
     useState<FraudDocumentType>("investment_contract");
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
@@ -1083,6 +1085,12 @@ export function FraudDetectionPage({
         "ScamShield - Nền tảng Financial Intelligence, Chống Lừa Đảo & Hỗ Trợ Quyết Định Tài Chính Cá Nhân";
     };
   }, []);
+
+  useEffect(() => {
+    if (report) {
+      setIntakeExpanded(false);
+    }
+  }, [report]);
 
   useEffect(() => {
     return () => {
@@ -2232,46 +2240,31 @@ export function FraudDetectionPage({
       onOpenCashflow={onOpenCashflow}
       onLogout={onLogout}
       topbarActions={
-        <div className="re-topbar-tools">
-          <button
-            type="button"
-            className="dash-home-link"
-            onClick={() => setHistoryDrawerOpen(true)}
-          >
-            <ClockCounterClockwise size={16} weight="bold" aria-hidden="true" />
-            <span>
-              Lịch sử
-              {session && conversations.length > 0
-                ? ` (${conversations.length})`
-                : ""}
-            </span>
-          </button>
-          {report && (
-            <>
-              <button
-                type="button"
-                className="dash-home-link"
-                onClick={() => window.print()}
-                title="In hoặc lưu báo cáo PDF"
-              >
-                <Printer size={16} weight="bold" aria-hidden="true" />
-                <span>In báo cáo</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm dash-new-check-btn"
-                onClick={handleResetAll}
-              >
-                <FileMagnifyingGlass
-                  size={16}
-                  weight="bold"
-                  aria-hidden="true"
-                />
-                <span>Kiểm tra mới</span>
-              </button>
-            </>
-          )}
-        </div>
+        report ? (
+          <div className="re-topbar-tools">
+            <button
+              type="button"
+              className="dash-home-link"
+              onClick={() => window.print()}
+              title="In hoặc lưu báo cáo PDF"
+            >
+              <Printer size={16} weight="bold" aria-hidden="true" />
+              <span>In báo cáo</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm dash-new-check-btn"
+              onClick={handleResetAll}
+            >
+              <FileMagnifyingGlass
+                size={16}
+                weight="bold"
+                aria-hidden="true"
+              />
+              <span>Kiểm tra hợp đồng khác</span>
+            </button>
+          </div>
+        ) : undefined
       }
     >
       {/* Non-blocking Firebase Conversation Context & Sync Bar */}
@@ -2319,446 +2312,500 @@ export function FraudDetectionPage({
         }
       />
 
-      {/* Intake Grid: Input Form (left) + User Guide (right) */}
-      <section className="re-intake-grid" aria-labelledby="fd-intake-heading">
-        <form
-          className="re-upload-card"
-          onSubmit={handleSubmit}
-          noValidate
-        >
-          <div className="re-card-header">
-            <div className="re-card-title-group">
-              <span className="re-eyebrow">Kiểm tra hợp đồng</span>
-              <h2 id="fd-intake-heading" className="re-card-title">
-                Tải hồ sơ hoặc dán nội dung hợp đồng cần rà soát
-              </h2>
-            </div>
-            <span className="dash-panel-tag">
-              {inputMode === "file"
-                ? `Tối đa ${MAX_FRAUD_FILES} tệp · ${MAX_FRAUD_PAGES} trang`
-                : "Dán văn bản trực tiếp"}
+      {/* Adaptive Intake Workbench: Collapses into Compact Source Bar when report is ready */}
+      {report && !intakeExpanded ? (
+        <div className="re-source-bar" aria-label="Tóm tắt nguồn hợp đồng đang xem">
+          <div className="re-source-bar-left">
+            <span className="re-source-bar-icon" aria-hidden="true">
+              <FileMagnifyingGlass size={18} weight="duotone" />
             </span>
-          </div>
-
-          {/* Contract Type Selector */}
-          <div className="fd-type-section">
-            <span className="fd-field-label">1. Chọn loại hợp đồng</span>
-            <div className="fd-type-grid" role="radiogroup" aria-label="Loại hợp đồng">
-              {CONTRACT_TYPES.map((item) => {
-                const Icon = item.icon;
-                const isSelected = contractType === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    className={`fd-type-card ${isSelected ? "is-selected" : ""}`}
-                    disabled={busy}
-                    onClick={() => {
-                      setContractType(item.id);
-                      setError(null);
-                    }}
-                  >
-                    <span className="fd-type-icon" aria-hidden="true">
-                      <Icon size={18} weight="duotone" />
-                    </span>
-                    <div className="fd-type-copy">
-                      <h3 className="fd-type-title">{item.shortLabel}</h3>
-                      <p className="fd-type-desc">{item.description}</p>
-                    </div>
-                  </button>
-                );
-              })}
+            <div className="re-source-bar-copy">
+              <strong>
+                {DOC_TYPE_LABELS[reportDocType] ?? reportDocType}
+              </strong>
+              <span>
+                {typeof report.file_count === "number"
+                  ? `${report.file_count} tệp đã phân tích`
+                  : inputMode === "text" && contractText.trim().length > 0
+                    ? `${contractText.trim().length.toLocaleString("vi-VN")} ký tự văn bản đã phân tích`
+                    : "Đang xem báo cáo phân tích hợp đồng"}
+              </span>
             </div>
           </div>
-
-          {/* 2-Tab Input Mode Switcher */}
-          <div className="fd-type-section">
-            <span className="fd-field-label">2. Cung cấp nội dung hợp đồng</span>
-            <div
-              className="fd-mode-tabs"
-              role="tablist"
-              aria-label="Chọn cách gửi hợp đồng"
+          <div className="re-source-bar-actions">
+            <button
+              type="button"
+              className="re-context-btn"
+              onClick={() => setIntakeExpanded(true)}
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={inputMode === "file"}
-                className={`fd-mode-tab ${inputMode === "file" ? "is-active" : ""}`}
-                disabled={busy}
-                onClick={() => {
-                  setInputMode("file");
-                  setError(null);
-                }}
-              >
-                <CloudArrowUp size={17} weight="bold" aria-hidden="true" />
-                <span>Tải tệp / ảnh</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={inputMode === "text"}
-                className={`fd-mode-tab ${inputMode === "text" ? "is-active" : ""}`}
-                disabled={busy}
-                onClick={() => {
-                  setInputMode("text");
-                  setError(null);
-                }}
-              >
-                <FileText size={17} weight="bold" aria-hidden="true" />
-                <span>Dán văn bản</span>
-              </button>
-            </div>
+              <span>Mở lại khung nhập liệu</span>
+              <CaretDown size={14} weight="bold" aria-hidden="true" />
+            </button>
           </div>
-
-          {/* Mode 1: File Upload */}
-          {inputMode === "file" && (
-            <>
-              <div
-                className={`re-dropzone fd-dropzone ${isDragging ? "is-dragging" : ""} ${
-                  busy ? "is-disabled" : ""
-                }`}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                onClick={() => {
-                  if (!busy) fileInputRef.current?.click();
-                }}
-                role="button"
-                tabIndex={busy ? -1 : 0}
-                onKeyDown={(e) => {
-                  if (!busy && (e.key === "Enter" || e.key === " ")) {
-                    e.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-                aria-label="Kéo thả hoặc nhấn để chọn tệp hợp đồng"
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  className="re-sr-input"
-                  accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"
-                  multiple
-                  disabled={busy}
-                  onChange={handleFileInputChange}
-                />
-                <span className="re-dropzone-icon" aria-hidden="true">
-                  <CloudArrowUp size={26} weight="duotone" />
-                </span>
-                <div className="re-dropzone-copy">
-                  <strong>
-                    Kéo thả tệp hợp đồng vào đây hoặc nhấn để chọn từ thiết bị
-                  </strong>
-                  <span>
-                    Hỗ trợ PDF, Word (.docx), ảnh chụp PNG/JPG · Tối đa{" "}
-                    {MAX_FRAUD_FILES} tệp ({MAX_FRAUD_PAGES} trang) · Không quá
-                    20 MB
-                  </span>
-                </div>
+        </div>
+      ) : (
+        <section
+          className="re-intake-workbench"
+          aria-labelledby="fd-intake-heading"
+        >
+          <form
+            className="re-upload-card"
+            onSubmit={handleSubmit}
+            noValidate
+          >
+            <div className="re-card-header">
+              <div className="re-card-title-group">
+                <h2 id="fd-intake-heading" className="re-card-title">
+                  Tải hồ sơ hoặc dán nội dung hợp đồng cần rà soát
+                </h2>
+                <p className="re-card-lead">
+                  Chọn đúng loại hợp đồng để hệ thống áp dụng bộ quy tắc pháp lý và kiểm chứng đối tác phù hợp.
+                </p>
               </div>
+              <div className="re-source-bar-actions">
+                <span className="dash-panel-tag">
+                  {inputMode === "file"
+                    ? `Tối đa ${MAX_FRAUD_FILES} tệp (${MAX_FRAUD_PAGES} trang)`
+                    : "Dán văn bản trực tiếp"}
+                </span>
+                {report && (
+                  <button
+                    type="button"
+                    className="re-context-btn"
+                    onClick={() => setIntakeExpanded(false)}
+                  >
+                    <span>Thu gọn</span>
+                    <CaretUp size={14} weight="bold" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
 
-              {queuedFiles.length > 0 && (
-                <>
-                  <div className="re-quota-bar" aria-label="Hạn mức tệp tải lên">
-                    <div className="re-quota-row">
-                      <span>
-                        Đã chọn{" "}
-                        <strong>
-                          {queuedFiles.length}/{MAX_FRAUD_FILES} tệp
-                        </strong>
+            {/* Contract Type Selector */}
+            <div className="fd-type-section">
+              <span className="fd-field-label">Chọn loại hợp đồng</span>
+              <div className="fd-type-grid" role="radiogroup" aria-label="Loại hợp đồng">
+                {CONTRACT_TYPES.map((item) => {
+                  const Icon = item.icon;
+                  const isSelected = contractType === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      className={`fd-type-card ${isSelected ? "is-selected" : ""}`}
+                      disabled={busy}
+                      onClick={() => {
+                        setContractType(item.id);
+                        setError(null);
+                      }}
+                    >
+                      <span className="fd-type-icon" aria-hidden="true">
+                        <Icon size={18} weight="duotone" />
                       </span>
-                      <span>
-                        Dung lượng:{" "}
-                        <strong>{formatFileSize(totalBytes)}</strong> / 20 MB
-                      </span>
-                    </div>
-                    <div className="re-quota-track" aria-hidden="true">
-                      <div
-                        className={`re-quota-fill ${sizePct > 85 ? "is-near-limit" : ""}`}
-                        style={{ width: `${sizePct}%` }}
-                      />
-                    </div>
+                      <div className="fd-type-copy">
+                        <h3 className="fd-type-title">{item.shortLabel}</h3>
+                        <p className="fd-type-desc">{item.description}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Integrated 3-Column Criteria Strip for Selected Contract Type */}
+            <div
+              className="re-scope-strip"
+              aria-label={`Trọng tâm kiểm tra cho ${selectedTypeMeta.label}`}
+            >
+              {selectedTypeMeta.highlights.map((item) => (
+                <div key={item} className="re-scope-item">
+                  <p>{item}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* 2-Tab Input Mode Switcher */}
+            <div className="fd-type-section">
+              <span className="fd-field-label">Cung cấp nội dung hợp đồng</span>
+              <div
+                className="fd-mode-tabs"
+                role="tablist"
+                aria-label="Chọn cách gửi hợp đồng"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inputMode === "file"}
+                  className={`fd-mode-tab ${inputMode === "file" ? "is-active" : ""}`}
+                  disabled={busy}
+                  onClick={() => {
+                    setInputMode("file");
+                    setError(null);
+                  }}
+                >
+                  <CloudArrowUp size={17} weight="bold" aria-hidden="true" />
+                  <span>Tải tệp / ảnh</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inputMode === "text"}
+                  className={`fd-mode-tab ${inputMode === "text" ? "is-active" : ""}`}
+                  disabled={busy}
+                  onClick={() => {
+                    setInputMode("text");
+                    setError(null);
+                  }}
+                >
+                  <FileText size={17} weight="bold" aria-hidden="true" />
+                  <span>Dán văn bản</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Mode 1: File Upload */}
+            {inputMode === "file" && (
+              <>
+                <div
+                  className={`re-dropzone fd-dropzone ${isDragging ? "is-dragging" : ""} ${
+                    busy ? "is-disabled" : ""
+                  }`}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  onClick={() => {
+                    if (!busy) fileInputRef.current?.click();
+                  }}
+                  role="button"
+                  tabIndex={busy ? -1 : 0}
+                  onKeyDown={(e) => {
+                    if (!busy && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  aria-label="Kéo thả hoặc nhấn để chọn tệp hợp đồng"
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    className="re-sr-input"
+                    accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"
+                    multiple
+                    disabled={busy}
+                    onChange={handleFileInputChange}
+                  />
+                  <span className="re-dropzone-icon" aria-hidden="true">
+                    <CloudArrowUp size={26} weight="duotone" />
+                  </span>
+                  <div className="re-dropzone-copy">
+                    <strong>
+                      Kéo thả tệp hợp đồng vào đây hoặc nhấn để chọn từ thiết bị
+                    </strong>
+                    <span>
+                      Hỗ trợ PDF, Word (.docx), ảnh PNG/JPG. Tối đa{" "}
+                      {MAX_FRAUD_FILES} tệp ({MAX_FRAUD_PAGES} trang), không quá
+                      20 MB.
+                    </span>
                   </div>
+                </div>
 
-                  <div className="re-queue-wrap">
-                    <div className="re-queue-head">
-                      <span>
-                        Danh sách tệp theo thứ tự trang ({queuedFiles.length})
-                      </span>
+                {queuedFiles.length > 0 && (
+                  <>
+                    <div className="re-quota-bar" aria-label="Hạn mức tệp tải lên">
+                      <div className="re-quota-row">
+                        <span>
+                          Đã chọn{" "}
+                          <strong>
+                            {queuedFiles.length}/{MAX_FRAUD_FILES} tệp
+                          </strong>
+                        </span>
+                        <span>
+                          Dung lượng:{" "}
+                          <strong>{formatFileSize(totalBytes)}</strong> / 20 MB
+                        </span>
+                      </div>
+                      <div className="re-quota-track" aria-hidden="true">
+                        <div
+                          className={`re-quota-fill ${sizePct > 85 ? "is-near-limit" : ""}`}
+                          style={{ width: `${sizePct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="re-queue-wrap">
+                      <div className="re-queue-head">
+                        <span>
+                          Danh sách tệp theo thứ tự trang ({queuedFiles.length})
+                        </span>
+                        <button
+                          type="button"
+                          className="re-text-danger-btn"
+                          onClick={handleClearFiles}
+                          disabled={busy}
+                        >
+                          <Trash size={14} weight="bold" aria-hidden="true" />
+                          <span>Xóa tất cả</span>
+                        </button>
+                      </div>
+
+                      <ol className="re-file-queue">
+                        {queuedFiles.map((item, idx) => {
+                          const ext = getFileExtension(item.file.name);
+                          const isPdf =
+                            item.file.type === "application/pdf" || ext === ".pdf";
+                          const isDocx = ext === ".docx";
+                          const isImg = Boolean(item.previewUrl);
+
+                          return (
+                            <li key={item.id} className="re-file-row">
+                              <span className="re-file-order">
+                                {idx + 1}.
+                              </span>
+                              <div className="re-file-thumb" aria-hidden="true">
+                                {item.previewUrl ? (
+                                  <img
+                                    src={item.previewUrl}
+                                    alt={`Xem trước ${item.file.name}`}
+                                  />
+                                ) : isPdf ? (
+                                  <FilePdf size={22} weight="duotone" />
+                                ) : isDocx ? (
+                                  <FileDoc size={22} weight="duotone" />
+                                ) : isImg ? (
+                                  <FileImage size={22} weight="duotone" />
+                                ) : (
+                                  <FileText size={22} weight="duotone" />
+                                )}
+                              </div>
+                              <div className="re-file-meta">
+                                <strong title={item.file.name}>
+                                  {item.file.name}
+                                </strong>
+                                <span>
+                                  {ext ? ext.slice(1).toUpperCase() : "FILE"} (
+                                  {formatFileSize(item.file.size)})
+                                </span>
+                              </div>
+                              <div className="re-file-actions">
+                                <button
+                                  type="button"
+                                  className="re-icon-btn"
+                                  aria-label={`Đưa ${item.file.name} lên trước`}
+                                  disabled={busy || idx === 0}
+                                  onClick={() => handleMoveFile(idx, -1)}
+                                >
+                                  <ArrowUp size={15} weight="bold" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="re-icon-btn"
+                                  aria-label={`Đưa ${item.file.name} xuống sau`}
+                                  disabled={busy || idx === queuedFiles.length - 1}
+                                  onClick={() => handleMoveFile(idx, 1)}
+                                >
+                                  <ArrowDown size={15} weight="bold" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="re-icon-btn is-danger"
+                                  aria-label={`Xóa ${item.file.name}`}
+                                  disabled={busy}
+                                  onClick={() => handleRemoveFile(item.id)}
+                                >
+                                  <X size={15} weight="bold" />
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
+            {/* Mode 2: Contract Text Paste */}
+            {inputMode === "text" && (
+              <div className="fd-editor-block">
+                <div className="fd-editor-toolbar">
+                  <label htmlFor="fd-contract-text" className="fd-field-label">
+                    Nội dung {selectedTypeMeta.label.toLowerCase()}
+                  </label>
+                  <div className="fd-editor-tools">
+                    <button
+                      type="button"
+                      className="fd-sample-btn"
+                      disabled={busy}
+                      onClick={() => {
+                        setContractText(SAMPLE_CONTRACT_TEXTS[contractType]);
+                        setError(null);
+                      }}
+                    >
+                      <Sparkle size={14} weight="fill" aria-hidden="true" />
+                      <span>Thử với hợp đồng mẫu</span>
+                    </button>
+                    {contractText && (
                       <button
                         type="button"
                         className="re-text-danger-btn"
-                        onClick={handleClearFiles}
                         disabled={busy}
+                        onClick={() => setContractText("")}
                       >
                         <Trash size={14} weight="bold" aria-hidden="true" />
-                        <span>Xóa tất cả</span>
+                        <span>Xóa nội dung</span>
                       </button>
-                    </div>
-
-                    <ol className="re-file-queue">
-                      {queuedFiles.map((item, idx) => {
-                        const ext = getFileExtension(item.file.name);
-                        const isPdf =
-                          item.file.type === "application/pdf" || ext === ".pdf";
-                        const isDocx = ext === ".docx";
-                        const isImg = Boolean(item.previewUrl);
-
-                        return (
-                          <li key={item.id} className="re-file-row">
-                            <span className="re-file-order">
-                              {String(idx + 1).padStart(2, "0")}
-                            </span>
-                            <div className="re-file-thumb" aria-hidden="true">
-                              {item.previewUrl ? (
-                                <img
-                                  src={item.previewUrl}
-                                  alt={`Xem trước ${item.file.name}`}
-                                />
-                              ) : isPdf ? (
-                                <FilePdf size={22} weight="duotone" />
-                              ) : isDocx ? (
-                                <FileDoc size={22} weight="duotone" />
-                              ) : isImg ? (
-                                <FileImage size={22} weight="duotone" />
-                              ) : (
-                                <FileText size={22} weight="duotone" />
-                              )}
-                            </div>
-                            <div className="re-file-meta">
-                              <strong title={item.file.name}>
-                                {item.file.name}
-                              </strong>
-                              <span>
-                                {ext ? ext.slice(1).toUpperCase() : "FILE"} ·{" "}
-                                {formatFileSize(item.file.size)}
-                              </span>
-                            </div>
-                            <div className="re-file-actions">
-                              <button
-                                type="button"
-                                className="re-icon-btn"
-                                aria-label={`Đưa ${item.file.name} lên trước`}
-                                disabled={busy || idx === 0}
-                                onClick={() => handleMoveFile(idx, -1)}
-                              >
-                                <ArrowUp size={15} weight="bold" />
-                              </button>
-                              <button
-                                type="button"
-                                className="re-icon-btn"
-                                aria-label={`Đưa ${item.file.name} xuống sau`}
-                                disabled={busy || idx === queuedFiles.length - 1}
-                                onClick={() => handleMoveFile(idx, 1)}
-                              >
-                                <ArrowDown size={15} weight="bold" />
-                              </button>
-                              <button
-                                type="button"
-                                className="re-icon-btn is-danger"
-                                aria-label={`Xóa ${item.file.name}`}
-                                disabled={busy}
-                                onClick={() => handleRemoveFile(item.id)}
-                              >
-                                <X size={15} weight="bold" />
-                              </button>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ol>
+                    )}
                   </div>
-                </>
-              )}
-            </>
-          )}
+                </div>
 
-          {/* Mode 2: Contract Text Paste */}
-          {inputMode === "text" && (
-            <div className="fd-editor-block">
-              <div className="fd-editor-toolbar">
-                <label htmlFor="fd-contract-text" className="fd-field-label">
-                  Nội dung {selectedTypeMeta.label.toLowerCase()}
-                </label>
-                <div className="fd-editor-tools">
+                <textarea
+                  id="fd-contract-text"
+                  className="fd-textarea"
+                  placeholder="Dán nội dung hợp đồng, tin nhắn cam kết lợi nhuận, điều khoản đặt cọc hoặc thử việc vào đây..."
+                  value={contractText}
+                  maxLength={MAX_FRAUD_TEXT_LENGTH}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setContractText(e.target.value);
+                    setError(null);
+                  }}
+                />
+
+                <div className="fd-editor-meta">
+                  <span>
+                    Hỗ trợ tối đa {MAX_FRAUD_TEXT_LENGTH.toLocaleString("vi-VN")}{" "}
+                    ký tự
+                  </span>
+                  <span>
+                    <strong>{contractText.trim().length.toLocaleString("vi-VN")}</strong>{" "}
+                    ký tự
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Company Verification Option */}
+            <div className="re-options-box">
+              <label className="re-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={includeWeb}
+                  disabled={busy}
+                  onChange={(e) => setIncludeWeb(e.target.checked)}
+                />
+                <span className="re-checkbox-copy">
+                  <strong>
+                    Tự động xác minh doanh nghiệp &amp; cảnh báo lừa đảo công khai
+                  </strong>
+                  <small>
+                    Đối chiếu tên công ty, mã số thuế và các phản ánh lừa đảo liên
+                    quan đến bên ký hợp đồng.
+                  </small>
+                </span>
+              </label>
+
+              <p className="re-privacy-note">
+                <Info size={16} weight="fill" aria-hidden="true" />
+                <span>
+                  Tệp hợp đồng chỉ được xử lý tạm thời để phân tích và xóa ngay
+                  sau khi trả báo cáo.
+                </span>
+              </p>
+            </div>
+
+            {/* Error alert */}
+            {error && (
+              <div className="re-error-banner" role="alert">
+                <WarningCircle size={18} weight="fill" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* Submit bar */}
+            <div className="re-submit-row">
+              <div className="re-submit-group">
+                <button
+                  type="submit"
+                  className="btn btn-primary re-submit-btn"
+                  disabled={!canSubmit}
+                >
+                  <PaperPlaneTilt size={18} weight="bold" aria-hidden="true" />
+                  <span>
+                    {busy
+                      ? "Đang kiểm tra hợp đồng..."
+                      : "Kiểm tra rủi ro hợp đồng"}
+                  </span>
+                </button>
+
+                {busy && (
                   <button
                     type="button"
-                    className="fd-sample-btn"
-                    disabled={busy}
-                    onClick={() => {
-                      setContractText(SAMPLE_CONTRACT_TEXTS[contractType]);
-                      setError(null);
-                    }}
+                    className="btn btn-secondary re-cancel-btn"
+                    onClick={handleCancelAnalyze}
                   >
-                    <Sparkle size={14} weight="fill" aria-hidden="true" />
-                    <span>Thử với hợp đồng mẫu</span>
+                    <X size={16} weight="bold" aria-hidden="true" />
+                    <span>Hủy lượt kiểm tra</span>
                   </button>
-                  {contractText && (
-                    <button
-                      type="button"
-                      className="re-text-danger-btn"
-                      disabled={busy}
-                      onClick={() => setContractText("")}
-                    >
-                      <Trash size={14} weight="bold" aria-hidden="true" />
-                      <span>Xóa nội dung</span>
-                    </button>
-                  )}
-                </div>
+                )}
               </div>
 
-              <textarea
-                id="fd-contract-text"
-                className="fd-textarea"
-                placeholder="Dán nội dung hợp đồng, tin nhắn cam kết lợi nhuận, điều khoản đặt cọc hoặc thử việc vào đây..."
-                value={contractText}
-                maxLength={MAX_FRAUD_TEXT_LENGTH}
-                disabled={busy}
-                onChange={(e) => {
-                  setContractText(e.target.value);
-                  setError(null);
-                }}
-              />
-
-              <div className="fd-editor-meta">
+              <p className="re-caution-inline">
+                <ShieldCheck size={16} weight="duotone" aria-hidden="true" />
                 <span>
-                  Hỗ trợ tối đa {MAX_FRAUD_TEXT_LENGTH.toLocaleString("vi-VN")}{" "}
-                  ký tự
+                  Hỗ trợ nhận diện sớm rủi ro, không thay thế tư vấn pháp lý độc lập.
                 </span>
-                <span>
-                  <strong>{contractText.trim().length.toLocaleString("vi-VN")}</strong>{" "}
-                  ký tự
-                </span>
-              </div>
+              </p>
             </div>
-          )}
+          </form>
 
-          {/* Company Verification Option */}
-          <div className="re-options-box">
-            <label className="re-checkbox-row">
-              <input
-                type="checkbox"
-                checked={includeWeb}
-                disabled={busy}
-                onChange={(e) => setIncludeWeb(e.target.checked)}
-              />
-              <span className="re-checkbox-copy">
-                <strong>
-                  Tự động xác minh doanh nghiệp &amp; cảnh báo lừa đảo công khai
-                </strong>
-                <small>
-                  Đối chiếu tên công ty, mã số thuế và các phản ánh lừa đảo liên
-                  quan đến bên ký hợp đồng.
-                </small>
-              </span>
-            </label>
-
-            <p className="re-privacy-note">
-              <Info size={16} weight="fill" aria-hidden="true" />
-              <span>
-                Tệp hợp đồng chỉ được xử lý tạm thời để phân tích và xóa ngay
-                sau khi trả báo cáo.
-              </span>
-            </p>
-          </div>
-
-          {/* Error alert */}
-          {error && (
-            <div className="re-error-banner" role="alert">
-              <WarningCircle size={18} weight="fill" aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {/* Submit bar */}
-          <div className="re-submit-row">
-            <button
-              type="submit"
-              className="btn btn-primary re-submit-btn"
-              disabled={!canSubmit}
-            >
-              <PaperPlaneTilt size={18} weight="bold" aria-hidden="true" />
-              <span>
-                {busy
-                  ? "Đang kiểm tra hợp đồng..."
-                  : "Kiểm tra rủi ro hợp đồng"}
-              </span>
-            </button>
-
-            {busy && (
-              <button
-                type="button"
-                className="btn btn-secondary re-cancel-btn"
-                onClick={handleCancelAnalyze}
-              >
-                <X size={16} weight="bold" aria-hidden="true" />
-                <span>Hủy lượt kiểm tra</span>
-              </button>
-            )}
-          </div>
-
-          {/* Progress Stepper */}
+          {/* Light Editorial Stepper + Report Skeleton Shimmer while Processing */}
           {busy && (
-            <div className="re-progress-box" role="status" aria-live="polite">
-              <div className="re-progress-head">
-                <span className="re-spinner" aria-hidden="true" />
-                <strong>Đang rà soát điều khoản và đối chiếu dữ kiện...</strong>
+            <div className="re-progress-shell" role="status" aria-live="polite">
+              <div className="re-progress-box">
+                <div className="re-progress-head">
+                  <span>Đang rà soát điều khoản và đối chiếu dữ kiện</span>
+                  <span className="re-progress-pulse">
+                    <span className="re-spinner-tiny" aria-hidden="true" />
+                    <span>
+                      Bước {Math.min(progressStep + 1, activeProgressSteps.length)}/
+                      {activeProgressSteps.length}
+                    </span>
+                  </span>
+                </div>
+                <ol className="re-progress-steps">
+                  {activeProgressSteps.map((label, idx) => {
+                    const done = idx < progressStep;
+                    const active = idx === progressStep;
+                    return (
+                      <li
+                        key={label}
+                        className={done ? "is-done" : active ? "is-active" : ""}
+                      >
+                        <span className="re-progress-indicator" aria-hidden="true">
+                          {done ? "✓" : idx + 1}
+                        </span>
+                        <p>{label}</p>
+                      </li>
+                    );
+                  })}
+                </ol>
               </div>
-              <ol className="re-progress-steps">
-                {activeProgressSteps.map((label, idx) => {
-                  const done = idx < progressStep;
-                  const active = idx === progressStep;
-                  return (
-                    <li
-                      key={label}
-                      className={done ? "is-done" : active ? "is-active" : ""}
-                    >
-                      <span>{String(idx + 1).padStart(2, "0")}</span>
-                      <p>{label}</p>
-                    </li>
-                  );
-                })}
-              </ol>
+
+              <div className="re-skeleton-report" aria-hidden="true">
+                <div className="re-skeleton-banner" />
+                <div className="re-skeleton-cols">
+                  <div className="re-skeleton-panel" />
+                  <div className="re-skeleton-panel" />
+                </div>
+              </div>
             </div>
           )}
-        </form>
-
-        {/* Right Side: Plain User Guide matching /real-estate */}
-        <aside className="re-guide-card" aria-label="Hướng dẫn kiểm tra hợp đồng">
-          <div className="re-card-header">
-            <div className="re-card-title-group">
-              <span className="re-eyebrow">ScamShield kiểm tra gì?</span>
-              <h2 className="re-card-title">
-                {selectedTypeMeta.label}
-              </h2>
-            </div>
-          </div>
-
-          <ul className="re-guide-list">
-            {selectedTypeMeta.highlights.map((item, idx) => (
-              <li key={item} className="re-guide-item">
-                <span className="re-guide-num">
-                  {String(idx + 1).padStart(2, "0")}
-                </span>
-                <div>
-                  <p>{item}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          <div className="re-guide-footnote">
-            <ShieldCheck size={18} weight="duotone" aria-hidden="true" />
-            <p>
-              <strong>Nguyên tắc thận trọng:</strong> Kết quả hỗ trợ nhận diện
-              sớm điều khoản bất lợi và dấu hiệu gian lận, không thay thế tư vấn
-              pháp lý độc lập trước khi ký hoặc chuyển tiền.
-            </p>
-          </div>
-        </aside>
-      </section>
+        </section>
+      )}
 
       {/* ==================== ANALYSIS REPORT ==================== */}
       {report && verdictMeta && (
@@ -2827,33 +2874,31 @@ export function FraudDetectionPage({
               </div>
 
               <div
-                className="re-score-box"
-                aria-label={`Điểm rủi ro ${report.risk.risk_score} trên 100`}
+                className={`re-score-box is-${verdictMeta.tone}`}
+                aria-label={`Điểm rủi ro ${Math.round(report.risk.risk_score)} trên 100`}
               >
                 <span className="re-score-label">Điểm rủi ro tổng hợp</span>
                 <div className="re-score-value">
                   <strong>{Math.round(report.risk.risk_score)}</strong>
                   <span>/ 100</span>
                 </div>
-                <div className="re-score-bar" aria-hidden="true">
+                <div className="re-score-line" aria-hidden="true">
                   <div
-                    className={`re-score-bar-fill is-${verdictMeta.tone}`}
+                    className={`re-score-line-fill is-${verdictMeta.tone}`}
                     style={{
                       width: `${Math.min(100, Math.max(4, report.risk.risk_score))}%`,
                     }}
                   />
                 </div>
                 <div className="re-score-scale" aria-hidden="true">
-                  <span>0 · An toàn</span>
-                  <span>15</span>
-                  <span>40</span>
-                  <span>70 · Nghiêm trọng</span>
+                  <span>0 (An toàn)</span>
+                  <span>100 (Nghiêm trọng)</span>
                 </div>
               </div>
             </div>
 
-            <dl className="fd-kpi-strip">
-              <div className="fd-kpi-item">
+            <dl className="re-kpi-strip">
+              <div className="re-kpi-item">
                 <dt>Cảnh báo điều khoản</dt>
                 <dd
                   className={
@@ -2862,7 +2907,7 @@ export function FraudDetectionPage({
                 >
                   {sortedRules.length} cảnh báo
                 </dd>
-                <span className="fd-kpi-note">
+                <span className="re-kpi-note">
                   {
                     sortedRules.filter(
                       (r) => r.severity === "high" || r.severity === "critical"
@@ -2872,15 +2917,15 @@ export function FraudDetectionPage({
                 </span>
               </div>
 
-              <div className="fd-kpi-item">
+              <div className="re-kpi-item">
                 <dt>Điểm bất thường khác</dt>
                 <dd>{llmFindings.length} mục</dd>
-                <span className="fd-kpi-note">
+                <span className="re-kpi-note">
                   Trích dẫn câu chữ nguyên văn
                 </span>
               </div>
 
-              <div className="fd-kpi-item">
+              <div className="re-kpi-item">
                 <dt>Xác minh pháp nhân</dt>
                 <dd
                   className={
@@ -2901,19 +2946,19 @@ export function FraudDetectionPage({
                       ).label
                     : "Chưa bật tra cứu"}
                 </dd>
-                <span className="fd-kpi-note">
+                <span className="re-kpi-note">
                   {companyVerification?.sources?.length
                     ? `${companyVerification.sources.length} nguồn công khai`
                     : "Đối chiếu doanh nghiệp"}
                 </span>
               </div>
 
-              <div className="fd-kpi-item">
+              <div className="re-kpi-item">
                 <dt>Mục cần xác minh</dt>
                 <dd>
                   {completedChecklistCount}/{report.verification_checklist.length}
                 </dd>
-                <span className="fd-kpi-note">
+                <span className="re-kpi-note">
                   {missingInfoList.length} thông tin còn thiếu
                 </span>
               </div>
@@ -3163,7 +3208,7 @@ export function FraudDetectionPage({
                       </div>
                     ) : (
                       <ul className="re-rule-list">
-                        {sortedRules.map((rule, idx) => {
+                        {sortedRules.map((rule) => {
                           const sev = SEVERITY_META[
                             rule.severity.toLowerCase()
                           ] ?? {
@@ -3177,14 +3222,11 @@ export function FraudDetectionPage({
                               className={`re-rule-card is-${sev.tone}`}
                             >
                               <div className="re-rule-top">
-                                <span className="re-rule-id">
-                                  Cảnh báo #{String(idx + 1).padStart(2, "0")}
-                                </span>
+                                <h4 className="re-rule-title">{rule.title}</h4>
                                 <span className={`re-sev-badge is-${sev.tone}`}>
                                   {sev.label}
                                 </span>
                               </div>
-                              <h4 className="re-rule-title">{rule.title}</h4>
                               <p className="re-rule-detail">{rule.detail}</p>
                               {rule.evidence_fields &&
                                 rule.evidence_fields.length > 0 && (
@@ -3491,6 +3533,25 @@ export function FraudDetectionPage({
                     </p>
                   ) : (
                     <>
+                      <div
+                        className="re-checklist-progress"
+                        aria-hidden="true"
+                      >
+                        <div
+                          className="re-checklist-progress-fill"
+                          style={{
+                            width: `${
+                              report.verification_checklist.length > 0
+                                ? Math.round(
+                                    (completedChecklistCount /
+                                      report.verification_checklist.length) *
+                                      100
+                                  )
+                                : 0
+                            }%`,
+                          }}
+                        />
+                      </div>
                       <p className="re-muted-note">
                         Đánh dấu từng mục sau khi bạn đã tự đối chiếu thông tin
                         bản gốc hoặc xác nhận với bên liên quan.

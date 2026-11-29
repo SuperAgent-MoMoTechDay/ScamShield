@@ -119,7 +119,6 @@ export function RealEstateConversationPanel({
 
           {activeConversation ? (
             <div className="re-active-conv-meta">
-              <span className="re-active-dot" aria-hidden="true" />
               <strong title={activeConversation.title}>
                 {activeConversation.title}
               </strong>
@@ -129,12 +128,11 @@ export function RealEstateConversationPanel({
             </div>
           ) : session ? (
             <span className="re-context-hint">
-              Phiên mới — kết quả thẩm định sẽ hiển thị trước, sau đó tự động
-              đồng bộ phiên lên Firebase
+              Phiên mới, kết quả thẩm định sẽ hiển thị ngay và tự động lưu vào lịch sử tài khoản
             </span>
           ) : (
             <span className="re-context-hint">
-              Đang dùng chế độ khách ·{" "}
+              Chế độ khách.{" "}
               <button
                 type="button"
                 className="re-inline-link-btn"
@@ -280,14 +278,15 @@ export function RealEstateConversationPanel({
             <div className="re-analysis-state is-completed">
               <CheckCircle size={16} weight="fill" aria-hidden="true" />
               <span>
-                Đang xem báo cáo đã lưu · Hoàn tất lúc{" "}
+                Báo cáo đã lưu (hoàn tất lúc{" "}
                 {formatVietnamDateTime(
                   activeAnalysis.completed_at ?? activeAnalysis.created_at
-                )}{" "}
-                ·{" "}
+                )}
+                ,{" "}
                 {activeAnalysis.include_web
-                  ? "Có tra cứu web"
-                  : "Không tra cứu web"}
+                  ? "có tra cứu quy hoạch trực tuyến"
+                  : "không tra cứu web"}
+                )
               </span>
             </div>
           ) : null}

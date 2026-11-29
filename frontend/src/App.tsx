@@ -15,6 +15,7 @@ import { PersonalCashflowModal } from "./components/PersonalCashflowModal";
 import { DashboardPage } from "./components/DashboardPage";
 import { FraudDetectionPage } from "./components/FraudDetectionPage";
 import { RealEstatePage } from "./components/RealEstatePage";
+import { VentureAdvisorPage } from "./components/VentureAdvisorPage";
 import {
   AuthApiError,
   clearStoredSession,
@@ -44,6 +45,11 @@ function isRealEstateRoute(pathname: string): boolean {
 function isFraudDetectionRoute(pathname: string): boolean {
   const normalized = pathname.replace(/\/+$/, "") || "/";
   return normalized === "/fraud-detection";
+}
+
+function isVentureAdvisorRoute(pathname: string): boolean {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  return normalized === "/venture-advisor";
 }
 
 export function App() {
@@ -230,10 +236,12 @@ export function App() {
   if (
     isDashboardRoute(pathname) ||
     isRealEstateRoute(pathname) ||
-    isFraudDetectionRoute(pathname)
+    isFraudDetectionRoute(pathname) ||
+    isVentureAdvisorRoute(pathname)
   ) {
     const isRealEstate = isRealEstateRoute(pathname);
     const isFraudDetection = isFraudDetectionRoute(pathname);
+    const isVentureAdvisor = isVentureAdvisorRoute(pathname);
     return (
       <div className="page-shell">
         <a href="#main-content" className="skip-link">
@@ -241,7 +249,9 @@ export function App() {
             ? "Chuyển tới nội dung thẩm định BĐS"
             : isFraudDetection
               ? "Chuyển tới nội dung phát hiện gian lận"
-              : "Chuyển tới nội dung Dashboard"}
+              : isVentureAdvisor
+                ? "Chuyển tới nội dung tư vấn khởi nghiệp"
+                : "Chuyển tới nội dung Dashboard"}
         </a>
 
         {isRealEstate ? (
@@ -255,6 +265,15 @@ export function App() {
           />
         ) : isFraudDetection ? (
           <FraudDetectionPage
+            session={session}
+            onNavigate={navigateTo}
+            onOpenAuth={openAuth}
+            onOpenCashflow={handleOpenCashflow}
+            onSessionUpdate={handleSessionUpdate}
+            onLogout={handleLogout}
+          />
+        ) : isVentureAdvisor ? (
+          <VentureAdvisorPage
             session={session}
             onNavigate={navigateTo}
             onOpenAuth={openAuth}
