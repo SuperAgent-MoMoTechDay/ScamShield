@@ -118,7 +118,7 @@ export function PersonalFinance({
         name: "Chi thiết yếu",
         amount: cf.essential_spending,
         sharePercent: shareOfIncome(cf.essential_spending),
-        color: "#E83E8C",
+        color: "#60A5FA",
         note: "Nhà ở, ăn uống, điện nước sinh hoạt",
         isLargestOutflow:
           cf.essential_spending === largestOutflow && cf.essential_spending > 0,
@@ -128,7 +128,7 @@ export function PersonalFinance({
         name: "Chi không thiết yếu",
         amount: cf.non_essential,
         sharePercent: shareOfIncome(cf.non_essential),
-        color: "#C47BB2",
+        color: "#A78BFA",
         note: "Giải trí, mua sắm linh hoạt",
         isLargestOutflow:
           cf.non_essential === largestOutflow &&
@@ -139,7 +139,7 @@ export function PersonalFinance({
         name: "Trả nợ hàng tháng",
         amount: cf.repay,
         sharePercent: shareOfIncome(cf.repay),
-        color: "#8E92D4",
+        color: "#94A3B8",
         note: `Tỷ lệ trả nợ / thu nhập (DTI): ${baseSummary.debtToIncomePct.toFixed(1).replace(".", ",")}%`,
         isLargestOutflow:
           cf.repay === largestOutflow &&
@@ -154,7 +154,7 @@ export function PersonalFinance({
             : "Thâm hụt tháng",
         amount: baseSummary.monthlySurplus,
         sharePercent: shareOfIncome(Math.max(0, baseSummary.monthlySurplus)),
-        color: baseSummary.monthlySurplus >= 0 ? "#7ADDD5" : "#F6B756",
+        color: baseSummary.monthlySurplus >= 0 ? "#2DD4BF" : "#F6B756",
         note: "Phần dư sau chi tiêu & trả nợ mỗi tháng",
       },
     ];

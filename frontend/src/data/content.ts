@@ -256,7 +256,7 @@ export const CASHFLOW_BREAKDOWN: CashflowItem[] = [
     name: "Chi thiết yếu",
     amount: 10_000_000,
     sharePercent: 40.0,
-    color: "#E83E8C",
+    color: "#60A5FA",
     note: "Nhà ở, ăn uống, điện nước sinh hoạt",
     isLargestOutflow: true,
   },
@@ -265,7 +265,7 @@ export const CASHFLOW_BREAKDOWN: CashflowItem[] = [
     name: "Chi không thiết yếu",
     amount: 4_500_000,
     sharePercent: 18.0,
-    color: "#C47BB2",
+    color: "#A78BFA",
     note: "Giải trí, mua sắm linh hoạt",
   },
   {
@@ -273,7 +273,7 @@ export const CASHFLOW_BREAKDOWN: CashflowItem[] = [
     name: "Trả nợ hàng tháng",
     amount: 3_500_000,
     sharePercent: 14.0,
-    color: "#8E92D4",
+    color: "#94A3B8",
     note: "Tỷ lệ trả nợ / thu nhập (DTI): 14,0%",
   },
   {
@@ -281,7 +281,7 @@ export const CASHFLOW_BREAKDOWN: CashflowItem[] = [
     name: "Thặng dư tích lũy",
     amount: 7_000_000,
     sharePercent: 28.0,
-    color: "#7ADDD5",
+    color: "#2DD4BF",
     note: "Phần dư sau chi tiêu & trả nợ mỗi tháng",
   },
 ];

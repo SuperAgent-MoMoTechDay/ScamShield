@@ -7,46 +7,46 @@
   --font-display: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", Roboto, sans-serif;
 
-  /* Core MoMo TechDay Reference Palette */
-  --plum-950: #2E0319;
-  --plum-900: #430425;
-  --plum-800: #6A0739;
-  --plum-700: #8B0D4B;
+  /* Core Deep Ocean Reference Palette */
+  --ocean-950: #081C2C;
+  --ocean-900: #102F46;
+  --ocean-800: #174560;
+  --ocean-700: #205C78;
 
-  /* Brand Magenta / Pink */
-  --pink-deep: #B8125F;
-  --pink-cta: #D9186F;
-  --pink-cta-hover: #B8125F;
-  --pink-cta-active: #960D4D;
-  --pink-bright: #E51B74;
-  --pink-soft: #FF8FCB;
-  --pink-tint: #FFF0F8;
+  /* Brand Teal */
+  --teal-deep: #096B72;
+  --teal-cta: #087C83;
+  --teal-cta-hover: #06666D;
+  --teal-cta-active: #064F56;
+  --teal-bright: #14B8A6;
+  --teal-soft: #43D9D0;
+  --teal-tint: #E6F5F5;
 
   /* Pastel Band & Sky Gradient Tokens */
-  --pastel-blush: #FFE4F2;
-  --pastel-rose: #FFBDDF;
-  --pastel-sky: #CFDCFF;
+  --pastel-mint: #E0F5F2;
+  --pastel-aqua: #BFE7E7;
+  --pastel-sky: #D7E6FF;
 
-  /* Restrained Cyan Accent */
-  --accent-cyan: #6FC3FF;
-  --accent-cyan-soft: #79DDF0;
+  /* Restrained Blue Accent */
+  --accent-blue: #60A5FA;
+  --accent-blue-soft: #93C5FD;
 
   /* Light Surfaces & Dark Ink */
   --surface-white: #FFFFFF;
-  --surface-blush: #FFF8FC;
-  --surface-subtle: #FAF7F9;
-  --ink-900: #1C171A;
-  --ink-700: #4A3E46;
-  --ink-500: #6B5D66;
-  --border-light: #E7E4E6;
-  --border-pink: rgba(184, 18, 95, 0.2);
+  --surface-tint: #F4FAFB;
+  --surface-subtle: #F5F8FC;
+  --ink-900: #142434;
+  --ink-700: #354B5E;
+  --ink-500: #52677A;
+  --border-light: #D9E2EB;
+  --border-brand: rgba(8, 124, 131, 0.2);
 
   /* Dark-Surface Text & Dividers */
   --text-on-dark: #FFFFFF;
-  --text-on-dark-secondary: rgba(255, 232, 244, 0.84);
-  --text-on-dark-muted: rgba(255, 214, 236, 0.68);
-  --border-on-dark: rgba(255, 228, 242, 0.16);
-  --border-on-dark-strong: rgba(255, 228, 242, 0.3);
+  --text-on-dark-secondary: #D3E3EE;
+  --text-on-dark-muted: #B5CBDC;
+  --border-on-dark: rgba(211, 227, 238, 0.16);
+  --border-on-dark-strong: rgba(211, 227, 238, 0.30);
 
   /* Semantic Status — Light Surfaces */
   --status-warn-light-bg: #FFF7E6;
@@ -85,6 +85,6 @@
   --dur-enter: 520ms;
 
   /* Focus Ring */
-  --focus-ring: #D9186F;
-  --focus-ring-dark: #FF8FCB;
+  --focus-ring: #087C83;
+  --focus-ring-dark: #43D9D0;
 }

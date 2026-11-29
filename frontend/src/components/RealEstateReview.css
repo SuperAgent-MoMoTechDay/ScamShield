@@ -1,6 +1,6 @@
 .estate-review {
-  background: var(--surface-blush);
-  border-block: 1px solid var(--border-pink);
+  background: var(--surface-tint);
+  border-block: 1px solid var(--border-brand);
 }
 
 .estate-form,
@@ -31,7 +31,7 @@
 
 .estate-upload {
   min-height: 44px;
-  color: var(--plum-800);
+  color: var(--ocean-800);
   cursor: pointer;
 }
 
@@ -58,10 +58,10 @@
   min-height: 44px;
   margin-inline-end: 8px;
   padding-inline: 12px;
-  border: 1px solid var(--border-pink);
+  border: 1px solid var(--border-brand);
   border-radius: var(--radius-control);
-  background: var(--pink-tint);
-  color: var(--plum-900);
+  background: var(--teal-tint);
+  color: var(--ocean-900);
   font: inherit;
   cursor: pointer;
 }
@@ -75,7 +75,7 @@
   width: 18px;
   height: 18px;
   flex: none;
-  accent-color: var(--pink-deep);
+  accent-color: var(--teal-deep);
 }
 
 .estate-form button:disabled {
@@ -96,7 +96,7 @@
 }
 
 .estate-error {
-  color: var(--plum-800);
+  color: var(--ocean-800);
 }
 
 .estate-status:not(:empty) {
@@ -122,7 +122,7 @@
 }
 
 .estate-card a {
-  color: var(--pink-deep);
+  color: var(--teal-deep);
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -160,8 +160,8 @@
 .estate-evidence li > span {
   padding: 3px 8px;
   border-radius: var(--radius-pill);
-  background: var(--pink-tint);
-  color: var(--plum-900);
+  background: var(--teal-tint);
+  color: var(--ocean-900);
   font-size: 0.875rem;
 }
 
