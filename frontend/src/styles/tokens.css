@@ -68,8 +68,8 @@
 
   /* Geometry */
   --radius-control: 12px;
-  --radius-card: 20px;
-  --radius-panel: 24px;
+  --radius-card: 0px;
+  --radius-panel: 0px;
   --radius-pill: 999px;
 
   /* Layout Rhythm */
