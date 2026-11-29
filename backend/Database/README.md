@@ -144,6 +144,86 @@ Kiểm thử mô phỏng Firebase, không gọi mạng hoặc LLM thật:
 python -m unittest tests.test_real_estate_history_api -v
 ```
 
+## Lịch sử hội thoại Fraud Detection
+
+Bốn API yêu cầu `Authorization: Bearer <Firebase ID token>` và lấy UID qua
+Firebase Authentication. Client không truyền UID để chọn tài khoản khác.
+
+| Method | Đường dẫn | Chức năng |
+| --- | --- | --- |
+| POST | `/api/fraud/conversations` | Tạo hội thoại, HTTP 201 |
+| GET | `/api/fraud/conversations` | Liệt kê hội thoại của người dùng |
+| GET | `/api/fraud/conversations/{id}/messages` | Đọc tin nhắn |
+| GET | `/api/fraud/conversations/{id}/analyses/{analysis_id}` | Đọc báo cáo đã lưu |
+
+POST nhận JSON `{"title": "Kiểm tra hợp đồng lao động"}` hoặc `{}` để dùng
+tên mặc định. Tên phải có nội dung sau khi bỏ khoảng trắng đầu/cuối, tối đa
+200 ký tự. Backend tạo ID bằng UUID hex; các ID trên URL chấp nhận chữ ASCII,
+chữ số, gạch ngang, gạch dưới, dài 1–128 ký tự.
+
+```text
+UserAccount/{uid}/FraudConversations/{conversation_id}
+  title, created_at, updated_at, last_message_preview
+  latest_analysis_id, active_analysis_id, archived, schema_version
+  Messages/{message_id}
+  Analyses/{analysis_id}
+```
+
+Response tạo hội thoại gồm `id` và metadata trên. Ban đầu preview rỗng,
+hai analysis ID là null, archived là false, schema_version là 1. Thời gian
+lưu bằng Firestore Timestamp và trả thành chuỗi ISO 8601 UTC.
+
+Hai API danh sách nhận `limit` (1–100, mặc định 20), `page_token` tùy chọn;
+trả `{"items": [...], "next_page_token": "..."}`. Dùng token trả về để đọc
+trang tiếp theo trên cùng URL. Trang cuối có `next_page_token: null`.
+Hội thoại sắp theo `updated_at desc, __name__ desc`; tin nhắn theo
+`created_at asc, __name__ asc`, dùng cơ chế
+[Firestore ListDocuments](https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/list).
+Danh sách bao gồm cả hội thoại đã archived. Hội thoại có tồn tại nhưng chưa
+có tin nhắn trả danh sách rỗng; hội thoại/báo cáo không tồn tại trả 404.
+Thiếu/sai/hết hạn token trả 401, payload/query/ID không hợp lệ trả 422.
+Các response thành công có `Cache-Control: no-store`.
+
+Schema được định nghĩa trong `backend/APIs/fraud_schemas.py`:
+
+- `FraudMessageResponse`: `role` (`user`/`assistant`), `type`
+  (`text`/`document_upload`/`structured_input`/`analysis_result`), `content`,
+  `attachments`, `analysis_ids`, `reply_to_message_id`, `request_id`, `status`
+  (`pending`/`streaming`/`completed`/`failed`), `created_at`, cùng `id` document.
+  Mỗi attachment có `attachment_id`, `filename`, `content_type`, `size_bytes`,
+  `order` từ 0 và `storage_path` có thể null.
+- `FraudAnalysisResponse`: `source_message_id`, `request_id`, `operation`
+  (`analyze_file`/`analyze_text`/`evaluate`), `document_type`
+  (`investment_contract`/`employment_contract`/`rental_contract`/`real_estate`),
+  `status` (`processing`/`completed`/`failed`), `include_web`,
+  `verification_origin` (`backend_lookup`/`client_supplied`/`none`),
+  `created_at`, `completed_at`, `result`, `error` (`code`, `message`),
+  `schema_version`, cùng `id` document.
+- `FraudReportResponse`: `document`, `risk`, `company_verification`,
+  `verification_checklist`, `file_count` có thể null và `meta`.
+  `meta` giữ thông tin như model, latency và `rule_config_hash` nếu writer
+  cung cấp. Với operation `evaluate`, `document` lưu bản chụp JSON đầu vào,
+  `risk` lưu kết quả chấm điểm. Với hai operation còn lại, `document` là dữ
+  liệu trích xuất. Với `real_estate`, writer phải lưu tọa độ bằng các map
+  `{"x": ..., "y": ...}`; API đọc khôi phục thành cặp `[[x, y], ...]`.
+
+Cần publish lại `backend/Database/firestore.rules` để dùng các API trên
+Firebase. Rules chỉ cho chủ sở hữu tạo hội thoại với metadata ban đầu và
+đọc lịch sử. Client không được ghi/sửa/xóa Messages, Analyses hoặc sửa
+metadata hội thoại; bước ghi kết quả sau này cần backend dùng IAM và kiểm
+tra UID đã xác thực.
+
+**Phạm vi hiện tại:** bốn API tạo/đọc lịch sử, chưa tự lưu kết quả từ
+`/contracts/analyze-file`, `/contracts/analyze-text` hoặc `/evaluate`.
+Hội thoại mới có danh sách tin nhắn rỗng cho đến khi nối bước ghi.
+Chưa có API gửi tin nhắn chat, lưu tệp gốc lên Storage hay publish rules.
+
+Kiểm thử mô phỏng Firebase, không gọi Firebase/OCR/LLM thật:
+
+```sh
+python -m unittest tests.test_fraud_history_api tests.test_fraud_api -v
+```
+
 ## Thông tin cổ phiếu và vàng theo ngày
 
 ```python

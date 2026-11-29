@@ -298,6 +298,8 @@ class FraudContractTextRequest(BaseModel):
     contract_type: FraudContractType
     contract_text: str = Field(min_length=1, max_length=200_000)
     include_web: bool = True
+    conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    conversation_title: str | None = Field(default=None, max_length=200)
 
     @field_validator("contract_text")
     @classmethod
@@ -315,3 +317,5 @@ class FraudEvaluateRequest(BaseModel):
     document_type: FraudDocumentType | None = None
     include_web: bool = False
     company_verification: dict[str, Any] | None = None
+    conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    conversation_title: str | None = Field(default=None, max_length=200)

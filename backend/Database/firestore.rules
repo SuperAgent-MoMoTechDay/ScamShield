@@ -41,6 +41,44 @@ service cloud.firestore {
         validAccount(request.resource.data) &&
         request.resource.data.Email == resource.data.Email;
 
+      match /FraudConversations/{conversationId} {
+        function isOwner() {
+          return request.auth != null && request.auth.uid == uid;
+        }
+
+        allow read: if isOwner();
+        allow create: if isOwner() &&
+          exists(/databases/$(database)/documents/UserAccount/$(uid)) &&
+          request.resource.data.keys().hasAll([
+            'title', 'created_at', 'updated_at', 'last_message_preview',
+            'latest_analysis_id', 'active_analysis_id', 'archived', 'schema_version'
+          ]) &&
+          request.resource.data.keys().hasOnly([
+            'title', 'created_at', 'updated_at', 'last_message_preview',
+            'latest_analysis_id', 'active_analysis_id', 'archived', 'schema_version'
+          ]) &&
+          request.resource.data.title is string &&
+          request.resource.data.title.size() > 0 &&
+          request.resource.data.title.size() <= 200 &&
+          request.resource.data.created_at is timestamp &&
+          request.resource.data.updated_at == request.resource.data.created_at &&
+          request.resource.data.last_message_preview == '' &&
+          request.resource.data.latest_analysis_id == null &&
+          request.resource.data.active_analysis_id == null &&
+          request.resource.data.archived == false &&
+          request.resource.data.schema_version == 1;
+
+        match /Messages/{messageId} {
+          allow read: if isOwner() &&
+            exists(/databases/$(database)/documents/UserAccount/$(uid)/FraudConversations/$(conversationId));
+        }
+
+        match /Analyses/{analysisId} {
+          allow read: if isOwner() &&
+            exists(/databases/$(database)/documents/UserAccount/$(uid)/FraudConversations/$(conversationId));
+        }
+      }
+
       match /RealEstateConversations/{conversationId} {
         function isOwner() {
           return request.auth != null && request.auth.uid == uid;

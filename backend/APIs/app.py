@@ -33,6 +33,8 @@ def create_app() -> FastAPI:
         expose_headers=[
             "X-Real-Estate-Conversation-Id",
             "X-Real-Estate-Analysis-Id",
+            "X-Fraud-Conversation-Id",
+            "X-Fraud-Analysis-Id",
         ],
     )
     app.include_router(auth_router)

@@ -17,6 +17,15 @@ Bearer token. Xem [schema, phân trang và rules](backend/Database/README.md#l�
 Hiện `/analyze` chưa tự ghi lịch sử; phần lưu tin nhắn/báo cáo và chat tiếp nối
 sẽ được tích hợp riêng.
 
+## Lịch sử Fraud Detection
+
+API lịch sử gồm `POST/GET /api/fraud/conversations`,
+`GET /api/fraud/conversations/{id}/messages` và
+`GET /api/fraud/conversations/{id}/analyses/{analysis_id}`, yêu cầu Firebase
+Bearer token. Xem [schema, phân trang và rules](backend/Database/README.md#lịch-sử-hội-thoại-fraud-detection).
+Ba endpoint phân tích Fraud hiện tại chưa tự ghi lịch sử; bước ghi báo cáo
+và chat tiếp nối sẽ được tích hợp riêng.
+
 ## Contract phân tích dòng tiền và khả năng chịu lỗ
 
 Bước AI tư vấn gọi `backend.cashflow_analysis.analyze_cashflow_json(payload)` với một chuỗi JSON và nhận lại một chuỗi JSON theo `CashflowAnalysis` trong [data_contracts.py](backend/DataContract/data_contracts.py).
