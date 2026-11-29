@@ -255,8 +255,8 @@ export function AuthView({
               <li>
                 <CheckCircle size={18} weight="fill" aria-hidden="true" />
                 <span>
-                  Xác thực riêng qua Firebase Auth, mật khẩu không lưu vào hồ sơ
-                  tài khoản.
+                  Xác thực tài khoản an toàn, mật khẩu không lưu vào hồ sơ cá
+                  nhân.
                 </span>
               </li>
               <li>
