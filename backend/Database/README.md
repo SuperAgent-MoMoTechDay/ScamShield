@@ -224,6 +224,88 @@ Kiểm thử mô phỏng Firebase, không gọi Firebase/OCR/LLM thật:
 python -m unittest tests.test_fraud_history_api tests.test_fraud_api -v
 ```
 
+## Lịch sử hội thoại VentureAdvisor
+
+Bốn API yêu cầu `Authorization: Bearer <Firebase ID token>`. Backend xác thực
+token và lấy UID từ Firebase Authentication, không nhận UID do client cung cấp.
+
+| Method | Đường dẫn | Chức năng |
+| --- | --- | --- |
+| POST | `/api/market/other/conversations` | Tạo hội thoại, HTTP 201 |
+| GET | `/api/market/other/conversations` | Liệt kê hội thoại của người dùng |
+| GET | `/api/market/other/conversations/{id}/messages` | Đọc tin nhắn |
+| GET | `/api/market/other/conversations/{id}/analyses/{analysis_id}` | Đọc kịch bản phân tích đã lưu |
+
+POST nhận JSON `{"title": "Kịch bản mở xe cà phê"}` hoặc `{}` để dùng tên
+mặc định. Tên tối đa 200 ký tự, không được rỗng sau khi bỏ khoảng trắng đầu/cuối.
+ID được tạo bằng UUID hex; các ID trên URL chấp nhận chữ ASCII, chữ số,
+gạch ngang, gạch dưới, dài 1–128 ký tự.
+
+```text
+UserAccount/{uid}/VentureConversations/{conversation_id}
+  title, created_at, updated_at, last_message_preview
+  latest_analysis_id, active_analysis_id, archived, schema_version
+  Messages/{message_id}
+  Analyses/{analysis_id}
+```
+
+Response tạo hội thoại gồm `id` và metadata trên. Ban đầu preview rỗng,
+hai analysis ID là null, archived là false, schema_version là 1.
+Thời gian lưu bằng Firestore Timestamp và trả thành chuỗi ISO 8601 UTC.
+
+Hai API danh sách nhận `limit` (1–100, mặc định 20), `page_token` tùy chọn;
+trả `{"items": [...], "next_page_token": "..."}`. Dùng token trả về để đọc
+trang tiếp theo trên cùng URL; trang cuối có `next_page_token: null`.
+Hội thoại sắp theo `updated_at desc, __name__ desc`, bao gồm cả hội thoại
+đã archived. Tin nhắn sắp theo `created_at asc, __name__ asc`, dùng
+[Firestore ListDocuments](https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/list).
+Hội thoại có tồn tại nhưng chưa có tin nhắn trả danh sách rỗng.
+Không tìm thấy hội thoại/báo cáo trong UID đã xác thực trả 404;
+thiếu/sai/hết hạn token trả 401; payload/query/ID không hợp lệ trả 422.
+Các response thành công có `Cache-Control: no-store`.
+
+Schema được định nghĩa trong `backend/APIs/venture_schemas.py`:
+
+- `VentureMessageResponse`: `role` (`user`/`assistant`), `type`
+  (`text`/`analysis_result`/`memo_result`), `content`, `analysis_ids`,
+  `reply_to_message_id`, `request_id`, `status`
+  (`pending`/`streaming`/`completed`/`failed`), `created_at` và `id` document.
+- `VentureAnalysisResponse`: `source_message_id`, `request_id`,
+  `parent_analysis_id` (kịch bản gốc nếu phân tích nối tiếp), `status`
+  (`processing`/`completed`/`failed`), `input_snapshot` theo `VentureAnalyzeRequest`,
+  `cashflow_snapshot` theo `PersonalCashflowSchema` hoặc null, `cashflow_source`
+  (`request`/`saved_profile`/`none`), `created_at`, `completed_at`, `result`,
+  `error` (`code`, `message`), `memo_status`
+  (`not_requested`/`processing`/`completed`/`failed`), `memo_generated_at`,
+  `execution_meta`, `schema_version` và `id` document.
+- `VentureReportResponse` giữ các phần của báo cáo hiện có: `verdict`,
+  `risk_score`, `ml_classification`, `forensic_analysis`, `market_intelligence`,
+  `polymorphic_simulation`, `opportunity_cost_comparison`, `cashflow_stress_test`,
+  `triggered_rules`, `validation_playbook`, `ecosystem_links`, `ai_memo`.
+
+Writer sau này cần lưu bản chụp dòng tiền thực tế đã dùng, không chỉ tham chiếu
+đến hồ sơ hiện tại. `execution_meta` có thể chứa seed thực tế, phiên bản
+benchmark/pipeline. API đọc chỉ trả dữ liệu đã lưu, không chạy lại Monte Carlo
+hoặc tải lại dòng tiền hiện tại. `SCAM_BLOCK` là kết quả phân tích hoàn thành
+với `polymorphic_simulation: null`, không phải lỗi. Trạng thái memo độc lập:
+memo thất bại vẫn có thể đi cùng phân tích `completed` và báo cáo còn nguyên.
+
+Cần publish lại `backend/Database/firestore.rules` để dùng các API trên Firebase.
+Rules chỉ cho chủ sở hữu tạo hội thoại với metadata ban đầu và đọc lịch sử;
+client không được sửa metadata hoặc ghi/sửa/xóa Messages và Analyses.
+Bước ghi kết quả sau này cần backend dùng IAM và kiểm tra UID đã xác thực.
+
+**Phạm vi hiện tại:** bốn API tạo/đọc lịch sử; `/analyze` và `/memo` giữ nguyên
+contract, chưa tự ghi vào VentureConversations. Hội thoại mới có danh sách
+tin nhắn rỗng cho đến khi nối bước ghi. Chưa có API gửi tin nhắn chat,
+cập nhật/xóa hội thoại hoặc publish rules.
+
+Kiểm thử mô phỏng Firebase/LLM, không gọi dịch vụ thật:
+
+```sh
+python -m unittest tests.test_venture_history_api tests.test_venture_advisor -v
+```
+
 ## Thông tin cổ phiếu và vàng theo ngày
 
 ```python

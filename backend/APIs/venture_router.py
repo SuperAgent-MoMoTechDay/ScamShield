@@ -4,6 +4,8 @@ Endpoints:
     1. `GET  /api/market/other/benchmarks` — Danh mục 15 ngách chuẩn ngành Tier 1 (5 Archetypes)
     2. `POST /api/market/other/analyze`    — Phân tích 5 Layer (1-Call LLM Intake + Monte Carlo + Rules + Playbook)
     3. `POST /api/market/other/memo`       — Endpoint phụ sinh AI Devil's Advocate Memo (kèm TTL cache)
+
+Conversation history: create/list conversations, list messages, and read saved analyses.
 """
 
 from __future__ import annotations
@@ -13,12 +15,12 @@ import json
 import logging
 import time
 from collections import OrderedDict
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Annotated, Any, Callable, Dict, Optional, Tuple
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Path as PathParam, Query, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from backend.Database import FirebaseError, UserAccount
+from backend.Database import FirebaseError, UserAccount, VentureConversations
 from backend.VentureAdvisor import (
     VentureDevilAdvocateMemoGenerator,
     VentureIntakeLLMClient,
@@ -27,18 +29,93 @@ from backend.VentureAdvisor import (
 )
 from backend.web_search import WebSearch
 
-from .database_router import _firebase_http_exception
+from .database_router import _firebase_http_exception, get_bearer_token, get_user_account
 from .schemas import VentureAnalyzeRequest, VentureMemoRequest
+from .venture_schemas import (
+    CreateVentureConversationRequest,
+    VentureAnalysisResponse,
+    VentureConversationListResponse,
+    VentureConversationResponse,
+    VentureMessageListResponse,
+)
 
 venture_router = APIRouter(prefix="/api/market/other", tags=["Venture Advisor"])
 logger = logging.getLogger("backend.APIs.venture_router")
 
 _optional_bearer = HTTPBearer(auto_error=False)
 
+HistoryDocumentId = Annotated[str, PathParam(pattern=r"^[A-Za-z0-9_-]{1,128}$")]
+HistoryLimit = Annotated[int, Query(ge=1, le=100)]
+HistoryPageToken = Annotated[str | None, Query(min_length=1, max_length=8192)]
+
 # In-memory TTL cache for optional Devil's Advocate Memo
 _VENTURE_MEMO_CACHE_TTL_S = 1800.0
 _VENTURE_MEMO_CACHE_MAX_SIZE = 256
 _VENTURE_MEMO_CACHE: "OrderedDict[str, Tuple[float, Dict[str, Any]]]" = OrderedDict()
+
+
+def get_venture_conversations(
+    response: Response,
+    accounts: UserAccount = Depends(get_user_account),
+) -> VentureConversations:
+    response.headers["Cache-Control"] = "no-store"
+    return VentureConversations(accounts)
+
+
+@venture_router.post("/conversations", response_model=VentureConversationResponse, status_code=201)
+async def create_venture_conversation(
+    payload: CreateVentureConversationRequest,
+    id_token: str = Depends(get_bearer_token),
+    history: VentureConversations = Depends(get_venture_conversations),
+) -> dict:
+    try:
+        return await history.create_conversation(id_token, payload.title)
+    except FirebaseError as exc:
+        raise _firebase_http_exception(exc) from None
+
+
+@venture_router.get("/conversations", response_model=VentureConversationListResponse)
+async def list_venture_conversations(
+    limit: HistoryLimit = 20,
+    page_token: HistoryPageToken = None,
+    id_token: str = Depends(get_bearer_token),
+    history: VentureConversations = Depends(get_venture_conversations),
+) -> dict:
+    try:
+        return await history.list_conversations(id_token, limit=limit, page_token=page_token)
+    except FirebaseError as exc:
+        raise _firebase_http_exception(exc) from None
+
+
+@venture_router.get(
+    "/conversations/{conversation_id}/messages", response_model=VentureMessageListResponse,
+)
+async def list_venture_messages(
+    conversation_id: HistoryDocumentId,
+    limit: HistoryLimit = 20,
+    page_token: HistoryPageToken = None,
+    id_token: str = Depends(get_bearer_token),
+    history: VentureConversations = Depends(get_venture_conversations),
+) -> dict:
+    try:
+        return await history.list_messages(id_token, conversation_id, limit=limit, page_token=page_token)
+    except FirebaseError as exc:
+        raise _firebase_http_exception(exc) from None
+
+
+@venture_router.get(
+    "/conversations/{conversation_id}/analyses/{analysis_id}", response_model=VentureAnalysisResponse,
+)
+async def get_venture_analysis(
+    conversation_id: HistoryDocumentId,
+    analysis_id: HistoryDocumentId,
+    id_token: str = Depends(get_bearer_token),
+    history: VentureConversations = Depends(get_venture_conversations),
+) -> dict:
+    try:
+        return await history.get_analysis(id_token, conversation_id, analysis_id)
+    except FirebaseError as exc:
+        raise _firebase_http_exception(exc) from None
 
 
 def clear_venture_memo_cache() -> None:
