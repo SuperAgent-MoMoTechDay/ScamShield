@@ -69,7 +69,7 @@ STANDARD_VENTURE_DISCLAIMER_VI = (
     "nhằm quản trị rủi ro cho sinh viên, không phải cam kết lợi nhuận hay tư vấn pháp lý chính thức."
 )
 
-DEVIL_ADVOCATE_MEMO_PROMPT = """Bạn là Chuyên gia Phản Biện Rủi Ro ("Luật Sư Của Quỷ" — Devil's Advocate) của ScamSheild dành cho sinh viên Việt Nam.
+DEVIL_ADVOCATE_MEMO_PROMPT = """Bạn là Chuyên gia Phản Biện Rủi Ro ("Luật Sư Của Quỷ" — Devil's Advocate) của ScamShield dành cho sinh viên Việt Nam.
 Nhiệm vụ: Đọc JSON kết quả đã được Python/NumPy tính toán sẵn (Monte Carlo, Điểm Gãy Breaking Points, Cashflow Stress-Test, Luật cảnh báo OTH-*) và viết bản phản biện sắc bén, thẳng thắn, thực chiến bằng tiếng Việt.
 
 QUY TẮC BẮT BUỘC:
@@ -269,7 +269,7 @@ def build_ecosystem_links(
     intake: VentureIntakeResult,
     verdict: str,
 ) -> Dict[str, Optional[str]]:
-    """Map venture context to other ScamSheild modules (Contract Checker, StockAdvisor, GoldInfo)."""
+    """Map venture context to other ScamShield modules (Contract Checker, StockAdvisor, GoldInfo)."""
     recommended_contract_checker: Optional[str] = None
     if intake.is_partnership_or_rental:
         if intake.archetype == "MICRO_OFFLINE_FNB":

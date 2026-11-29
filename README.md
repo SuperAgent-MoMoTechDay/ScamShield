@@ -10,6 +10,31 @@ Chạy backend từ thư mục gốc bằng `python -m uvicorn backend.APIs.app:
 
 `POST /api/real-estate/analyze` nhận multipart `files` lặp lại theo thứ tự trang, hỗ trợ PDF/PNG/JPEG với giới hạn 12 trang và 20 MB, và cờ `include_web` mặc định bật. Trạng thái `decision_reference_matched` cho biết số, ngày và tên dự án khớp với nội dung nguồn chính thức. Phạm vi áp dụng cho thửa đất vẫn cần xác minh với cơ quan có thẩm quyền.
 
+API lịch sử có `POST/GET /api/real-estate/conversations`,
+`GET /api/real-estate/conversations/{id}/messages` và
+`GET /api/real-estate/conversations/{id}/analyses/{analysis_id}`, yêu cầu Firebase
+Bearer token. Xem [schema, phân trang và rules](backend/Database/README.md#lịch-sử-hội-thoại-bất-động-sản).
+Hiện `/analyze` chưa tự ghi lịch sử; phần lưu tin nhắn/báo cáo và chat tiếp nối
+sẽ được tích hợp riêng.
+
+## Lịch sử Fraud Detection
+
+API lịch sử gồm `POST/GET /api/fraud/conversations`,
+`GET /api/fraud/conversations/{id}/messages` và
+`GET /api/fraud/conversations/{id}/analyses/{analysis_id}`, yêu cầu Firebase
+Bearer token. Xem [schema, phân trang và rules](backend/Database/README.md#lịch-sử-hội-thoại-fraud-detection).
+Ba endpoint phân tích Fraud hiện tại chưa tự ghi lịch sử; bước ghi báo cáo
+và chat tiếp nối sẽ được tích hợp riêng.
+
+## Lịch sử VentureAdvisor
+
+API lịch sử gồm `POST/GET /api/market/other/conversations`,
+`GET /api/market/other/conversations/{id}/messages` và
+`GET /api/market/other/conversations/{id}/analyses/{analysis_id}`, yêu cầu
+Firebase Bearer token. Xem [schema, phân trang và rules](backend/Database/README.md#lịch-sử-hội-thoại-ventureadvisor).
+`/api/market/other/analyze` và `/memo` chưa tự ghi lịch sử; phần lưu kịch bản,
+memo và chat tiếp nối sẽ được tích hợp riêng.
+
 ## Contract phân tích dòng tiền và khả năng chịu lỗ
 
 Bước AI tư vấn gọi `backend.cashflow_analysis.analyze_cashflow_json(payload)` với một chuỗi JSON và nhận lại một chuỗi JSON theo `CashflowAnalysis` trong [data_contracts.py](backend/DataContract/data_contracts.py).

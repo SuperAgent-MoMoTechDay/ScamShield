@@ -37,18 +37,21 @@ export function ScamDemo({ demoHeadingRef }: ScamDemoProps) {
     >
       <div className="container">
         <div className="section-intro">
+          <p className="section-eyebrow">
+            Module 04 · Fraud Intelligence
+          </p>
           <h2
             id="demo-heading"
             ref={demoHeadingRef}
             tabIndex={-1}
             className="section-title"
           >
-            Hợp đồng này đang ẩn rủi ro gì?
+            Nhận diện rủi ro và dấu hiệu lừa đảo trong hợp đồng
           </h2>
           <p className="section-lead">
-            Chọn một trong bốn nhóm hồ sơ ScamSheild đang hỗ trợ để xem cách bộ
-            quy tắc bóc tách điều khoản bất lợi, điểm mâu thuẫn và danh sách cần
-            xác minh trước khi ký.
+            Sử dụng AI phân tích hợp đồng, trích xuất điều khoản trọng yếu và
+            phát hiện cam kết lợi nhuận bất thường, điểm mâu thuẫn cùng danh
+            sách cần xác minh trước khi xuống tiền.
           </p>
         </div>
 

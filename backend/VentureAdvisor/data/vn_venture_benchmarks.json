@@ -221,7 +221,7 @@
       ],
       "field_check_templates": [
         "Bước 1 (Test món tại bếp nhà/online trước): Bán thử 30–50 phần qua nhóm cư dân/KTX hoặc Grab/ShopeeFood giao tại nhà trong 7 ngày để đo tỷ lệ khách quay lại trước khi thuê mặt bằng.",
-        "Bước 2 (Kiểm tra hợp đồng thuê): Đọc kỹ điều khoản cọc, thời gian báo trước khi trả mặt bằng và trách nhiệm sửa chữa (đưa qua bộ Soi Hợp Đồng Thuê của ScamSheild).",
+        "Bước 2 (Kiểm tra hợp đồng thuê): Đọc kỹ điều khoản cọc, thời gian báo trước khi trả mặt bằng và trách nhiệm sửa chữa (đưa qua bộ Soi Hợp Đồng Thuê của ScamShield).",
         "Bước 3 (Tính quỹ chịu lỗ 2 tháng đầu): Đảm bảo có sẵn tiền mặt gồng ít nhất 2 tháng tiền thuê cố định ngay cả khi doanh thu chỉ đạt 50% dự kiến."
       ]
     },
@@ -366,7 +366,7 @@
       ],
       "field_check_templates": [
         "Bước 1 (Soát sổ sách thực tế 3 tháng gần nhất): Xem sao kê doanh thu POS/chuyển khoản và hóa đơn chi phí cố định thay vì chỉ nghe ước lượng miệng.",
-        "Bước 2 (Ký Hợp đồng Góp vốn rõ ràng): Ghi rõ tỷ lệ vốn, cách chia lãi/lỗ, quyền kiểm tra sổ sách hàng tháng và điều kiện thoái vốn (đưa qua bộ Soi Hợp Đồng Đầu Tư của ScamSheild).",
+        "Bước 2 (Ký Hợp đồng Góp vốn rõ ràng): Ghi rõ tỷ lệ vốn, cách chia lãi/lỗ, quyền kiểm tra sổ sách hàng tháng và điều kiện thoái vốn (đưa qua bộ Soi Hợp Đồng Đầu Tư của ScamShield).",
         "Bước 3 (Chốt trần rủi ro mất trắng): Chỉ góp số tiền dư mà nếu kẹt vốn 12 tháng hoặc mất 50% cũng không ảnh hưởng tiền học và tiền trọ."
       ]
     },
@@ -419,7 +419,7 @@
       "field_check_templates": [
         "Bước 1 (Kiểm tra giấy phép công ty quản lý quỹ): Chỉ giao dịch qua công ty chứng khoán/quỹ được UBCKNN cấp phép (VD: Dragon Capital, VinaCapital, SSIAM, VCBF...).",
         "Bước 2 (Xác định tầm nhìn >= 3 năm): Chỉ dùng khoản tiền không cần rút trong ít nhất 2–3 năm để tránh phải bán cắt lỗ khi thị trường điều chỉnh.",
-        "Bước 3 (So sánh với Cổ phiếu VN50): Đối chiếu thêm tại mục Tư vấn Cổ phiếu VN50 của ScamSheild để hiểu mức biến động chung của thị trường."
+        "Bước 3 (So sánh với Cổ phiếu VN50): Đối chiếu thêm tại mục Tư vấn Cổ phiếu VN50 của ScamShield để hiểu mức biến động chung của thị trường."
       ]
     },
     "freelance_gear_equipment": {

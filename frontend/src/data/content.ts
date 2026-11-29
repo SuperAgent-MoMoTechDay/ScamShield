@@ -50,12 +50,170 @@ export interface FaqItem {
   answer: string;
 }
 
+export interface CoreModule {
+  id: string;
+  index: string;
+  name: string;
+  viTitle: string;
+  description: string;
+  tags: readonly string[];
+  actionHref: string;
+  actionLabel: string;
+}
+
+export interface UspItem {
+  id: string;
+  index: string;
+  title: string;
+  description: string;
+}
+
 export const NAV_LINKS = [
-  { href: "#cach-hoat-dong", label: "Cách hoạt động" },
-  { href: "#trai-nghiem", label: "Soi hợp đồng mẫu" },
+  { href: "#he-sinh-thai", label: "5 Module" },
+  { href: "#diem-khac-biet", label: "Điểm khác biệt" },
+  { href: "#trai-nghiem", label: "Kiểm tra rủi ro" },
   { href: "#tai-chinh-ca-nhan", label: "Dòng tiền cá nhân" },
-  { href: "#cau-hoi-thuong-gap", label: "Câu hỏi thường gặp" },
+  { href: "#cau-hoi-thuong-gap", label: "FAQ" },
 ] as const;
+
+export const HERO_METRICS = [
+  {
+    value: "05",
+    label: "Module tài chính",
+  },
+  {
+    value: "AI + Quant",
+    label: "Phân tích thông minh",
+  },
+  {
+    value: "Risk-first",
+    label: "Ưu tiên quản trị rủi ro",
+  },
+] as const;
+
+export const CORE_PILLARS = [
+  {
+    id: "intelligence",
+    name: "Intelligence",
+    viLabel: "Hiểu cơ hội đầu tư",
+  },
+  {
+    id: "personalization",
+    name: "Personalization",
+    viLabel: "Phù hợp với từng cá nhân",
+  },
+  {
+    id: "protection",
+    name: "Protection",
+    viLabel: "Nhận diện và quản trị rủi ro",
+  },
+] as const;
+
+export const CORE_MODULES: CoreModule[] = [
+  {
+    id: "gold-intelligence",
+    index: "01",
+    name: "Gold Intelligence",
+    viTitle: "Đầu tư vàng dựa trên dữ liệu",
+    description:
+      "Kết hợp phân tích định lượng và dòng tiền cá nhân để đánh giá cơ hội đầu tư vàng, cân nhắc thời điểm, mức độ rủi ro và khả năng phân bổ vốn phù hợp.",
+    tags: ["Personal Cash Flow", "Quantitative Analysis", "Gold Investment"],
+    actionHref: "#tai-chinh-ca-nhan",
+    actionLabel: "Xem phân bổ dòng tiền",
+  },
+  {
+    id: "equity-intelligence",
+    index: "02",
+    name: "Equity Intelligence",
+    viTitle: "Phân tích cổ phiếu thông minh",
+    description:
+      "Kết hợp dữ liệu thị trường, phương pháp phân tích định lượng và năng lực tài chính cá nhân để hỗ trợ lựa chọn cơ hội đầu tư cổ phiếu có cơ sở, thay vì chạy theo cảm tính.",
+    tags: [
+      "Quantitative Finance",
+      "Stock Analysis",
+      "Personalized Investment",
+    ],
+    actionHref: "#tai-chinh-ca-nhan",
+    actionLabel: "Đo năng lực tài chính",
+  },
+  {
+    id: "real-estate-intelligence",
+    index: "03",
+    name: "Real Estate Intelligence",
+    viTitle: "Thẩm định đầu tư bất động sản",
+    description:
+      "Ứng dụng AI phân tích hồ sơ, giấy tờ và thông tin bất động sản nhằm hỗ trợ đánh giá cơ hội đầu tư, nhận diện các dấu hiệu bất thường và rủi ro tiềm ẩn trước khi xuống tiền.",
+    tags: [
+      "Document Intelligence",
+      "Real Estate Due Diligence",
+      "Risk Assessment",
+    ],
+    actionHref: "#ra-soat-bds",
+    actionLabel: "Thẩm định hồ sơ BĐS",
+  },
+  {
+    id: "fraud-intelligence",
+    index: "04",
+    name: "Fraud Intelligence",
+    viTitle: "Nhận diện rủi ro và dấu hiệu lừa đảo",
+    description:
+      "Sử dụng AI để phân tích hợp đồng đầu tư, trích xuất thông tin quan trọng, phát hiện điều khoản đáng ngờ, cam kết lợi nhuận bất thường và các dấu hiệu rủi ro tài chính.",
+    tags: [
+      "AI Contract Analysis",
+      "Scam Detection",
+      "Financial Fraud Prevention",
+    ],
+    actionHref: "#trai-nghiem",
+    actionLabel: "Thử kiểm tra hợp đồng",
+  },
+  {
+    id: "student-investment-advisor",
+    index: "05",
+    name: "Student Investment Advisor",
+    viTitle: "Định hướng đầu tư dành cho sinh viên",
+    description:
+      "Hỗ trợ sinh viên tiếp cận các hình thức đầu tư phù hợp với nguồn vốn hạn chế, năng lực tài chính và mức độ chấp nhận rủi ro, đồng thời cảnh báo những hình thức đầu tư có dấu hiệu lừa đảo.",
+    tags: [
+      "Financial Literacy",
+      "Student Finance",
+      "Investment Advisory",
+      "Scam Awareness",
+    ],
+    actionHref: "#tai-chinh-ca-nhan",
+    actionLabel: "Khám phá dòng tiền cá nhân",
+  },
+];
+
+export const USP_ITEMS: UspItem[] = [
+  {
+    id: "personalized-financial-intelligence",
+    index: "01",
+    title: "Personalized Financial Intelligence",
+    description:
+      "Phân tích đầu tư gắn với tình hình tài chính thực tế của từng người dùng, thay vì đưa ra lời khuyên chung chung.",
+  },
+  {
+    id: "quantitative-driven-decisions",
+    index: "02",
+    title: "Quantitative-Driven Decisions",
+    description:
+      "Kết hợp dữ liệu và các phương pháp phân tích định lượng để hỗ trợ ra quyết định đầu tư.",
+  },
+  {
+    id: "ai-document-intelligence",
+    index: "03",
+    title: "AI Document Intelligence",
+    description:
+      "Chuyển đổi hợp đồng và hồ sơ tài chính phức tạp thành những thông tin rủi ro dễ hiểu.",
+  },
+  {
+    id: "risk-aware-investment",
+    index: "04",
+    title: "Risk-Aware Investment",
+    description:
+      "Đặt khả năng quản trị rủi ro song song với việc tìm kiếm cơ hội sinh lời.",
+  },
+];
 
 export const DEMO_SCENARIOS: DemoScenario[] = [
   {
@@ -214,27 +372,27 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
 export const HOW_IT_WORKS_STEPS = [
   {
     step: "01",
-    title: "Trích xuất dữ kiện từ hồ sơ",
+    title: "Cá nhân hóa từ năng lực tài chính thực tế",
     description:
-      "Đọc nội dung hợp đồng bất động sản, đầu tư, lao động hoặc thuê nhà thành các trường có cấu trúc và tự động đánh dấu khi điều khoản giữa các trang mâu thuẫn nhau.",
-    demoCueLabel: "4 nhóm hồ sơ hỗ trợ",
-    demoCueText: "Bất động sản · Đầu tư · Lao động · Thuê nhà",
+      "Bắt đầu từ dòng tiền cá nhân (thu nhập, chi tiêu, nợ, thanh khoản và ngưỡng dự phòng) để xác định phạm vi vốn an toàn phù hợp cho từng nhà đầu tư và sinh viên.",
+    demoCueLabel: "Trụ cột Personalization",
+    demoCueText: "Personal Cash Flow · Stress Test · Mức phân bổ vốn",
   },
   {
     step: "02",
-    title: "Đối chiếu bộ quy tắc rủi ro",
+    title: "Phân tích định lượng & AI Document Intelligence",
     description:
-      "Kiểm tra các điều kiện cụ thể theo đúng loại văn bản như tỷ lệ đặt cọc, lãi suất cam kết, bên nhận tiền, điều khoản giữ giấy tờ hoặc phụ lục tài sản bảo đảm.",
-    demoCueLabel: "Mã quy tắc kèm bằng chứng",
-    demoCueText: "IC-R01 · RE-I03 · EMP-F01 · RNT-P02",
+      "Kết hợp dữ liệu thị trường vàng, cổ phiếu bằng phương pháp định lượng cùng AI trích xuất hồ sơ bất động sản và hợp đồng thành các trường dữ kiện có cấu trúc.",
+    demoCueLabel: "Trụ cột Intelligence",
+    demoCueText: "Gold · Equity · Real Estate · AI Contract Analysis",
   },
   {
     step: "03",
-    title: "Đo sức chịu tải dòng tiền & xác minh",
+    title: "Nhận diện rủi ro & phòng vệ trước khi xuống tiền",
     description:
-      "Đặt khoản dự định xuống tiền cạnh quỹ dự phòng cá nhân, chạy kịch bản stress test và nhận danh sách các điểm cần đối chiếu thực tế trước khi ký.",
-    demoCueLabel: "Đầu ra trước khi xuống tiền",
-    demoCueText: "Quỹ dự phòng còn lại · Mức đầu tư gợi ý · Checklist xác minh",
+      "Đối chiếu bộ quy tắc rủi ro, chỉ ra cam kết lợi nhuận bất thường hoặc điều khoản mâu thuẫn kèm checklist xác minh để bạn ra quyết định có cơ sở hơn.",
+    demoCueLabel: "Trụ cột Protection",
+    demoCueText: "Scam Detection · Due Diligence · Checklist xác minh",
   },
 ] as const;
 
@@ -256,7 +414,7 @@ export const CASHFLOW_BREAKDOWN: CashflowItem[] = [
     name: "Chi thiết yếu",
     amount: 10_000_000,
     sharePercent: 40.0,
-    color: "#E83E8C",
+    color: "#60A5FA",
     note: "Nhà ở, ăn uống, điện nước sinh hoạt",
     isLargestOutflow: true,
   },
@@ -265,7 +423,7 @@ export const CASHFLOW_BREAKDOWN: CashflowItem[] = [
     name: "Chi không thiết yếu",
     amount: 4_500_000,
     sharePercent: 18.0,
-    color: "#C47BB2",
+    color: "#A78BFA",
     note: "Giải trí, mua sắm linh hoạt",
   },
   {
@@ -273,7 +431,7 @@ export const CASHFLOW_BREAKDOWN: CashflowItem[] = [
     name: "Trả nợ hàng tháng",
     amount: 3_500_000,
     sharePercent: 14.0,
-    color: "#8E92D4",
+    color: "#94A3B8",
     note: "Tỷ lệ trả nợ / thu nhập (DTI): 14,0%",
   },
   {
@@ -281,7 +439,7 @@ export const CASHFLOW_BREAKDOWN: CashflowItem[] = [
     name: "Thặng dư tích lũy",
     amount: 7_000_000,
     sharePercent: 28.0,
-    color: "#7ADDD5",
+    color: "#2DD4BF",
     note: "Phần dư sau chi tiêu & trả nợ mỗi tháng",
   },
 ];
@@ -323,49 +481,52 @@ export const CONTROL_PRINCIPLES = [
   {
     title: "Mỗi cảnh báo gắn mã quy tắc và bằng chứng cụ thể",
     description:
-      "Thay vì kết luận mơ hồ, bộ quy tắc chỉ rõ điều khoản hay trường thông tin nào kích hoạt cảnh báo để bạn tự đối chiếu trên văn bản gốc.",
+      "Thay vì kết luận mơ hồ, hệ thống chỉ rõ điều khoản hay trường dữ kiện nào kích hoạt cảnh báo để bạn tự đối chiếu trực tiếp trên văn bản và dữ liệu gốc.",
   },
   {
     title: "Bắt mâu thuẫn dữ kiện thay vì tự đoán số liệu",
     description:
-      "Khi cùng một hợp đồng có hai điều khoản lệch nhau (như khác mức lãi suất, lệch tên chủ hoặc số thửa), hệ thống đánh dấu rõ điểm mâu thuẫn thay vì tự chọn một con số.",
+      "Khi hồ sơ bất động sản hoặc hợp đồng có hai thông tin lệch nhau (lãi suất, tên chủ sở hữu, số thửa hoặc lịch thanh toán), hệ thống đánh dấu rõ điểm mâu thuẫn thay vì suy đoán.",
   },
   {
-    title: "Hỗ trợ kiểm tra thêm, không thay bạn kết luận pháp lý",
+    title: "Hỗ trợ quyết định có cơ sở, không cam kết lợi nhuận tuyệt đối",
     description:
-      "Kết quả rà soát và danh sách xác minh chỉ là căn cứ tham khảo trước khi hành động. Chưa thấy dấu hiệu rủi ro không đồng nghĩa hợp đồng đã an toàn tuyệt đối.",
+      "Phân tích định lượng, thẩm định hồ sơ và checklist xác minh là căn cứ tham khảo giúp quản trị rủi ro. Chưa thấy dấu hiệu rủi ro không đồng nghĩa khoản đầu tư an toàn tuyệt đối.",
   },
   {
     title: "Tách biệt dữ liệu cá nhân và bản minh họa trên trang",
     description:
-      "Trong kiến trúc tài khoản, mỗi người dùng chỉ truy cập hồ sơ dòng tiền của đúng mình và mật khẩu không lưu vào hồ sơ. Trên trang giới thiệu này, mọi tương tác chỉ dùng dữ liệu mẫu tại trình duyệt.",
+      "Trong kiến trúc tài khoản, mỗi người dùng chỉ truy cập hồ sơ dòng tiền của đúng mình và mật khẩu không lưu vào hồ sơ. Bản minh họa tương tác trên trang chạy bằng dữ liệu mẫu tại trình duyệt.",
   },
 ] as const;
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
-    id: "faq-doc-types",
-    question: "ScamSheild hiện hỗ trợ kiểm tra những loại hợp đồng nào?",
+    id: "faq-modules",
+    question: "ScamShield bao gồm những module chủ lực nào?",
     answer:
-      "Hệ thống tập trung vào bốn nhóm giấy tờ tài chính phổ biến với người dùng Việt Nam: hồ sơ bất động sản (sổ đỏ, đặt cọc, mua bán), hợp đồng đầu tư/góp vốn, hợp đồng lao động và hợp đồng thuê nhà.",
+      "ScamShield tích hợp 5 module trong cùng một nền tảng Financial Intelligence: Gold Intelligence (đầu tư vàng dựa trên dữ liệu), Equity Intelligence (phân tích cổ phiếu định lượng), Real Estate Intelligence (thẩm định hồ sơ bất động sản), Fraud Intelligence (phân tích hợp đồng và nhận diện dấu hiệu lừa đảo) và Student Investment Advisor (định hướng đầu tư an toàn cho sinh viên).",
+  },
+  {
+    id: "faq-not-chatbot",
+    question:
+      "ScamShield khác gì so với một chatbot AI hỏi đáp tài chính thông thường?",
+    answer:
+      "Thay vì chỉ sinh câu trả lời chung chung bằng LLM, ScamShield kết hợp 4 lớp năng lực: cá nhân hóa theo dòng tiền thực tế của người dùng, phân tích định lượng dựa trên dữ liệu thị trường, AI Document Intelligence trích xuất và đối chiếu quy tắc trên hợp đồng/hồ sơ, và tư duy Risk-first đặt quản trị rủi ro song hành cùng cơ hội sinh lời.",
   },
   {
     id: "faq-certainty",
-    question: "ScamSheild có kết luận chắc chắn một hợp đồng là lừa đảo không?",
+    question:
+      "ScamShield có cam kết sinh lời hay khẳng định tuyệt đối một hợp đồng là lừa đảo không?",
     answer:
-      "Không. ScamSheild kết hợp trích xuất dữ kiện và bộ quy tắc để chỉ ra các điều khoản bất lợi, thiếu sót hoặc mâu thuẫn kèm danh sách cần xác minh. Quyết định kiểm chứng và giao dịch luôn thuộc về bạn.",
+      "Không. ScamShield không đưa ra cam kết lợi nhuận hay kết luận pháp lý thay thế chuyên gia. Hệ thống cung cấp dữ kiện định lượng, chỉ ra các điều khoản bất thường, mâu thuẫn và danh sách cần xác minh để bạn tự đưa ra quyết định tài chính có cơ sở hơn.",
   },
   {
-    id: "faq-demo-data",
-    question: "Bản demo trên trang này có gửi tài liệu thật của tôi ra ngoài không?",
+    id: "faq-audience",
+    question:
+      "Sinh viên có vốn nhỏ hoặc người mới đầu tư có dùng được ScamShield không?",
     answer:
-      "Chưa. Toàn bộ trích đoạn hợp đồng và kịch bản dòng tiền trên landing page đều là dữ liệu minh họa chạy trực tiếp trên trình duyệt, không tải tệp lên máy chủ và không mở liên kết lạ.",
-  },
-  {
-    id: "faq-cashflow",
-    question: "Phần dòng tiền cá nhân giúp gì trước khi tôi xuống tiền đầu tư?",
-    answer:
-      "Từ sáu chỉ số cơ bản (thu nhập, chi thiết yếu, chi không thiết yếu, trả nợ, thanh khoản và số tiền dự định đầu tư), phần phân tích tính quỹ dự phòng còn lại, mô phỏng stress test khi thu nhập giảm/chi phí tăng và gợi ý mức đầu tư tối đa phù hợp, bên cạnh nhu cầu tra cứu tham khảo thông tin cổ phiếu và giá vàng theo ngày.",
+      "Có. Module Student Investment Advisor kết hợp cùng phân tích dòng tiền cá nhân giúp sinh viên và người mới hiểu rõ ngưỡng dự phòng an toàn, tiếp cận các hình thức đầu tư phù hợp với số vốn hạn chế và sớm nhận diện các mô hình huy động vốn hoặc việc làm có dấu hiệu lừa đảo.",
   },
 ];
 

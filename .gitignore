@@ -77,5 +77,6 @@ node_modules/
 frontend/dist/
 .vite/
 *.tsbuildinfo
-
+real-estate-realistic-dataset/*
+.taste-skill/*
 BCTC/

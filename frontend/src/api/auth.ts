@@ -50,7 +50,8 @@ export class AuthApiError extends Error {
   }
 }
 
-const SESSION_STORAGE_KEY = "scamsheild_auth_session";
+const SESSION_STORAGE_KEY = "scamshield_auth_session";
+const LEGACY_SESSION_STORAGE_KEY = "scamsheild_auth_session";
 
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
@@ -88,7 +89,7 @@ export function mapAuthErrorToVietnamese(
     case "USER_DISABLED":
       return "Tài khoản này hiện đang bị tạm khóa.";
     case "PERMISSION_DENIED":
-      return "Firebase từ chối quyền ghi dữ liệu (PERMISSION_DENIED). Vui lòng publish lại firestore.rules (có quyền allow update cho UserAccount) trên Firebase Console.";
+      return "Hệ thống từ chối quyền cập nhật dữ liệu. Vui lòng thử lại sau hoặc liên hệ quản trị viên.";
     case "TOO_MANY_ATTEMPTS_TRY_LATER":
     case "RESOURCE_EXHAUSTED":
       return "Bạn đã thử quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.";
@@ -99,9 +100,9 @@ export function mapAuthErrorToVietnamese(
       return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
     case "INVALID_ARGUMENT":
     case "FAILED_PRECONDITION":
-      return "Dữ liệu gửi lên Firebase chưa hợp lệ. Vui lòng kiểm tra lại các trường đã nhập.";
+      return "Dữ liệu gửi lên hệ thống chưa hợp lệ. Vui lòng kiểm tra lại các trường đã nhập.";
     case "NOT_FOUND":
-      return "Không tìm thấy hồ sơ tài khoản trên Firebase.";
+      return "Không tìm thấy hồ sơ tài khoản trên hệ thống.";
     default:
       break;
   }
@@ -120,18 +121,16 @@ export function mapAuthErrorToVietnamese(
     return "Email hoặc mật khẩu chưa chính xác.";
   }
   if (status === 403) {
-    return "Firebase từ chối quyền truy cập hoặc cập nhật dữ liệu (403). Vui lòng kiểm tra Firestore Rules trên Firebase Console.";
+    return "Hệ thống từ chối quyền truy cập hoặc cập nhật dữ liệu. Vui lòng thử lại sau.";
   }
   if (status === 409) {
     return "Email này đã được đăng ký trước đó.";
   }
   if (status === 503) {
-    return "Không thể kết nối tới dịch vụ Firebase lúc này. Vui lòng thử lại sau.";
+    return "Không thể kết nối tới hệ thống lúc này. Vui lòng thử lại sau.";
   }
   if (status === 502) {
-    return normalized
-      ? `Firebase trả về lỗi: ${normalized}`
-      : "Dịch vụ Firebase phản hồi lỗi không mong đợi. Vui lòng kiểm tra log backend.";
+    return "Hệ thống phản hồi lỗi không mong đợi. Vui lòng thử lại sau.";
   }
   if (status >= 500) {
     return "Máy chủ gặp sự cố khi xử lý yêu cầu. Vui lòng kiểm tra cấu hình backend.";
@@ -240,7 +239,9 @@ export async function getCurrentUser(
 
 export function loadStoredSession(): AuthSession | null {
   try {
-    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(SESSION_STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_SESSION_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<AuthSession>;
     if (
@@ -262,6 +263,7 @@ export function loadStoredSession(): AuthSession | null {
 export function saveStoredSession(session: AuthSession): void {
   try {
     window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    window.localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
   } catch {
     // Ignore storage quota / privacy mode errors
   }
@@ -270,6 +272,7 @@ export function saveStoredSession(session: AuthSession): void {
 export function clearStoredSession(): void {
   try {
     window.localStorage.removeItem(SESSION_STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
   } catch {
     // Ignore storage errors
   }

@@ -64,6 +64,248 @@ Kiểm tra không gọi Firebase thật:
 python -m unittest discover -s tests -p 'test_user_account.py' -v
 ```
 
+## Lịch sử hội thoại bất động sản
+
+Bốn API dưới đây yêu cầu `Authorization: Bearer <Firebase ID token>`. Backend
+kiểm tra token qua Firebase Authentication và lấy UID từ kết quả xác thực;
+request không nhận UID do client cung cấp.
+
+| Method | Đường dẫn | Kết quả |
+| --- | --- | --- |
+| POST | `/api/real-estate/conversations` | Tạo hội thoại, HTTP 201 |
+| GET | `/api/real-estate/conversations` | Liệt kê hội thoại của người dùng |
+| GET | `/api/real-estate/conversations/{id}/messages` | Đọc tin nhắn trong hội thoại |
+| GET | `/api/real-estate/conversations/{id}/analyses/{analysis_id}` | Đọc một lần phân tích đã lưu |
+
+POST nhận JSON `{"title": "Hồ sơ đặt cọc"}` hoặc `{}` để dùng tên mặc định.
+Tên phải có nội dung sau khi bỏ khoảng trắng đầu/cuối, tối đa 200 ký tự.
+ID được backend tạo bằng UUID hex. Các ID trên URL chỉ chấp nhận chữ ASCII,
+chữ số, dấu gạch ngang và gạch dưới, dài 1–128 ký tự.
+
+```text
+UserAccount/{uid}/RealEstateConversations/{conversation_id}
+  title: string
+  created_at: Timestamp
+  updated_at: Timestamp
+  last_message_preview: string = ""
+  latest_analysis_id: string | null
+  active_analysis_id: string | null
+  archived: boolean = false
+  schema_version: integer = 1
+  Messages/{message_id}
+  Analyses/{analysis_id}
+```
+
+Response tạo hội thoại gồm các trường metadata trên và `id`. Timestamp được
+lưu bằng kiểu Firestore Timestamp và trả qua API dưới dạng chuỗi ISO 8601 UTC.
+Hai API danh sách nhận `limit` (1–100, mặc định 20) và `page_token` tùy chọn;
+trả `{"items": [...], "next_page_token": "..."}`. Khi không còn trang,
+`next_page_token` là `null`. Dùng token trả về cho lần gọi sau trên cùng URL;
+không sửa hoặc tự tạo token. Phân trang dùng [Firestore ListDocuments](https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/list).
+Hội thoại sắp theo `updated_at desc, __name__ desc`; tin nhắn theo
+`created_at asc, __name__ asc` để có thứ tự xác định khi thời gian bằng nhau.
+Danh sách hội thoại bao gồm cả hội thoại có `archived = true`.
+
+`Messages` dùng schema `RealEstateMessageResponse` trong
+`backend/APIs/real_estate_schemas.py`: `role` (`user`/`assistant`), `type`
+(`text`/`document_upload`/`analysis_result`), `content`, `attachments`,
+`analysis_ids`, `reply_to_message_id`, `request_id`, `status`
+(`pending`/`streaming`/`completed`/`failed`) và `created_at`.
+Mỗi attachment gồm `attachment_id`, `filename`, `content_type`, `size_bytes`,
+`order` (từ 0) và `storage_path` có thể null. Nội dung PDF/ảnh không nằm trong
+Firestore; đường dẫn Storage dành cho bước tích hợp lưu tệp sau này.
+
+`Analyses` dùng `RealEstateAnalysisResponse`: `source_message_id`, `request_id`,
+`status` (`processing`/`completed`/`failed`), `include_web`, `created_at`,
+`completed_at`, `result`, `error` (`code`, `message`) và `schema_version`.
+`result` chứa đủ `document`, `risk`, `planning`, `verification_checklist`,
+`page_count` như response `/analyze`. Writer phải lưu `coordinates_vn2000`
+dưới dạng `[{"x": ..., "y": ...}]`; API đọc đổi lại thành `[[x, y], ...]`.
+`id` trong các response được lấy từ ID document, không cần lưu thành field.
+
+API trả 401 khi thiếu/sai/hết hạn token, 404 khi không tìm thấy hội thoại hoặc
+báo cáo trong UID đã xác thực, 422 với payload/query/ID không hợp lệ.
+Hội thoại có tồn tại nhưng chưa có tin nhắn trả danh sách rỗng. Phản hồi thành
+công có `Cache-Control: no-store`.
+
+Cần publish lại `backend/Database/firestore.rules` trước khi dùng trên Firebase.
+Rules chỉ cho chủ sở hữu tạo hội thoại với metadata ban đầu và đọc lịch sử;
+không cho client sửa metadata hay ghi/sửa/xóa tin nhắn và báo cáo. Bước ghi
+kết quả sau này cần dùng backend có quyền IAM và kiểm tra UID đã xác thực.
+
+**Phạm vi hiện tại:** bốn API tạo/đọc lịch sử đã có; `/analyze` vẫn giữ nguyên
+contract và chưa tự ghi vào `Messages`/`Analyses`. Chưa có API gửi tin nhắn,
+chat liên tục, tải tệp vào Storage, cập nhật/ẩn/xóa hội thoại hoặc publish rules.
+Hội thoại mới vì vậy có danh sách tin nhắn rỗng cho đến khi tích hợp bước ghi.
+
+Kiểm thử mô phỏng Firebase, không gọi mạng hoặc LLM thật:
+
+```sh
+python -m unittest tests.test_real_estate_history_api -v
+```
+
+## Lịch sử hội thoại Fraud Detection
+
+Bốn API yêu cầu `Authorization: Bearer <Firebase ID token>` và lấy UID qua
+Firebase Authentication. Client không truyền UID để chọn tài khoản khác.
+
+| Method | Đường dẫn | Chức năng |
+| --- | --- | --- |
+| POST | `/api/fraud/conversations` | Tạo hội thoại, HTTP 201 |
+| GET | `/api/fraud/conversations` | Liệt kê hội thoại của người dùng |
+| GET | `/api/fraud/conversations/{id}/messages` | Đọc tin nhắn |
+| GET | `/api/fraud/conversations/{id}/analyses/{analysis_id}` | Đọc báo cáo đã lưu |
+
+POST nhận JSON `{"title": "Kiểm tra hợp đồng lao động"}` hoặc `{}` để dùng
+tên mặc định. Tên phải có nội dung sau khi bỏ khoảng trắng đầu/cuối, tối đa
+200 ký tự. Backend tạo ID bằng UUID hex; các ID trên URL chấp nhận chữ ASCII,
+chữ số, gạch ngang, gạch dưới, dài 1–128 ký tự.
+
+```text
+UserAccount/{uid}/FraudConversations/{conversation_id}
+  title, created_at, updated_at, last_message_preview
+  latest_analysis_id, active_analysis_id, archived, schema_version
+  Messages/{message_id}
+  Analyses/{analysis_id}
+```
+
+Response tạo hội thoại gồm `id` và metadata trên. Ban đầu preview rỗng,
+hai analysis ID là null, archived là false, schema_version là 1. Thời gian
+lưu bằng Firestore Timestamp và trả thành chuỗi ISO 8601 UTC.
+
+Hai API danh sách nhận `limit` (1–100, mặc định 20), `page_token` tùy chọn;
+trả `{"items": [...], "next_page_token": "..."}`. Dùng token trả về để đọc
+trang tiếp theo trên cùng URL. Trang cuối có `next_page_token: null`.
+Hội thoại sắp theo `updated_at desc, __name__ desc`; tin nhắn theo
+`created_at asc, __name__ asc`, dùng cơ chế
+[Firestore ListDocuments](https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/list).
+Danh sách bao gồm cả hội thoại đã archived. Hội thoại có tồn tại nhưng chưa
+có tin nhắn trả danh sách rỗng; hội thoại/báo cáo không tồn tại trả 404.
+Thiếu/sai/hết hạn token trả 401, payload/query/ID không hợp lệ trả 422.
+Các response thành công có `Cache-Control: no-store`.
+
+Schema được định nghĩa trong `backend/APIs/fraud_schemas.py`:
+
+- `FraudMessageResponse`: `role` (`user`/`assistant`), `type`
+  (`text`/`document_upload`/`structured_input`/`analysis_result`), `content`,
+  `attachments`, `analysis_ids`, `reply_to_message_id`, `request_id`, `status`
+  (`pending`/`streaming`/`completed`/`failed`), `created_at`, cùng `id` document.
+  Mỗi attachment có `attachment_id`, `filename`, `content_type`, `size_bytes`,
+  `order` từ 0 và `storage_path` có thể null.
+- `FraudAnalysisResponse`: `source_message_id`, `request_id`, `operation`
+  (`analyze_file`/`analyze_text`/`evaluate`), `document_type`
+  (`investment_contract`/`employment_contract`/`rental_contract`/`real_estate`),
+  `status` (`processing`/`completed`/`failed`), `include_web`,
+  `verification_origin` (`backend_lookup`/`client_supplied`/`none`),
+  `created_at`, `completed_at`, `result`, `error` (`code`, `message`),
+  `schema_version`, cùng `id` document.
+- `FraudReportResponse`: `document`, `risk`, `company_verification`,
+  `verification_checklist`, `file_count` có thể null và `meta`.
+  `meta` giữ thông tin như model, latency và `rule_config_hash` nếu writer
+  cung cấp. Với operation `evaluate`, `document` lưu bản chụp JSON đầu vào,
+  `risk` lưu kết quả chấm điểm. Với hai operation còn lại, `document` là dữ
+  liệu trích xuất. Với `real_estate`, writer phải lưu tọa độ bằng các map
+  `{"x": ..., "y": ...}`; API đọc khôi phục thành cặp `[[x, y], ...]`.
+
+Cần publish lại `backend/Database/firestore.rules` để dùng các API trên
+Firebase. Rules chỉ cho chủ sở hữu tạo hội thoại với metadata ban đầu và
+đọc lịch sử. Client không được ghi/sửa/xóa Messages, Analyses hoặc sửa
+metadata hội thoại; bước ghi kết quả sau này cần backend dùng IAM và kiểm
+tra UID đã xác thực.
+
+**Phạm vi hiện tại:** bốn API tạo/đọc lịch sử, chưa tự lưu kết quả từ
+`/contracts/analyze-file`, `/contracts/analyze-text` hoặc `/evaluate`.
+Hội thoại mới có danh sách tin nhắn rỗng cho đến khi nối bước ghi.
+Chưa có API gửi tin nhắn chat, lưu tệp gốc lên Storage hay publish rules.
+
+Kiểm thử mô phỏng Firebase, không gọi Firebase/OCR/LLM thật:
+
+```sh
+python -m unittest tests.test_fraud_history_api tests.test_fraud_api -v
+```
+
+## Lịch sử hội thoại VentureAdvisor
+
+Bốn API yêu cầu `Authorization: Bearer <Firebase ID token>`. Backend xác thực
+token và lấy UID từ Firebase Authentication, không nhận UID do client cung cấp.
+
+| Method | Đường dẫn | Chức năng |
+| --- | --- | --- |
+| POST | `/api/market/other/conversations` | Tạo hội thoại, HTTP 201 |
+| GET | `/api/market/other/conversations` | Liệt kê hội thoại của người dùng |
+| GET | `/api/market/other/conversations/{id}/messages` | Đọc tin nhắn |
+| GET | `/api/market/other/conversations/{id}/analyses/{analysis_id}` | Đọc kịch bản phân tích đã lưu |
+
+POST nhận JSON `{"title": "Kịch bản mở xe cà phê"}` hoặc `{}` để dùng tên
+mặc định. Tên tối đa 200 ký tự, không được rỗng sau khi bỏ khoảng trắng đầu/cuối.
+ID được tạo bằng UUID hex; các ID trên URL chấp nhận chữ ASCII, chữ số,
+gạch ngang, gạch dưới, dài 1–128 ký tự.
+
+```text
+UserAccount/{uid}/VentureConversations/{conversation_id}
+  title, created_at, updated_at, last_message_preview
+  latest_analysis_id, active_analysis_id, archived, schema_version
+  Messages/{message_id}
+  Analyses/{analysis_id}
+```
+
+Response tạo hội thoại gồm `id` và metadata trên. Ban đầu preview rỗng,
+hai analysis ID là null, archived là false, schema_version là 1.
+Thời gian lưu bằng Firestore Timestamp và trả thành chuỗi ISO 8601 UTC.
+
+Hai API danh sách nhận `limit` (1–100, mặc định 20), `page_token` tùy chọn;
+trả `{"items": [...], "next_page_token": "..."}`. Dùng token trả về để đọc
+trang tiếp theo trên cùng URL; trang cuối có `next_page_token: null`.
+Hội thoại sắp theo `updated_at desc, __name__ desc`, bao gồm cả hội thoại
+đã archived. Tin nhắn sắp theo `created_at asc, __name__ asc`, dùng
+[Firestore ListDocuments](https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/list).
+Hội thoại có tồn tại nhưng chưa có tin nhắn trả danh sách rỗng.
+Không tìm thấy hội thoại/báo cáo trong UID đã xác thực trả 404;
+thiếu/sai/hết hạn token trả 401; payload/query/ID không hợp lệ trả 422.
+Các response thành công có `Cache-Control: no-store`.
+
+Schema được định nghĩa trong `backend/APIs/venture_schemas.py`:
+
+- `VentureMessageResponse`: `role` (`user`/`assistant`), `type`
+  (`text`/`analysis_result`/`memo_result`), `content`, `analysis_ids`,
+  `reply_to_message_id`, `request_id`, `status`
+  (`pending`/`streaming`/`completed`/`failed`), `created_at` và `id` document.
+- `VentureAnalysisResponse`: `source_message_id`, `request_id`,
+  `parent_analysis_id` (kịch bản gốc nếu phân tích nối tiếp), `status`
+  (`processing`/`completed`/`failed`), `input_snapshot` theo `VentureAnalyzeRequest`,
+  `cashflow_snapshot` theo `PersonalCashflowSchema` hoặc null, `cashflow_source`
+  (`request`/`saved_profile`/`none`), `created_at`, `completed_at`, `result`,
+  `error` (`code`, `message`), `memo_status`
+  (`not_requested`/`processing`/`completed`/`failed`), `memo_generated_at`,
+  `execution_meta`, `schema_version` và `id` document.
+- `VentureReportResponse` giữ các phần của báo cáo hiện có: `verdict`,
+  `risk_score`, `ml_classification`, `forensic_analysis`, `market_intelligence`,
+  `polymorphic_simulation`, `opportunity_cost_comparison`, `cashflow_stress_test`,
+  `triggered_rules`, `validation_playbook`, `ecosystem_links`, `ai_memo`.
+
+Writer sau này cần lưu bản chụp dòng tiền thực tế đã dùng, không chỉ tham chiếu
+đến hồ sơ hiện tại. `execution_meta` có thể chứa seed thực tế, phiên bản
+benchmark/pipeline. API đọc chỉ trả dữ liệu đã lưu, không chạy lại Monte Carlo
+hoặc tải lại dòng tiền hiện tại. `SCAM_BLOCK` là kết quả phân tích hoàn thành
+với `polymorphic_simulation: null`, không phải lỗi. Trạng thái memo độc lập:
+memo thất bại vẫn có thể đi cùng phân tích `completed` và báo cáo còn nguyên.
+
+Cần publish lại `backend/Database/firestore.rules` để dùng các API trên Firebase.
+Rules chỉ cho chủ sở hữu tạo hội thoại với metadata ban đầu và đọc lịch sử;
+client không được sửa metadata hoặc ghi/sửa/xóa Messages và Analyses.
+Bước ghi kết quả sau này cần backend dùng IAM và kiểm tra UID đã xác thực.
+
+**Phạm vi hiện tại:** bốn API tạo/đọc lịch sử; `/analyze` và `/memo` giữ nguyên
+contract, chưa tự ghi vào VentureConversations. Hội thoại mới có danh sách
+tin nhắn rỗng cho đến khi nối bước ghi. Chưa có API gửi tin nhắn chat,
+cập nhật/xóa hội thoại hoặc publish rules.
+
+Kiểm thử mô phỏng Firebase/LLM, không gọi dịch vụ thật:
+
+```sh
+python -m unittest tests.test_venture_history_api tests.test_venture_advisor -v
+```
+
 ## Thông tin cổ phiếu và vàng theo ngày
 
 ```python
