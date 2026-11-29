@@ -60,7 +60,7 @@ STANDARD_DISCLAIMER_VI = (
 
 _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
 
-STOCK_MEMO_SYSTEM_PROMPT = """Bạn là chuyên gia phân tích rủi ro cổ phiếu Việt Nam của ScamSheild.
+STOCK_MEMO_SYSTEM_PROMPT = """Bạn là chuyên gia phân tích rủi ro cổ phiếu Việt Nam của ScamShield.
 Nhiệm vụ: Đọc JSON số liệu đã tính sẵn và viết bản AI Investment Memo ngắn gọn, khách quan, đối xứng 2 chiều (Bull vs. Bear) bằng tiếng Việt.
 
 QUY TẮC BẮT BUỘC:

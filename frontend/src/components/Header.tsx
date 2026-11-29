@@ -100,9 +100,9 @@ export function Header({
       }`}
     >
       <div className="container header-inner">
-        <a href="#top" className="wordmark" aria-label="ScamSheild trang chủ">
+        <a href="#top" className="wordmark" aria-label="ScamShield trang chủ">
           <span className="wordmark-text">
-            Scam<span className="wordmark-accent">Sheild</span>
+            Scam<span className="wordmark-accent">Shield</span>
           </span>
         </a>
 
@@ -184,7 +184,7 @@ export function Header({
           >
             <div className="mobile-drawer-top">
               <span className="wordmark-text">
-                Scam<span className="wordmark-accent">Sheild</span>
+                Scam<span className="wordmark-accent">Shield</span>
               </span>
               <button
                 ref={closeRef}

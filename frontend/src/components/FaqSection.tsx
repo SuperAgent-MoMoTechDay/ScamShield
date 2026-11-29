@@ -22,7 +22,8 @@ export function FaqSection() {
             Câu hỏi thường gặp
           </h2>
           <p className="section-lead">
-            Những điểm cần biết trước khi trải nghiệm bản minh họa ScamSheild.
+            Những câu hỏi trọng tâm về 5 module chủ lực, năng lực AI + phân tích
+            định lượng và nguyên tắc quản trị rủi ro của ScamShield.
           </p>
         </div>
 

@@ -15,14 +15,18 @@ export function ControlAndLimits() {
     >
       <div className="container control-grid">
         <div className="control-heading-col">
+          <p className="section-eyebrow">
+            Risk-first · Đầu tư có cơ sở. Tài chính có phòng vệ.
+          </p>
           <h2 id="control-heading" className="section-title">
             Bạn hiểu thông tin.
             <br />
             Bạn giữ quyền quyết định.
           </h2>
           <p className="section-lead">
-            ScamSheild không đưa ra lời hứa tuyệt đối. Sự tin cậy đến từ việc
-            nói rõ phạm vi hỗ trợ và giải thích căn cứ đằng sau mỗi gợi ý.
+            ScamShield không đưa ra cam kết lợi nhuận hay tuyên bố chưa kiểm
+            chứng. Sự tin cậy đến từ phân tích có căn cứ, nói rõ phạm vi hỗ trợ
+            và minh bạch dữ kiện đằng sau mỗi gợi ý.
           </p>
         </div>
 

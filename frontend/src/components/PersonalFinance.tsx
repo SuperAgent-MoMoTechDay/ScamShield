@@ -201,15 +201,19 @@ export function PersonalFinance({
     >
       <div className="container">
         <div className="section-intro finance-intro">
+          <p className="section-eyebrow section-eyebrow-dark">
+            Personal Cash Flow · Gold · Equity · Student Finance
+          </p>
           <h2 id="finance-heading" className="section-title">
-            Biết dòng tiền chịu được bao nhiêu.
+            Đầu tư phù hợp năng lực tài chính.
             <br />
-            Dễ chọn bước tiếp theo.
+            Giữ vững quỹ dự phòng cá nhân.
           </h2>
           <p className="section-lead">
-            Một hợp đồng dù hấp dẫn vẫn trở thành áp lực nếu rút cạn quỹ dự
-            phòng của bạn. ScamSheild đặt khoản dự định xuống tiền cạnh 6 chỉ số
-            dòng tiền cá nhân để đo sức chịu tải trước khi quyết định.
+            Một cơ hội vàng, cổ phiếu hay bất động sản dù hấp dẫn vẫn trở thành
+            rủi ro nếu vượt ngưỡng chịu tải dòng tiền. ScamShield đặt khoản dự
+            định xuống tiền cạnh 6 chỉ số tài chính cá nhân để cá nhân hóa quyết
+            định cho cả nhà đầu tư lẫn sinh viên.
           </p>
         </div>
 
@@ -226,12 +230,13 @@ export function PersonalFinance({
             <div className="market-context-note">
               <div className="market-note-head">
                 <TrendUp size={16} weight="bold" aria-hidden="true" />
-                <span>Tham chiếu bối cảnh thị trường theo ngày</span>
+                <span>Kết nối Gold, Equity &amp; Student Investment Advisor</span>
               </div>
               <p className="market-note-body">
-                Hệ thống tích hợp tra cứu thông tin cổ phiếu (HOSE, NASDAQ) và
-                giá vàng theo ngày giúp đối chiếu mặt bằng thị trường trước khi
-                cân nhắc lời mời đầu tư.
+                Nền tảng kết hợp dữ liệu giá vàng, thị trường cổ phiếu (HOSE,
+                NASDAQ) và phương pháp phân tích định lượng cùng hồ sơ dòng tiền
+                cá nhân để hỗ trợ phân bổ vốn phù hợp cho nhà đầu tư cá nhân,
+                người mới và sinh viên.
               </p>
             </div>
           </div>

@@ -23,7 +23,7 @@ def _cors_origins() -> list[str]:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="ScamSheild Database API")
+    app = FastAPI(title="ScamShield Database API")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_cors_origins(),

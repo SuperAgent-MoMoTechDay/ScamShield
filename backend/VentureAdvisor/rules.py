@@ -1,6 +1,6 @@
 """Layer 4 — Student Cashflow Stress-Test & Quantitative Venture Rule Engine (`OTH-*`).
 
-Tuân thủ chuẩn ScamSheild:
+Tuân thủ chuẩn ScamShield:
     - Trả về danh sách `TriggeredRule` của `backend.FraudDetection.rules.common`
       với `severity` chuẩn hóa (`"low" | "medium" | "high"`).
     - Hỗ trợ an toàn cho sinh viên có `income == 0` hoặc chưa khai báo `PersonalCashflow`
@@ -400,7 +400,7 @@ def evaluate_venture_rules(
                 title="Mô hình có yếu tố góp vốn chung / hợp tác / thuê mặt bằng — bắt buộc có hợp đồng rõ ràng",
                 detail=(
                     "Rất nhiều sinh viên mất trắng tiền cọc hoặc xảy ra tranh chấp vì chỉ thỏa thuận miệng với bạn bè/chủ mặt bằng. "
-                    "Hãy đưa bản nháp hợp đồng qua bộ Soi Hợp Đồng của ScamSheild trước khi chuyển tiền."
+                    "Hãy đưa bản nháp hợp đồng qua bộ Soi Hợp Đồng của ScamShield trước khi chuyển tiền."
                 ),
                 evidence_fields=["is_partnership_or_rental"],
             )

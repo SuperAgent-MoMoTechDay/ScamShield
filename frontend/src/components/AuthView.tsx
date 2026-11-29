@@ -210,44 +210,45 @@ export function AuthView({
             type="button"
             className="wordmark auth-wordmark-btn"
             onClick={onBack}
-            aria-label="ScamSheild trang chủ"
+            aria-label="ScamShield trang chủ"
           >
             <span className="wordmark-text">
-              Scam<span className="wordmark-accent">Sheild</span>
+              Scam<span className="wordmark-accent">Shield</span>
             </span>
           </button>
         </div>
 
         <main id="main-content" className="auth-card">
-          <aside className="auth-brand-pane" aria-label="Giới thiệu tài khoản ScamSheild">
+          <aside className="auth-brand-pane" aria-label="Giới thiệu tài khoản ScamShield">
             <div className="auth-brand-badge">
               <ShieldCheck size={16} weight="fill" aria-hidden="true" />
-              <span>Tài khoản cá nhân ScamSheild</span>
+              <span>Tài khoản cá nhân ScamShield</span>
             </div>
 
             <h1 className="auth-brand-title">
               {mode === "login" ? (
                 <>
-                  Tiếp tục rà soát.
+                  Đầu tư có cơ sở.
                   <br />
                   <span className="auth-brand-accent">
-                    Giữ vững dòng tiền.
+                    Tài chính có phòng vệ.
                   </span>
                 </>
               ) : (
                 <>
-                  Tạo tài khoản.
+                  Cá nhân hóa đầu tư.
                   <br />
                   <span className="auth-brand-accent">
-                    Chủ động trước khi ký.
+                    Chủ động quản trị rủi ro.
                   </span>
                 </>
               )}
             </h1>
 
             <p className="auth-brand-lead">
-              Đồng bộ hồ sơ dòng tiền cá nhân theo tài khoản riêng để đối chiếu
-              sức chịu tải trước mỗi quyết định đặt cọc hay đầu tư.
+              Đồng bộ hồ sơ dòng tiền cá nhân theo tài khoản riêng để kết nối
+              phân tích đầu tư vàng, cổ phiếu, bất động sản và kiểm soát ngưỡng
+              an toàn tài chính.
             </p>
 
             <ul className="auth-highlights">
@@ -309,8 +310,8 @@ export function AuthView({
               </h2>
               <p className="auth-form-sub">
                 {mode === "login"
-                  ? "Nhập email và mật khẩu đã đăng ký với ScamSheild."
-                  : "Điền thông tin cơ bản để mở hồ sơ cá nhân trên ScamSheild."}
+                  ? "Nhập email và mật khẩu đã đăng ký với ScamShield."
+                  : "Điền thông tin cơ bản để mở hồ sơ cá nhân trên ScamShield."}
               </p>
             </div>
 

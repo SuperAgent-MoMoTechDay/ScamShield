@@ -50,7 +50,8 @@ export class AuthApiError extends Error {
   }
 }
 
-const SESSION_STORAGE_KEY = "scamsheild_auth_session";
+const SESSION_STORAGE_KEY = "scamshield_auth_session";
+const LEGACY_SESSION_STORAGE_KEY = "scamsheild_auth_session";
 
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
@@ -240,7 +241,9 @@ export async function getCurrentUser(
 
 export function loadStoredSession(): AuthSession | null {
   try {
-    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(SESSION_STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_SESSION_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<AuthSession>;
     if (
@@ -262,6 +265,7 @@ export function loadStoredSession(): AuthSession | null {
 export function saveStoredSession(session: AuthSession): void {
   try {
     window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    window.localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
   } catch {
     // Ignore storage quota / privacy mode errors
   }
@@ -270,6 +274,7 @@ export function saveStoredSession(session: AuthSession): void {
 export function clearStoredSession(): void {
   try {
     window.localStorage.removeItem(SESSION_STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
   } catch {
     // Ignore storage errors
   }

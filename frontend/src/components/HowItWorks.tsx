@@ -16,12 +16,16 @@ export function HowItWorks() {
       <div className="how-grid-bg" aria-hidden="true" />
       <div className="container how-inner">
         <div className="section-intro">
+          <p className="section-eyebrow">
+            Intelligent Investing · Personalized Finance · Financial Protection
+          </p>
           <h2 id="how-heading" className="section-title">
-            Dừng một nhịp. Soi rõ trước khi ký.
+            Ba trụ cột nối tiếp trong một hệ sinh thái.
           </h2>
           <p className="section-lead">
-            Ba bước nối tiếp nhau từ lúc đọc văn bản, đối chiếu quy tắc rủi ro
-            đến kiểm tra sức chịu tải dòng tiền cá nhân.
+            Từ năng lực tài chính cá nhân, phân tích định lượng bằng AI đến nhận
+            diện rủi ro — mọi quyết định đầu tư đều đi qua cùng một quy trình có
+            cơ sở và minh bạch.
           </p>
         </div>
 

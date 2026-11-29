@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { Hero } from "./components/Hero";
+import { EcosystemModules } from "./components/EcosystemModules";
+import { UniqueSellingPoints } from "./components/UniqueSellingPoints";
 import { ScamDemo } from "./components/ScamDemo";
 import { RealEstateReview } from "./components/RealEstateReview";
 import { HowItWorks } from "./components/HowItWorks";
@@ -141,7 +143,7 @@ export function App() {
     clearStoredSession();
     setSession(null);
     setCashflowModalOpen(false);
-    setAuthNotice("Bạn đã đăng xuất khỏi tài khoản ScamSheild.");
+    setAuthNotice("Bạn đã đăng xuất khỏi tài khoản ScamShield.");
   };
 
   const handleOpenCashflow = () => {
@@ -228,6 +230,8 @@ export function App() {
 
       <main id="main-content">
         <Hero onJumpToDemo={handleJumpToDemo} />
+        <EcosystemModules />
+        <UniqueSellingPoints />
         <ScamDemo demoHeadingRef={demoHeadingRef} />
         <RealEstateReview />
         <HowItWorks />

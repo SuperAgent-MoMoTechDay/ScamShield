@@ -1,6 +1,7 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 import { ArrowDownRight, ArrowRight, WarningOctagon } from "@phosphor-icons/react";
 import heroLensUrl from "../assets/hero-lens.jpg";
+import { HERO_METRICS } from "../data/content";
 
 interface HeroProps {
   onJumpToDemo: () => void;
@@ -144,36 +145,49 @@ export function Hero({ onJumpToDemo }: HeroProps) {
 
       <div className="container hero-grid">
         <div className="hero-copy hero-enter-copy">
+          <p className="hero-eyebrow">
+            SCAMSHIELD / AI FINANCIAL INTELLIGENCE
+          </p>
           <h1 id="hero-heading" className="hero-title">
-            <span className="hero-line">Đọc rõ hợp đồng.</span>
+            <span className="hero-line">Đầu tư thông minh hơn.</span>
             <span className="hero-line">
-              Vững tay{" "}
-              <span className="hero-title-accent">xuống tiền.</span>
+              Bảo vệ tài chính{" "}
+              <span className="hero-title-accent">tốt hơn.</span>
             </span>
           </h1>
           <p className="hero-subtitle">
-            Rà soát điều khoản rủi ro trong hợp đồng bất động sản, đầu tư, lao
-            động, thuê nhà và đo sức chịu tải dòng tiền trước khi ký kết.
+            ScamShield kết hợp trí tuệ nhân tạo, phân tích định lượng và dữ liệu
+            tài chính cá nhân để giúp bạn đánh giá cơ hội đầu tư, nhận diện rủi
+            ro và đưa ra quyết định tài chính có cơ sở.
           </p>
 
           <div className="hero-actions">
-            <button
-              type="button"
-              className="btn btn-primary btn-lg"
-              onClick={onJumpToDemo}
-            >
-              <span>Thử rà soát mẫu</span>
+            <a href="#he-sinh-thai" className="btn btn-primary btn-lg">
+              <span>Khám phá cơ hội đầu tư</span>
               <ArrowRight
                 size={18}
                 weight="bold"
                 className="btn-icon-shift"
                 aria-hidden="true"
               />
-            </button>
-            <a href="#cach-hoat-dong" className="btn btn-hero-outline btn-lg">
-              Xem cách hoạt động
             </a>
+            <button
+              type="button"
+              className="btn btn-hero-outline btn-lg"
+              onClick={onJumpToDemo}
+            >
+              Kiểm tra rủi ro
+            </button>
           </div>
+
+          <dl className="hero-metrics" aria-label="Điểm nổi bật nền tảng ScamShield">
+            {HERO_METRICS.map((metric) => (
+              <div key={metric.value} className="hero-metric-item">
+                <dt className="hero-metric-label">{metric.label}</dt>
+                <dd className="hero-metric-value">{metric.value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
 
         <div className="hero-visual-col">

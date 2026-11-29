@@ -182,8 +182,17 @@ export function RealEstateReview() {
     <section id="ra-soat-bds" className="section-block estate-review" aria-labelledby="estate-title">
       <div className="container">
         <header className="section-intro">
-          <h2 id="estate-title" className="section-title">Rà soát hồ sơ bất động sản</h2>
-          <p className="section-lead">Đọc sổ đỏ, hợp đồng đặt cọc hoặc hồ sơ dự án để xem dấu hiệu rủi ro và các nguồn quy hoạch cần đối chiếu.</p>
+          <p className="section-eyebrow">
+            Module 03 · Real Estate Intelligence
+          </p>
+          <h2 id="estate-title" className="section-title">
+            Thẩm định hồ sơ đầu tư bất động sản
+          </h2>
+          <p className="section-lead">
+            Ứng dụng AI Document Intelligence đọc sổ đỏ, hợp đồng đặt cọc hoặc
+            hồ sơ dự án để nhận diện dấu hiệu bất thường, rủi ro tiềm ẩn và đối
+            chiếu nguồn quy hoạch trước khi xuống tiền.
+          </p>
         </header>
         <form className="estate-form" onSubmit={handleSubmit}>
           <label className="estate-upload" htmlFor="estate-files">
