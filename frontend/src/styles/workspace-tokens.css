@@ -1,0 +1,173 @@
+/* ==========================================================================
+   ScamShield Workspace Design Tokens (Strictly scoped under .workspace-theme)
+   Does NOT modify landing page :root tokens in tokens.css or global.css.
+   Palette: Pure white minimalist workspace (#FFFFFF), cool neutral ink (#202124),
+            accessible muted text (#636871), subtle hover (#F6F7F8),
+            restraint cobalt accent (#2457D6) for primary CTA, links & focus only.
+   ========================================================================== */
+
+.workspace-theme {
+  --ws-font: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif;
+
+  /* Core Pure White & Cool Neutral Surfaces (zero cream / brown / olive) */
+  --ws-canvas: #FFFFFF;
+  --ws-surface: #FFFFFF;
+  --ws-surface-subtle: #FAFBFB;
+  --ws-surface-muted: #F6F7F8;
+  --ws-surface-hover: #F6F7F8;
+
+  /* Cool Neutral Ink & Hairlines */
+  --ws-ink: #202124;
+  --ws-ink-secondary: #3C4043;
+  --ws-muted: #636871;
+  --ws-line: #ECEEF1;
+  --ws-line-strong: #DADCE0;
+  --ws-control-border: #858C96;
+
+  /* Single Brand Action Accent (Cobalt — primary CTA, links, focus ring only) */
+  --ws-accent: #2457D6;
+  --ws-accent-hover: #1C46B0;
+  --ws-accent-active: #16388F;
+  --ws-accent-soft: #EEF3FF;
+  --ws-accent-border: #C9D8FB;
+
+  /* Semantic Status (Data meaning only, preserved contrast on white) */
+  --ws-danger: #A62621;
+  --ws-danger-bg: #FFF3F2;
+  --ws-danger-border: #F2C6C2;
+
+  --ws-warning: #8A5300;
+  --ws-warning-bg: #FFF8EB;
+  --ws-warning-border: #EDD4A2;
+
+  --ws-positive: #1F6B43;
+  --ws-positive-bg: #EEF8F2;
+  --ws-positive-border: #BCE0CA;
+
+  --ws-neutral-badge-bg: #F6F7F8;
+  --ws-neutral-badge-text: #3C4043;
+  --ws-neutral-badge-border: #E2E5EA;
+
+  /* Typography Scale (Restrained weights, min 13px metadata) */
+  --ws-h1-size: 28px;
+  --ws-h1-line: 36px;
+  --ws-h2-size: 20px;
+  --ws-h2-line: 28px;
+  --ws-h3-size: 18px;
+  --ws-h3-line: 26px;
+  --ws-body-size: 16px;
+  --ws-body-line: 26px;
+  --ws-list-size: 15px;
+  --ws-list-line: 22px;
+  --ws-meta-size: 14px;
+  --ws-meta-line: 21px;
+  --ws-small-size: 13px;
+  --ws-small-line: 19px;
+
+  /* Spacing Scale (4 / 8 / 12 / 16 / 24 / 32 / 48) */
+  --ws-sp-1: 4px;
+  --ws-sp-2: 8px;
+  --ws-sp-3: 12px;
+  --ws-sp-4: 16px;
+  --ws-sp-6: 24px;
+  --ws-sp-8: 32px;
+  --ws-sp-12: 48px;
+
+  /* Geometry (Small, consistent radii — not pill-ifying controls) */
+  --ws-radius-control: 6px;
+  --ws-radius-surface: 8px;
+  --ws-radius-dialog: 10px;
+  --ws-radius-pill: 999px;
+
+  /* Layout Dimensions */
+  --ws-sidebar-w: 220px;
+  --ws-rail-w: 64px;
+  --ws-topbar-h: 56px;
+  --ws-content-max: 1240px;
+  --ws-gutter: 40px;
+
+  /* Elevation (Strictly for true floating overlays: menus, dialogs, drawers) */
+  --ws-shadow-overlay: 0 14px 36px rgba(32, 33, 36, 0.11),
+    0 2px 8px rgba(32, 33, 36, 0.05);
+
+  /* Restrained Motion */
+  --ws-dur-fast: 140ms;
+  --ws-dur-dialog: 180ms;
+  --ws-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  font-family: var(--ws-font);
+  color: var(--ws-ink);
+  font-size: var(--ws-body-size);
+  line-height: var(--ws-body-line);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+}
+
+.workspace-theme *,
+.workspace-theme *::before,
+.workspace-theme *::after {
+  box-sizing: border-box;
+}
+
+.workspace-theme :focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 2px;
+}
+
+.workspace-theme .ws-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.workspace-theme .ws-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (min-width: 1600px) {
+  .workspace-theme {
+    --ws-gutter: 48px;
+  }
+}
+
+@media (max-width: 1279px) {
+  .workspace-theme {
+    --ws-gutter: 32px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .workspace-theme {
+    --ws-gutter: 24px;
+  }
+}
+
+@media (max-width: 767px) {
+  .workspace-theme {
+    --ws-gutter: 16px;
+    --ws-h1-size: 24px;
+    --ws-h1-line: 32px;
+    --ws-h2-size: 19px;
+    --ws-h2-line: 26px;
+    --ws-h3-size: 17px;
+    --ws-h3-line: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-theme,
+  .workspace-theme * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
