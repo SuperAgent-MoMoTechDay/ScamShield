@@ -3,13 +3,11 @@ import {
   CaretDown,
   CaretUp,
   ChatCircleText,
-  CheckCircle,
-  ClockCounterClockwise,
   CloudCheck,
   FileMagnifyingGlass,
+  FileText,
   Plus,
   Robot,
-  SignIn,
   User,
   WarningCircle,
   X,
@@ -20,9 +18,10 @@ import type {
   VentureConversation,
   VentureMessage,
 } from "../api/venture";
+import { formatVietnamDateTime } from "../utils/formatters";
 import type { AuthMode } from "./AuthView";
 import type { HistorySyncState } from "./RealEstateConversationPanel";
-import { formatVietnamDateTime } from "./RealEstateHistoryDrawer";
+import { StatusBadge, type BadgeTone } from "./workspace/StatusBadge";
 
 interface VentureConversationPanelProps {
   session: AuthSession | null;
@@ -52,26 +51,24 @@ interface VentureConversationPanelProps {
 
 const MESSAGE_TYPE_LABELS: Record<string, string> = {
   text: "Trao đổi",
-  analysis_result: "Kết quả phân tích",
-  memo_result: "Phản biện Devil's Advocate",
+  analysis_result: "Kết quả mô phỏng",
+  memo_result: "Bản phản biện",
 };
 
-const MESSAGE_STATUS_LABELS: Record<string, { label: string; tone: string }> = {
+const MESSAGE_STATUS_LABELS: Record<string, { label: string; tone: BadgeTone }> = {
   pending: { label: "Đang chờ", tone: "neutral" },
-  streaming: { label: "Đang phản hồi", tone: "info" },
-  completed: { label: "Hoàn tất", tone: "safe" },
-  failed: { label: "Thất bại", tone: "high" },
+  streaming: { label: "Đang phản hồi", tone: "accent" },
+  completed: { label: "Hoàn tất", tone: "neutral" },
+  failed: { label: "Thất bại", tone: "danger" },
 };
 
 const CASHFLOW_SOURCE_LABELS: Record<string, string> = {
-  saved_profile: "hồ sơ dòng tiền đã lưu",
-  request: "dòng tiền nhập kèm",
+  saved_profile: "dùng hồ sơ dòng tiền đã lưu",
+  request: "dùng dòng tiền nhập kèm",
   none: "chưa gắn hồ sơ dòng tiền",
 };
 
 export function VentureConversationPanel({
-  session,
-  conversationsCount,
   activeConversation,
   messages,
   messagesLoading,
@@ -84,8 +81,6 @@ export function VentureConversationPanel({
   analysisLoading,
   analysisError,
   syncState,
-  onOpenDrawer,
-  onOpenAuth,
   onToggleMessages,
   onDetachConversation,
   onRefreshConversation,
@@ -94,348 +89,354 @@ export function VentureConversationPanel({
   onRetrySync,
   onDismissSync,
 }: VentureConversationPanelProps) {
+  const showContextBar = Boolean(
+    activeConversation || syncState.status !== "idle"
+  );
+  const showAnalysisStrip = Boolean(
+    analysisLoading || analysisError || activeAnalysis
+  );
+  const showMessages = Boolean(activeConversation && messagesExpanded);
+
+  if (!showContextBar && !showAnalysisStrip && !showMessages) {
+    return null;
+  }
+
   return (
-    <div className="re-history-shell">
-      <div className="re-context-bar" aria-label="Ngữ cảnh phiên tư vấn và lịch sử">
-        <div className="re-context-left">
-          <button
-            type="button"
-            className="re-history-trigger"
-            onClick={onOpenDrawer}
-          >
-            <ClockCounterClockwise size={17} weight="bold" aria-hidden="true" />
-            <span>Lịch sử tư vấn</span>
-            {session && conversationsCount > 0 && (
-              <span className="re-count-pill">{conversationsCount}</span>
+    <div>
+      {showContextBar && (
+        <div
+          className="wa-context-bar"
+          aria-label="Ngữ cảnh hồ sơ tư vấn khởi nghiệp"
+        >
+          <div className="wa-context-left">
+            {activeConversation && (
+              <div className="wa-active-case">
+                <strong title={activeConversation.title}>
+                  {activeConversation.title}
+                </strong>
+                <span>
+                  Cập nhật {formatVietnamDateTime(activeConversation.updated_at)}
+                </span>
+              </div>
             )}
-          </button>
+          </div>
 
-          {activeConversation ? (
-            <div className="re-active-conv-meta">
-              <strong title={activeConversation.title}>
-                {activeConversation.title}
-              </strong>
-              <span className="re-active-time">
-                Cập nhật {formatVietnamDateTime(activeConversation.updated_at)}
-              </span>
-            </div>
-          ) : session ? (
-            <span className="re-context-hint">
-              Phiên mới, kết quả phân tích hiển thị trước rồi mới lưu phiên vào lịch sử tài khoản
-            </span>
-          ) : (
-            <span className="re-context-hint">
-              Chế độ khách.{" "}
-              <button
-                type="button"
-                className="re-inline-link-btn"
-                onClick={() => onOpenAuth("login")}
-              >
-                <SignIn size={14} weight="bold" aria-hidden="true" />
-                <span>Đăng nhập để lưu &amp; mở lịch sử</span>
-              </button>
-            </span>
-          )}
-        </div>
+          <div className="wa-context-right">
+            {syncState.status === "syncing" && (
+              <StatusBadge tone="neutral">
+                <span className="ws-spinner" style={{ width: "12px", height: "12px" }} aria-hidden="true" />
+                <span>{syncState.message}</span>
+              </StatusBadge>
+            )}
 
-        <div className="re-context-right">
-          {syncState.status === "syncing" && (
-            <span className="re-sync-pill is-syncing" role="status">
-              <span className="re-spinner-tiny" aria-hidden="true" />
-              <span>{syncState.message}</span>
-            </span>
-          )}
-
-          {syncState.status === "synced" && (
-            <span className="re-sync-pill is-synced" role="status">
-              <CloudCheck size={15} weight="fill" aria-hidden="true" />
-              <span>{syncState.message}</span>
-              <button
-                type="button"
-                className="re-sync-close"
-                aria-label="Ẩn trạng thái đồng bộ"
-                onClick={onDismissSync}
-              >
-                <X size={12} weight="bold" />
-              </button>
-            </span>
-          )}
-
-          {syncState.status === "error" && (
-            <span className="re-sync-pill is-error" role="status">
-              <WarningCircle size={15} weight="fill" aria-hidden="true" />
-              <span>{syncState.message}</span>
-              {syncState.canRetry && (
+            {syncState.status === "synced" && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                <StatusBadge
+                  tone="neutral"
+                  icon={<CloudCheck size={13} weight="regular" aria-hidden="true" />}
+                >
+                  {syncState.message}
+                </StatusBadge>
                 <button
                   type="button"
-                  className="re-sync-retry"
-                  onClick={onRetrySync}
+                  className="ws-btn-icon"
+                  style={{ width: "26px", height: "26px" }}
+                  aria-label="Ẩn thông báo lưu"
+                  onClick={onDismissSync}
                 >
-                  Thử lại
+                  <X size={13} weight="bold" aria-hidden="true" />
                 </button>
-              )}
-              <button
-                type="button"
-                className="re-sync-close"
-                aria-label="Đóng cảnh báo đồng bộ"
-                onClick={onDismissSync}
-              >
-                <X size={12} weight="bold" />
-              </button>
-            </span>
-          )}
+              </span>
+            )}
 
-          {activeConversation && (
-            <>
-              <button
-                type="button"
-                className="re-context-btn"
-                aria-expanded={messagesExpanded}
-                onClick={onToggleMessages}
-              >
-                <ChatCircleText size={15} weight="bold" aria-hidden="true" />
-                <span>Tin nhắn ({messages.length})</span>
-                {messagesExpanded ? (
-                  <CaretUp size={14} weight="bold" aria-hidden="true" />
-                ) : (
-                  <CaretDown size={14} weight="bold" aria-hidden="true" />
-                )}
-              </button>
-              <button
-                type="button"
-                className="re-context-btn"
-                onClick={onDetachConversation}
-                title="Chuyển sang phiên tư vấn mới"
-              >
-                <Plus size={15} weight="bold" aria-hidden="true" />
-                <span>Phiên mới</span>
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Saved Analysis Status Strip */}
-      {activeConversation &&
-        (analysisLoading || analysisError || activeAnalysis) && (
-          <div className="re-analysis-status-strip">
-            {analysisLoading ? (
-              <div className="re-analysis-state is-loading" role="status">
-                <span className="re-spinner-dark" aria-hidden="true" />
-                <span>Đang tải kịch bản tư vấn đã lưu...</span>
-              </div>
-            ) : analysisError ? (
-              <div className="re-analysis-state is-error" role="alert">
-                <WarningCircle size={17} weight="fill" aria-hidden="true" />
-                <span>{analysisError}</span>
-                {activeAnalysisId && (
+            {syncState.status === "error" && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                <StatusBadge
+                  tone="warning"
+                  icon={<WarningCircle size={13} weight="fill" aria-hidden="true" />}
+                >
+                  {syncState.message}
+                </StatusBadge>
+                {syncState.canRetry && (
                   <button
                     type="button"
-                    className="re-inline-retry"
-                    onClick={() => onSelectAnalysisId(activeAnalysisId)}
+                    className="ws-btn ws-btn-secondary ws-btn-sm"
+                    onClick={onRetrySync}
                   >
-                    Thử tải lại
+                    Thử lưu lại
                   </button>
                 )}
-              </div>
-            ) : activeAnalysis?.status === "processing" ? (
-              <div className="re-analysis-state is-loading" role="status">
-                <span className="re-spinner-dark" aria-hidden="true" />
-                <span>
-                  Bản phân tích này đang xử lý trên hệ thống (tạo lúc{" "}
-                  {formatVietnamDateTime(activeAnalysis.created_at)}).
-                </span>
                 <button
                   type="button"
-                  className="re-inline-retry"
-                  onClick={() => onSelectAnalysisId(activeAnalysis.id)}
+                  className="ws-btn-icon"
+                  style={{ width: "26px", height: "26px" }}
+                  aria-label="Đóng thông báo lỗi lưu"
+                  onClick={onDismissSync}
                 >
-                  Kiểm tra lại
+                  <X size={13} weight="bold" aria-hidden="true" />
                 </button>
+              </span>
+            )}
+
+            {activeConversation && (
+              <>
+                <button
+                  type="button"
+                  className="ws-btn ws-btn-secondary ws-btn-sm"
+                  aria-expanded={messagesExpanded}
+                  onClick={onToggleMessages}
+                >
+                  <ChatCircleText size={15} weight="regular" aria-hidden="true" />
+                  <span>Lịch sử trao đổi ({messages.length})</span>
+                  {messagesExpanded ? (
+                    <CaretUp size={13} weight="bold" aria-hidden="true" />
+                  ) : (
+                    <CaretDown size={13} weight="bold" aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="ws-btn ws-btn-ghost ws-btn-sm"
+                  onClick={onDetachConversation}
+                >
+                  <Plus size={15} weight="bold" aria-hidden="true" />
+                  <span>Phiên mới</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {(analysisLoading || analysisError || activeAnalysis) && (
+        <div className="wa-sync-strip">
+          {analysisLoading ? (
+            <div className="ws-callout" role="status">
+              <span className="ws-spinner" aria-hidden="true" />
+              <span>Đang tải phiên bản kịch bản đã lưu...</span>
+            </div>
+          ) : analysisError ? (
+            <div className="ws-callout is-danger" role="alert">
+              <WarningCircle size={18} weight="fill" aria-hidden="true" />
+              <div className="ws-callout-body">
+                <span>{analysisError}</span>
+                <div className="ws-callout-actions">
+                  {activeAnalysisId && (
+                    <button
+                      type="button"
+                      className="ws-btn ws-btn-secondary ws-btn-sm"
+                      onClick={() => onSelectAnalysisId(activeAnalysisId)}
+                    >
+                      Thử tải lại
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="ws-btn ws-btn-ghost ws-btn-sm"
+                    onClick={onDetachConversation}
+                  >
+                    Tạo phiên mới
+                  </button>
+                </div>
               </div>
-            ) : activeAnalysis?.status === "failed" ? (
-              <div className="re-analysis-state is-error" role="alert">
-                <WarningCircle size={17} weight="fill" aria-hidden="true" />
+            </div>
+          ) : activeAnalysis?.status === "processing" ? (
+            <div className="ws-callout" role="status">
+              <span className="ws-spinner" aria-hidden="true" />
+              <div className="ws-callout-body">
                 <span>
-                  Bản phân tích lưu trữ thất bại
+                  Bản phân tích đang xử lý trên máy chủ (tạo lúc{" "}
+                  {formatVietnamDateTime(activeAnalysis.created_at)}).
+                </span>
+                <div className="ws-callout-actions">
+                  <button
+                    type="button"
+                    className="ws-btn ws-btn-secondary ws-btn-sm"
+                    onClick={() => onSelectAnalysisId(activeAnalysis.id)}
+                  >
+                    Kiểm tra lại
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : activeAnalysis?.status === "failed" ? (
+            <div className="ws-callout is-danger" role="alert">
+              <WarningCircle size={18} weight="fill" aria-hidden="true" />
+              <div className="ws-callout-body">
+                <span>
+                  Bản phân tích đã lưu thất bại
                   {activeAnalysis.error
                     ? `: ${activeAnalysis.error.message}`
                     : "."}
                 </span>
               </div>
-            ) : activeAnalysis?.status === "completed" ? (
-              <div className="re-analysis-state is-completed">
-                <CheckCircle size={16} weight="fill" aria-hidden="true" />
+            </div>
+          ) : activeAnalysis?.status === "completed" ? (
+            <div className="ws-callout" role="status">
+              <FileText size={18} weight="regular" aria-hidden="true" />
+              <div className="ws-callout-body">
                 <span>
-                  Đang xem kịch bản đã lưu (hoàn tất lúc{" "}
+                  <strong>Phiên bản kịch bản đã lưu:</strong> hoàn tất lúc{" "}
                   {formatVietnamDateTime(
                     activeAnalysis.completed_at ?? activeAnalysis.created_at
-                  )}
-                  ,{" "}
+                  )}{" "}
+                  ·{" "}
                   {CASHFLOW_SOURCE_LABELS[activeAnalysis.cashflow_source] ??
                     activeAnalysis.cashflow_source}
-                  )
                 </span>
               </div>
-            ) : null}
-          </div>
-        )}
+            </div>
+          ) : null}
+        </div>
+      )}
 
-      {/* Expandable Conversation Messages Timeline */}
       {activeConversation && messagesExpanded && (
         <section
-          className="dash-panel re-messages-panel"
+          className="ws-surface wa-messages-panel"
           aria-labelledby="va-messages-title"
         >
-          <div className="dash-panel-head">
-            <div className="dash-panel-title-wrap">
-              <ChatCircleText
-                size={18}
-                weight="bold"
-                className="dash-panel-icon"
-                aria-hidden="true"
-              />
-              <h2 id="va-messages-title" className="dash-panel-title">
-                Lịch sử trao đổi &amp; kịch bản trong hội thoại
+          <div className="ws-surface-head">
+            <div>
+              <h2 id="va-messages-title" className="ws-section-title">
+                Lịch sử phiên bản &amp; trao đổi — {activeConversation.title}
               </h2>
+              <p className="ws-section-sub">
+                {messages.length} mục đã ghi nhận trong hồ sơ này
+              </p>
             </div>
-
-            <div className="re-messages-head-right">
-              <span className="dash-panel-tag">{messages.length} tin nhắn</span>
-              <button
-                type="button"
-                className="re-icon-btn"
-                onClick={onRefreshConversation}
-                disabled={messagesLoading}
-                aria-label="Tải lại tin nhắn hội thoại"
-                title="Tải lại tin nhắn"
-              >
-                <ArrowsClockwise
-                  size={15}
-                  weight="bold"
-                  className={messagesLoading ? "re-spin-icon" : ""}
-                />
-              </button>
-            </div>
+            <button
+              type="button"
+              className="ws-btn-icon"
+              onClick={onRefreshConversation}
+              disabled={messagesLoading}
+              aria-label="Tải lại lịch sử trao đổi"
+              title="Tải lại"
+            >
+              <ArrowsClockwise size={16} weight="regular" aria-hidden="true" />
+            </button>
           </div>
 
-          <div className="re-panel-body re-messages-body">
-            {messagesError && (
-              <div className="re-drawer-error" role="alert">
+          {messagesError && (
+            <div className="ws-surface-pad">
+              <div className="ws-callout is-danger" role="alert">
                 <WarningCircle size={17} weight="fill" aria-hidden="true" />
-                <div>
+                <div className="ws-callout-body">
                   <span>{messagesError}</span>
-                  <button
-                    type="button"
-                    className="re-inline-retry"
-                    onClick={onRefreshConversation}
-                  >
-                    Thử lại
-                  </button>
+                  <div className="ws-callout-actions">
+                    <button
+                      type="button"
+                      className="ws-btn ws-btn-secondary ws-btn-sm"
+                      onClick={onRefreshConversation}
+                    >
+                      Thử lại
+                    </button>
+                  </div>
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {messagesLoading && messages.length === 0 ? (
-              <div className="re-drawer-loading" role="status">
-                <span className="re-spinner-dark" aria-hidden="true" />
-                <span>Đang tải lịch sử tin nhắn...</span>
-              </div>
-            ) : messages.length === 0 ? (
-              <p className="re-muted-note">
-                Hội thoại này chưa có tin nhắn lưu trữ. Bạn có thể nhập ý tưởng bên dưới để phân tích ngay.
+          {messagesLoading && messages.length === 0 ? (
+            <div
+              className="ws-surface-pad"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                color: "var(--ws-muted)",
+              }}
+              role="status"
+            >
+              <span className="ws-spinner" aria-hidden="true" />
+              <span>Đang tải lịch sử trao đổi...</span>
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="ws-surface-pad">
+              <p className="ws-section-sub" style={{ margin: 0 }}>
+                Hồ sơ này chưa có lịch sử trao đổi hoặc phiên bản phân tích nào.
               </p>
-            ) : (
-              <ol className="re-message-list">
-                {messages.map((msg) => {
-                  const statusMeta = MESSAGE_STATUS_LABELS[msg.status] ?? {
-                    label: msg.status,
-                    tone: "neutral",
-                  };
-                  return (
-                    <li
-                      key={msg.id}
-                      className={`re-message-card is-${msg.role}`}
-                    >
-                      <div className="re-message-head">
-                        <div className="re-message-author">
-                          <span className="re-message-avatar" aria-hidden="true">
-                            {msg.role === "user" ? (
-                              <User size={14} weight="bold" />
-                            ) : (
-                              <Robot size={14} weight="bold" />
-                            )}
-                          </span>
-                          <strong>
-                            {msg.role === "user" ? "Bạn" : "VentureAdvisor AI"}
-                          </strong>
-                          <span className="re-message-type">
-                            {MESSAGE_TYPE_LABELS[msg.type] ?? msg.type}
-                          </span>
-                          {msg.status !== "completed" && (
-                            <span
-                              className={`re-status-pill is-${statusMeta.tone}`}
+            </div>
+          ) : (
+            <ol className="wa-message-list">
+              {messages.map((msg) => {
+                const statusMeta = MESSAGE_STATUS_LABELS[msg.status] ?? {
+                  label: msg.status,
+                  tone: "neutral" as BadgeTone,
+                };
+                return (
+                  <li key={msg.id} className="wa-message-item">
+                    <div className="wa-message-head">
+                      <span className="wa-message-author">
+                        {msg.role === "user" ? (
+                          <User size={15} weight="regular" aria-hidden="true" />
+                        ) : (
+                          <Robot size={15} weight="regular" aria-hidden="true" />
+                        )}
+                        <strong>
+                          {msg.role === "user" ? "Bạn" : "ScamShield"}
+                        </strong>
+                        <StatusBadge tone="neutral">
+                          {MESSAGE_TYPE_LABELS[msg.type] ?? msg.type}
+                        </StatusBadge>
+                        {msg.status !== "completed" && (
+                          <StatusBadge tone={statusMeta.tone}>
+                            {statusMeta.label}
+                          </StatusBadge>
+                        )}
+                      </span>
+                      <span className="ws-field-hint ws-num">
+                        {formatVietnamDateTime(msg.created_at)}
+                      </span>
+                    </div>
+
+                    {msg.content && (
+                      <p className="wa-message-body">{msg.content}</p>
+                    )}
+
+                    {msg.analysis_ids.length > 0 && (
+                      <div className="wa-chip-row">
+                        {msg.analysis_ids.map((analysisId, idx) => {
+                          const isCurrent = analysisId === activeAnalysisId;
+                          return (
+                            <button
+                              key={analysisId}
+                              type="button"
+                              className={`ws-btn ws-btn-sm ${
+                                isCurrent ? "ws-btn-primary" : "ws-btn-secondary"
+                              }`}
+                              onClick={() => onSelectAnalysisId(analysisId)}
                             >
-                              {statusMeta.label}
-                            </span>
-                          )}
-                        </div>
-                        <span className="re-message-time">
-                          {formatVietnamDateTime(msg.created_at)}
-                        </span>
+                              <FileMagnifyingGlass size={14} weight="regular" aria-hidden="true" />
+                              <span>
+                                {isCurrent
+                                  ? `Đang xem phiên bản #${idx + 1}`
+                                  : `Mở phiên bản #${idx + 1}`}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
 
-                      {msg.content && (
-                        <p className="re-message-content">{msg.content}</p>
-                      )}
-
-                      {msg.analysis_ids.length > 0 && (
-                        <div className="re-message-analyses">
-                          {msg.analysis_ids.map((analysisId, idx) => {
-                            const isCurrent = analysisId === activeAnalysisId;
-                            return (
-                              <button
-                                key={analysisId}
-                                type="button"
-                                className={`re-analysis-chip-btn ${
-                                  isCurrent ? "is-active" : ""
-                                }`}
-                                onClick={() => onSelectAnalysisId(analysisId)}
-                              >
-                                <FileMagnifyingGlass
-                                  size={14}
-                                  weight="bold"
-                                  aria-hidden="true"
-                                />
-                                <span>
-                                  {isCurrent
-                                    ? `Đang xem kịch bản #${idx + 1}`
-                                    : `Mở kịch bản #${idx + 1}`}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-
-            {messagesNextPageToken && (
+          {messagesNextPageToken && (
+            <div className="ws-surface-pad" style={{ borderTop: "1px solid var(--ws-line)" }}>
               <button
                 type="button"
-                className="re-load-more-btn"
+                className="ws-btn ws-btn-secondary ws-btn-sm"
                 disabled={messagesLoadingMore}
                 onClick={onLoadMoreMessages}
               >
                 {messagesLoadingMore
-                  ? "Đang tải thêm tin nhắn..."
-                  : "Tải thêm tin nhắn trong hội thoại"}
+                  ? "Đang tải thêm..."
+                  : "Tải thêm lịch sử trao đổi"}
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </section>
       )}
     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { List, SignOut, Wallet, X } from "@phosphor-icons/react";
 import { NAV_LINKS } from "../data/content";
+import mascotLogo from "../assets/mascot.png";
 import type { AuthSession } from "../api/auth";
 import { getUserInitials } from "../utils/cashflow";
 
@@ -103,6 +104,12 @@ export function Header({
     >
       <div className="container header-inner">
         <a href="#top" className="wordmark" aria-label="ScamShield trang chủ">
+          <img
+            src={mascotLogo}
+            alt=""
+            aria-hidden="true"
+            className="wordmark-logo"
+          />
           <span className="wordmark-text">
             Scam<span className="wordmark-accent">Shield</span>
           </span>
@@ -206,8 +213,16 @@ export function Header({
             aria-label="Menu điều hướng"
           >
             <div className="mobile-drawer-top">
-              <span className="wordmark-text">
-                Scam<span className="wordmark-accent">Shield</span>
+              <span className="wordmark-inline">
+                <img
+                  src={mascotLogo}
+                  alt=""
+                  aria-hidden="true"
+                  className="wordmark-logo"
+                />
+                <span className="wordmark-text">
+                  Scam<span className="wordmark-accent">Shield</span>
+                </span>
               </span>
               <button
                 ref={closeRef}

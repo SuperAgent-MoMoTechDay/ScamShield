@@ -9,38 +9,12 @@ import {
   type FormEvent,
 } from "react";
 import {
-  ArrowDown,
-  ArrowSquareOut,
-  ArrowUp,
-  Briefcase,
-  Buildings,
   CaretDown,
-  CaretUp,
-  CheckCircle,
-  CheckSquare,
-  CloudArrowUp,
-  CurrencyCircleDollar,
-  FileDoc,
-  FileImage,
+  ClockCounterClockwise,
   FileMagnifyingGlass,
-  FilePdf,
-  FileText,
-  HouseLine,
-  Info,
-  ListChecks,
-  PaperPlaneTilt,
   Printer,
-  Scales,
-  ShieldCheck,
-  ShieldWarning,
-  SlidersHorizontal,
-  Sparkle,
-  Square,
-  Trash,
-  Wallet,
+  SignIn,
   WarningCircle,
-  WarningOctagon,
-  X,
 } from "@phosphor-icons/react";
 import {
   AuthApiError,
@@ -51,8 +25,6 @@ import {
   FraudApiError,
   MAX_FRAUD_BYTES,
   MAX_FRAUD_FILES,
-  MAX_FRAUD_PAGES,
-  MAX_FRAUD_TEXT_LENGTH,
   analyzeFraudContractFiles,
   analyzeFraudContractText,
   buildFraudConversationTitle,
@@ -71,16 +43,36 @@ import {
 } from "../api/fraud";
 import { formatVnd } from "../data/content";
 import { computeCashflowSummary } from "../utils/cashflow";
+import { describeHistoryError, formatVietnamDateTime } from "../utils/formatters";
 import type { AuthMode } from "./AuthView";
 import { FraudConversationPanel } from "./FraudConversationPanel";
 import { FraudHistoryDrawer } from "./FraudHistoryDrawer";
 import type { HistorySyncState } from "./RealEstateConversationPanel";
-import { WorkspaceShell } from "./WorkspaceShell";
-import "./RealEstatePage.css";
-import "./FraudDetectionPage.css";
+import { WorkspaceShell, type CommandCaseItem } from "./WorkspaceShell";
+import {
+  WorkspaceWaitingPanel,
+  type WaitingStep,
+} from "./workspace/AsyncState";
+import {
+  FraudIntakeForm,
+  type FraudContractTypeMeta,
+  type FraudQueuedFile,
+} from "./fraud/FraudIntakeForm";
+import {
+  FraudReportView,
+  type FraudKvField,
+  type FraudReevalFieldDef,
+} from "./fraud/FraudReportView";
 
 interface FraudDetectionPageProps {
   session: AuthSession | null;
+  routeConversationId?: string | null;
+  routeAnalysisId?: string | null;
+  onSyncRouteCase?: (
+    conversationId: string | null,
+    analysisId: string | null,
+    replace?: boolean
+  ) => void;
   onNavigate: (path: string) => void;
   onOpenAuth: (mode?: AuthMode) => void;
   onOpenCashflow: () => void;
@@ -90,57 +82,41 @@ interface FraudDetectionPageProps {
 
 type InputMode = "file" | "text";
 
-interface QueuedFile {
-  id: string;
-  file: File;
-  previewUrl: string | null;
-}
+const DRAFT_STORAGE_KEY = "scamshield_fraud_draft_v1";
 
-interface ContractTypeMeta {
-  id: FraudContractType;
-  label: string;
-  shortLabel: string;
-  description: string;
-  highlights: string[];
-  icon: typeof CurrencyCircleDollar;
-}
-
-const CONTRACT_TYPES: ContractTypeMeta[] = [
+const CONTRACT_TYPES: FraudContractTypeMeta[] = [
   {
     id: "investment_contract",
     label: "Hợp đồng đầu tư / góp vốn",
-    shortLabel: "HĐ đầu tư",
-    description: "Góp vốn, cam kết lãi suất & bảo toàn gốc",
+    shortLabel: "Đầu tư",
+    description: "Góp vốn, cam kết lợi nhuận, tài sản đảm bảo và điều kiện hoàn gốc.",
     highlights: [
-      "Lãi suất cam kết vượt ngưỡng hợp lý hoặc trả lãi cố định không rõ nguồn thu",
-      "Chuyển tiền góp vốn vào tài khoản cá nhân khác với bên ký hợp đồng",
-      "Điều khoản phạt rút vốn sớm nặng, thiếu tài sản đảm bảo hoặc thời hạn hoàn gốc",
+      "Lãi suất cam kết bất thường hoặc trả lãi cố định không rõ nguồn thu.",
+      "Tài khoản nhận tiền là cá nhân khác với pháp nhân ký hợp đồng.",
+      "Phạt rút vốn sớm nặng, thiếu tài sản đảm bảo hoặc thiếu mốc hoàn vốn.",
     ],
-    icon: CurrencyCircleDollar,
   },
   {
     id: "employment_contract",
     label: "Hợp đồng lao động / thử việc",
-    shortLabel: "HĐ lao động",
-    description: "Thử việc, thu phí nhận việc & giữ giấy tờ",
+    shortLabel: "Lao động",
+    description: "Thử việc, phí thu trước khi nhận việc và điều khoản giữ giấy tờ.",
     highlights: [
-      "Yêu cầu đóng tiền đồng phục, mở tài khoản hoặc phí nhận việc trước khi làm",
-      "Điều khoản giữ bản gốc CCCD, bằng cấp hoặc lương thử việc thấp hơn quy định",
-      "Phạt bồi hoàn đào tạo bất hợp lý hoặc thông tin doanh nghiệp không rõ ràng",
+      "Yêu cầu nộp phí đồng phục, mở tài khoản hoặc đặt cọc trước khi đi làm.",
+      "Giữ bản gốc CCCD, bằng cấp hoặc lương thử việc thấp hơn quy định.",
+      "Bồi hoàn đào tạo không rõ căn cứ hoặc thiếu thông tin doanh nghiệp.",
     ],
-    icon: Briefcase,
   },
   {
     id: "rental_contract",
     label: "Hợp đồng thuê nhà / phòng trọ",
-    shortLabel: "HĐ thuê nhà",
-    description: "Tiền cọc, giá điện nước & điều kiện hoàn cọc",
+    shortLabel: "Thuê nhà",
+    description: "Tiền đặt cọc, đơn giá điện nước và điều kiện hoàn trả cọc.",
     highlights: [
-      "Tiền đặt cọc quá cao hoặc không ghi rõ điều kiện hoàn trả khi hết hạn",
-      "Chủ nhà thiếu giấy tờ sở hữu hoặc yêu cầu chuyển tiền cho bên thứ ba",
-      "Giá điện nước vượt khung quy định và điều khoản lấy lại phòng đơn phương",
+      "Tiền đặt cọc quá cao hoặc thiếu điều kiện hoàn cọc khi kết thúc hợp đồng.",
+      "Bên cho thuê thiếu chứng minh quyền sở hữu hoặc nhận tiền qua bên thứ ba.",
+      "Đơn giá điện nước vượt mức hoặc điều khoản đơn phương lấy lại phòng.",
     ],
-    icon: HouseLine,
   },
 ];
 
@@ -151,73 +127,11 @@ const DOC_TYPE_LABELS: Record<FraudDocumentType, string> = {
   real_estate: "Hồ sơ bất động sản",
 };
 
-const VERDICT_META: Record<
-  string,
-  {
-    tone: "safe" | "medium" | "high" | "critical";
-    badge: string;
-    headline: string;
-    summary: string;
-  }
-> = {
-  SAFE: {
-    tone: "safe",
-    badge: "Mức rủi ro thấp",
-    headline: "Chưa ghi nhận dấu hiệu gian lận trọng yếu trong tài liệu",
-    summary:
-      "Các quy tắc kiểm tra không phát hiện dấu hiệu lừa đảo nghiêm trọng. Tuy vậy, vẫn nên đối chiếu bản gốc và thông tin pháp nhân trước khi ký.",
-  },
-  MEDIUM: {
-    tone: "medium",
-    badge: "Cần xác minh bổ sung",
-    headline: "Có một số điều khoản thiếu minh bạch hoặc cần kiểm chứng",
-    summary:
-      "Tài liệu còn điều khoản bất lợi hoặc thiếu dữ kiện pháp lý quan trọng. Nên hoàn tất checklist xác minh trước khi chuyển tiền hoặc ký tên.",
-  },
-  HIGH: {
-    tone: "high",
-    badge: "Rủi ro cao",
-    headline: "Phát hiện nhiều dấu hiệu bất thường, cần thận trọng trước khi ký",
-    summary:
-      "Hợp đồng kích hoạt các quy tắc rủi ro cao. Không nên đặt cọc hay chuyển khoản trước khi kiểm chứng độc lập bên đối tác và sửa điều khoản.",
-  },
-  CRITICAL: {
-    tone: "critical",
-    badge: "Rủi ro nghiêm trọng",
-    headline: "Cảnh báo mạnh: xuất hiện dấu hiệu lừa đảo hoặc vi phạm pháp luật",
-    summary:
-      "Phát hiện quy tắc nghiêm trọng hoặc cảnh báo pháp nhân có dấu hiệu lừa đảo. Khuyến nghị dừng giao dịch ngay và không chuyển tiền.",
-  },
-};
-
-const SEVERITY_META: Record<
-  string,
-  { label: string; tone: "low" | "medium" | "high" | "critical"; rank: number }
-> = {
-  critical: { label: "Nghiêm trọng", tone: "critical", rank: 0 },
-  high: { label: "Rủi ro cao", tone: "high", rank: 1 },
-  medium: { label: "Cần lưu ý", tone: "medium", rank: 2 },
-  low: { label: "Thấp", tone: "low", rank: 3 },
-};
-
-const COMPANY_EXISTS_META: Record<
-  string,
-  { label: string; tone: "safe" | "warn" | "high" | "neutral" }
-> = {
-  active: { label: "Đang hoạt động", tone: "safe" },
-  inactive: { label: "Ngừng hoạt động / giải thể", tone: "high" },
-  not_found: { label: "Không tìm thấy hồ sơ", tone: "high" },
-  mismatch: { label: "MST không khớp tên công ty", tone: "high" },
-  unknown: { label: "Chưa đủ dữ liệu xác minh", tone: "neutral" },
-};
-
-const SCAM_ALERT_META: Record<
-  string,
-  { label: string; tone: "safe" | "warn" | "high" }
-> = {
-  none: { label: "Chưa ghi nhận cảnh báo", tone: "safe" },
-  warning: { label: "Có phản ánh / cảnh báo", tone: "warn" },
-  high: { label: "Cảnh báo lừa đảo nghiêm trọng", tone: "high" },
+const SEVERITY_RANK: Record<string, number> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
 };
 
 const MISSING_FIELD_LABELS: Record<string, string> = {
@@ -326,14 +240,7 @@ Bên thuê: Phạm Văn Dũng
 - Nếu bên thuê trả phòng sớm sẽ mất toàn bộ tiền cọc và phạt thêm 2 tháng tiền thuê.`,
 };
 
-interface ReevalFieldDef {
-  path: string;
-  label: string;
-  kind: "text" | "number" | "boolean";
-  placeholder?: string;
-}
-
-const REEVAL_FIELDS_BY_TYPE: Record<FraudDocumentType, ReevalFieldDef[]> = {
+const REEVAL_FIELDS_BY_TYPE: Record<FraudDocumentType, FraudReevalFieldDef[]> = {
   investment_contract: [
     { path: "parties.counterparty_name", label: "Bên nhận vốn / đối tác", kind: "text", placeholder: "Tên công ty hoặc cá nhân" },
     { path: "parties.counterparty_tax_id", label: "Mã số thuế đối tác", kind: "text", placeholder: "Ví dụ: 0101234567" },
@@ -414,58 +321,13 @@ function buildReevalDraft(
   return draft;
 }
 
-const FILE_ANALYSIS_STEPS = [
-  "Đọc nội dung hợp đồng từ tệp và ảnh đã tải lên",
-  "Trích xuất các điều khoản tài chính và nghĩa vụ pháp lý",
-  "Đối chiếu thông tin doanh nghiệp và cảnh báo công khai",
-  "Tổng hợp điểm rủi ro và lập danh mục cần xác minh",
-];
-
-const TEXT_ANALYSIS_STEPS = [
-  "Đọc và phân tách các điều khoản quan trọng trong văn bản",
-  "Kiểm tra dấu hiệu bất thường về lãi suất, tiền cọc và điều khoản phạt",
-  "Đối chiếu thông tin doanh nghiệp và cảnh báo công khai",
-  "Tổng hợp điểm rủi ro và lập danh mục cần xác minh",
-];
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-function getFileExtension(filename: string): string {
-  const idx = filename.lastIndexOf(".");
-  return idx >= 0 ? filename.slice(idx).toLowerCase() : "";
-}
-
-function createQueuedFile(file: File): QueuedFile {
+function createQueuedFile(file: File): FraudQueuedFile {
   const isImage = file.type.startsWith("image/");
   return {
     id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2, 8)}`,
     file,
     previewUrl: isImage ? URL.createObjectURL(file) : null,
   };
-}
-
-function describeHistoryError(err: unknown, fallback: string): string {
-  if (err instanceof AuthApiError) {
-    if (err.status === 401) {
-      return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để xem lịch sử.";
-    }
-    if (err.status === 403) {
-      return "Tài khoản hiện chưa có quyền truy cập lịch sử này. Vui lòng đăng nhập lại hoặc thử lại sau.";
-    }
-    if (err.status === 404) {
-      return "Không tìm thấy phiên kiểm tra hoặc báo cáo đã chọn.";
-    }
-    if (err.status === 503) {
-      return "Hệ thống lưu trữ lịch sử tạm thời gián đoạn. Vui lòng thử lại sau.";
-    }
-    return err.message || fallback;
-  }
-  if (err instanceof Error && err.message) return err.message;
-  return fallback;
 }
 
 function mergeById<T extends { id: string }>(prev: T[], incoming: T[]): T[] {
@@ -517,7 +379,11 @@ function asBoolean(value: unknown): boolean | null {
   return typeof value === "boolean" ? value : null;
 }
 
-function formatBoolVi(value: boolean | null, yesLabel = "Có", noLabel = "Không"): string | null {
+function formatBoolVi(
+  value: boolean | null,
+  yesLabel = "Có",
+  noLabel = "Không"
+): string | null {
   if (value === null) return null;
   return value ? yesLabel : noLabel;
 }
@@ -548,48 +414,10 @@ function formatWaterUnit(value: string | null): string | null {
   return map[value] ?? value;
 }
 
-interface KvField {
-  label: string;
-  value: string | null;
-  tone?: "alert" | "warn" | "safe";
-}
-
-function ExtractedSectionCard({
-  title,
-  fields,
-}: {
-  title: string;
-  fields: KvField[];
-}) {
-  return (
-    <div className="fd-section-block">
-      <h3 className="fd-section-title">{title}</h3>
-      <dl className="fd-field-grid">
-        {fields.map((field) => (
-          <div key={field.label} className="fd-field-cell">
-            <dt>{field.label}</dt>
-            <dd
-              className={
-                field.value === null
-                  ? "is-missing"
-                  : field.tone
-                    ? `is-${field.tone}`
-                    : ""
-              }
-            >
-              {field.value ?? "Chưa thể hiện"}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
 function buildExtractedSections(
   documentType: FraudDocumentType,
   doc: Record<string, unknown>
-): Array<{ title: string; fields: KvField[] }> {
+): Array<{ title: string; fields: FraudKvField[] }> {
   if (documentType === "investment_contract") {
     const contract = asRecord(doc.contract);
     const parties = asRecord(doc.parties);
@@ -859,10 +687,7 @@ function buildExtractedSections(
                   ? `${formatVnd(deposit)} (${depositMonths.toFixed(1).replace(".", ",")} tháng)`
                   : formatVnd(deposit)
                 : null,
-            tone:
-              depositMonths !== null && depositMonths > 2
-                ? "alert"
-                : undefined,
+            tone: depositMonths !== null && depositMonths > 2 ? "alert" : undefined,
           },
           {
             label: "Kỳ đóng tiền",
@@ -921,7 +746,6 @@ function buildExtractedSections(
     ];
   }
 
-  // Fallback for real_estate JSON evaluated via /api/fraud/evaluate or loaded from history
   const prop = asRecord(doc.property_info);
   const legal = asRecord(doc.legal_info);
   const invest = asRecord(doc.investment_info);
@@ -980,14 +804,59 @@ function extractCommitmentAmount(
   return null;
 }
 
+function loadDraft(): {
+  contractType: FraudContractType;
+  inputMode: InputMode;
+  contractText: string;
+} {
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) {
+      return {
+        contractType: "investment_contract",
+        inputMode: "file",
+        contractText: "",
+      };
+    }
+    const parsed = JSON.parse(raw) as Partial<{
+      contractType: FraudContractType;
+      inputMode: InputMode;
+      contractText: string;
+    }>;
+    const validType =
+      parsed.contractType === "investment_contract" ||
+      parsed.contractType === "employment_contract" ||
+      parsed.contractType === "rental_contract"
+        ? parsed.contractType
+        : "investment_contract";
+    const validMode = parsed.inputMode === "text" ? "text" : "file";
+    return {
+      contractType: validType,
+      inputMode: validMode,
+      contractText: typeof parsed.contractText === "string" ? parsed.contractText : "",
+    };
+  } catch {
+    return {
+      contractType: "investment_contract",
+      inputMode: "file",
+      contractText: "",
+    };
+  }
+}
+
 export function FraudDetectionPage({
   session,
+  routeConversationId = null,
+  routeAnalysisId = null,
+  onSyncRouteCase,
   onNavigate,
   onOpenAuth,
   onOpenCashflow,
   onSessionUpdate,
   onLogout,
 }: FraudDetectionPageProps) {
+  const initialDraft = useMemo(() => loadDraft(), []);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const reportTopRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -998,6 +867,7 @@ export function FraudDetectionPage({
   const mountedRef = useRef(true);
   const sessionRef = useRef<AuthSession | null>(session);
   const activeConversationIdRef = useRef<string | null>(null);
+  const lastHandledRouteKeyRef = useRef<string | null>(null);
   const analysisCacheRef = useRef<Map<string, FraudAnalysis>>(new Map());
   const localSessionReportsRef = useRef<
     Map<string, { report: FraudReport; documentType: FraudDocumentType }>
@@ -1012,15 +882,16 @@ export function FraudDetectionPage({
   } | null>(null);
 
   // Input states
-  const [contractType, setContractType] =
-    useState<FraudContractType>("investment_contract");
-  const [inputMode, setInputMode] = useState<InputMode>("file");
-  const [queuedFiles, setQueuedFiles] = useState<QueuedFile[]>([]);
-  const [contractText, setContractText] = useState("");
+  const [contractType, setContractType] = useState<FraudContractType>(
+    initialDraft.contractType
+  );
+  const [inputMode, setInputMode] = useState<InputMode>(initialDraft.inputMode);
+  const [queuedFiles, setQueuedFiles] = useState<FraudQueuedFile[]>([]);
+  const [contractText, setContractText] = useState(initialDraft.contractText);
   const [includeWeb, setIncludeWeb] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
 
-  // Inline friendly re-evaluation states (backed by POST /api/fraud/evaluate)
+  // Re-evaluation states (POST /api/fraud/evaluate)
   const [reevalOpen, setReevalOpen] = useState(false);
   const [reevalDraft, setReevalDraft] = useState<Record<string, string>>({});
   const [reevalBusy, setReevalBusy] = useState(false);
@@ -1028,7 +899,6 @@ export function FraudDetectionPage({
 
   // Execution & Report states
   const [busy, setBusy] = useState(false);
-  const [progressStep, setProgressStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<FraudReport | null>(null);
   const [intakeExpanded, setIntakeExpanded] = useState(false);
@@ -1036,7 +906,7 @@ export function FraudDetectionPage({
     useState<FraudDocumentType>("investment_contract");
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
 
-  // Firebase Conversation History states (strictly non-blocking)
+  // Conversation History states (strictly non-blocking)
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
   const [conversations, setConversations] = useState<FraudConversation[]>([]);
   const [conversationsNextPageToken, setConversationsNextPageToken] = useState<
@@ -1062,6 +932,18 @@ export function FraudDetectionPage({
     status: "idle",
   });
 
+  // Persist non-sensitive text draft in sessionStorage across auth transitions
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({ contractType, inputMode, contractText })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [contractType, inputMode, contractText]);
+
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
@@ -1072,8 +954,7 @@ export function FraudDetectionPage({
 
   useEffect(() => {
     mountedRef.current = true;
-    document.title =
-      "Kiểm tra hợp đồng & Phát hiện gian lận - ScamShield Financial Intelligence";
+    document.title = "Kiểm tra hợp đồng - ScamShield";
     return () => {
       mountedRef.current = false;
       abortRef.current?.abort();
@@ -1100,25 +981,6 @@ export function FraudDetectionPage({
     };
   }, [queuedFiles]);
 
-  const activeProgressSteps = useMemo(() => {
-    return inputMode === "file" ? FILE_ANALYSIS_STEPS : TEXT_ANALYSIS_STEPS;
-  }, [inputMode]);
-
-  useEffect(() => {
-    if (!busy) {
-      setProgressStep(0);
-      return;
-    }
-    setProgressStep(0);
-    const timers = activeProgressSteps.slice(1).map((_, idx) =>
-      window.setTimeout(() => {
-        setProgressStep(idx + 1);
-      }, (idx + 1) * 2600)
-    );
-    return () => timers.forEach((t) => window.clearTimeout(t));
-  }, [busy, activeProgressSteps]);
-
-  // Helper: execute authenticated Firebase history API with transparent token refresh on 401
   const runAuthedHistoryCall = useCallback(
     async <T,>(
       activeSession: AuthSession,
@@ -1149,7 +1011,6 @@ export function FraudDetectionPage({
     [onSessionUpdate]
   );
 
-  // GET /api/fraud/conversations
   const loadConversations = useCallback(
     async (options?: { silent?: boolean }) => {
       const activeSession = sessionRef.current;
@@ -1180,7 +1041,7 @@ export function FraudDetectionPage({
         setConversationsError(
           describeHistoryError(
             err,
-            "Không thể tải danh sách lịch sử kiểm tra lúc này."
+            "Chưa tải được lịch sử kiểm tra hợp đồng."
           )
         );
       } finally {
@@ -1193,7 +1054,6 @@ export function FraudDetectionPage({
     [runAuthedHistoryCall]
   );
 
-  // Background-fetch conversation list on sign-in; clear on logout or user switch
   const currentUid = session?.uid ?? null;
   useEffect(() => {
     historyListAbortRef.current?.abort();
@@ -1204,6 +1064,7 @@ export function FraudDetectionPage({
     localSessionReportsRef.current.clear();
     pendingSyncRef.current = null;
     activeConversationIdRef.current = null;
+    lastHandledRouteKeyRef.current = null;
 
     setActiveConversationId(null);
     setConversations([]);
@@ -1218,46 +1079,18 @@ export function FraudDetectionPage({
     void loadConversations({ silent: false });
   }, [currentUid, loadConversations]);
 
-  const handleLoadMoreConversations = async () => {
-    const activeSession = sessionRef.current;
-    if (
-      !activeSession ||
-      !conversationsNextPageToken ||
-      conversationsLoadingMore
-    ) {
-      return;
-    }
-    setConversationsLoadingMore(true);
-    setConversationsError(null);
-    try {
-      const { data } = await runAuthedHistoryCall(activeSession, (token) =>
-        listFraudConversations(token, {
-          limit: 20,
-          pageToken: conversationsNextPageToken,
-        })
-      );
-      if (!mountedRef.current) return;
-      setConversations((prev) => mergeById(prev, data.items));
-      setConversationsNextPageToken(data.next_page_token);
-    } catch (err) {
-      if (!mountedRef.current) return;
-      setConversationsError(
-        describeHistoryError(err, "Không thể tải thêm hội thoại cũ hơn.")
-      );
-    } finally {
-      if (mountedRef.current) setConversationsLoadingMore(false);
-    }
-  };
-
-  // GET /api/fraud/conversations/{conversation_id}/analyses/{analysis_id}
   const loadSavedAnalysis = useCallback(
     async (
       conversationId: string,
       analysisId: string,
-      options?: { scrollToReport?: boolean }
+      options?: { scrollToReport?: boolean; syncUrl?: boolean }
     ) => {
       const activeSession = sessionRef.current;
       if (!activeSession) return;
+
+      if (options?.syncUrl) {
+        onSyncRouteCase?.(conversationId, analysisId, false);
+      }
 
       const cacheKey = `${activeSession.uid}:${conversationId}:${analysisId}`;
       const cached = analysisCacheRef.current.get(cacheKey);
@@ -1272,7 +1105,7 @@ export function FraudDetectionPage({
         if (options?.scrollToReport) {
           window.requestAnimationFrame(() => {
             reportTopRef.current?.scrollIntoView({
-              behavior: "smooth",
+              behavior: "auto",
               block: "start",
             });
           });
@@ -1314,7 +1147,7 @@ export function FraudDetectionPage({
           if (options?.scrollToReport) {
             window.requestAnimationFrame(() => {
               reportTopRef.current?.scrollIntoView({
-                behavior: "smooth",
+                behavior: "auto",
                 block: "start",
               });
             });
@@ -1333,7 +1166,7 @@ export function FraudDetectionPage({
         setAnalysisError(
           describeHistoryError(
             err,
-            "Không thể tải báo cáo phân tích đã lưu trong hội thoại này."
+            "Không thể tải báo cáo phân tích đã lưu trong hồ sơ này."
           )
         );
       } finally {
@@ -1343,14 +1176,17 @@ export function FraudDetectionPage({
         }
       }
     },
-    [runAuthedHistoryCall]
+    [onSyncRouteCase, runAuthedHistoryCall]
   );
 
-  // Open conversation from history drawer
   const openConversation = useCallback(
     async (
       conversation: FraudConversation,
-      options?: { closeDrawer?: boolean }
+      options?: {
+        closeDrawer?: boolean;
+        explicitAnalysisId?: string | null;
+        syncUrl?: boolean;
+      }
     ) => {
       const activeSession = sessionRef.current;
       if (!activeSession) return;
@@ -1372,8 +1208,16 @@ export function FraudDetectionPage({
       setAnalysisError(null);
       setSyncState({ status: "idle" });
 
+      // Respect explicit analysis ID from URL without silently replacing it with a newer version
       const targetAnalysisId =
-        conversation.active_analysis_id || conversation.latest_analysis_id;
+        options?.explicitAnalysisId ??
+        conversation.active_analysis_id ??
+        conversation.latest_analysis_id ??
+        null;
+
+      if (options?.syncUrl) {
+        onSyncRouteCase?.(conversation.id, targetAnalysisId, false);
+      }
 
       const inSession = localSessionReportsRef.current.get(conversation.id);
       if (!targetAnalysisId) {
@@ -1389,7 +1233,6 @@ export function FraudDetectionPage({
         return;
       }
 
-      // Fallback: if conversation metadata has no analysis pointer, check its messages quietly
       try {
         const { data } = await runAuthedHistoryCall(activeSession, (token) =>
           listFraudMessages(token, conversation.id, {
@@ -1418,18 +1261,107 @@ export function FraudDetectionPage({
             scrollToReport: true,
           });
         }
-      } catch {
-        // Ignore silent fallback error
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (
+          !mountedRef.current ||
+          activeConversationIdRef.current !== conversation.id
+        ) {
+          return;
+        }
+        setAnalysisError(
+          describeHistoryError(
+            err,
+            "Không thể mở hồ sơ kiểm tra hợp đồng theo đường dẫn này."
+          )
+        );
       } finally {
         if (mountedRef.current && conversationAbortRef.current === controller) {
           conversationAbortRef.current = null;
         }
       }
     },
-    [loadSavedAnalysis, runAuthedHistoryCall]
+    [loadSavedAnalysis, onSyncRouteCase, runAuthedHistoryCall]
   );
 
-  // Manual creation from drawer: POST /api/fraud/conversations
+  // Sync deep-link query (?conversation=<id>&analysis=<id>) on direct load, reload, Back/Forward
+  useEffect(() => {
+    if (!currentUid) return;
+    const routeKey = `${currentUid}:${routeConversationId ?? ""}:${routeAnalysisId ?? ""}`;
+    if (lastHandledRouteKeyRef.current === routeKey) return;
+
+    if (!routeConversationId) {
+      lastHandledRouteKeyRef.current = routeKey;
+      return;
+    }
+
+    lastHandledRouteKeyRef.current = routeKey;
+    const existing = conversations.find((c) => c.id === routeConversationId);
+
+    if (existing) {
+      void openConversation(existing, {
+        explicitAnalysisId: routeAnalysisId,
+        syncUrl: false,
+      });
+      return;
+    }
+
+    // Conversation may not be in the first 20 items (or may be invalid/deleted);
+    // set active ID and verify access directly via the backend API.
+    const synthetic: FraudConversation = {
+      id: routeConversationId,
+      title: `Hồ sơ ${routeConversationId.slice(0, 10)}`,
+      created_at: "",
+      updated_at: "",
+      last_message_preview: "",
+      active_analysis_id: routeAnalysisId,
+      latest_analysis_id: routeAnalysisId,
+      archived: false,
+      schema_version: 1,
+    };
+    void openConversation(synthetic, {
+      explicitAnalysisId: routeAnalysisId,
+      syncUrl: false,
+    });
+  }, [
+    conversations,
+    currentUid,
+    openConversation,
+    routeAnalysisId,
+    routeConversationId,
+  ]);
+
+  const handleLoadMoreConversations = async () => {
+    const activeSession = sessionRef.current;
+    if (
+      !activeSession ||
+      !conversationsNextPageToken ||
+      conversationsLoadingMore
+    ) {
+      return;
+    }
+    setConversationsLoadingMore(true);
+    setConversationsError(null);
+    try {
+      const { data } = await runAuthedHistoryCall(activeSession, (token) =>
+        listFraudConversations(token, {
+          limit: 20,
+          pageToken: conversationsNextPageToken,
+        })
+      );
+      if (!mountedRef.current) return;
+      setConversations((prev) => mergeById(prev, data.items));
+      setConversationsNextPageToken(data.next_page_token);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setConversationsError(
+        describeHistoryError(err, "Không thể tải thêm hồ sơ cũ hơn.")
+      );
+    } finally {
+      if (mountedRef.current) setConversationsLoadingMore(false);
+    }
+  };
+
   const handleCreateConversation = async (title?: string) => {
     const activeSession = sessionRef.current;
     if (!activeSession || creatingConversation) return;
@@ -1455,6 +1387,7 @@ export function FraudDetectionPage({
       setReport(null);
       setCheckedItems({});
       setHistoryDrawerOpen(false);
+      onSyncRouteCase?.(created.id, null, false);
       setSyncState({
         status: "synced",
         message: "Đã tạo phiên kiểm tra mới",
@@ -1463,14 +1396,13 @@ export function FraudDetectionPage({
     } catch (err) {
       if (!mountedRef.current) return;
       setConversationsError(
-        describeHistoryError(err, "Không thể tạo hội thoại mới lúc này.")
+        describeHistoryError(err, "Không thể tạo phiên kiểm tra mới lúc này.")
       );
     } finally {
       if (mountedRef.current) setCreatingConversation(false);
     }
   };
 
-  // Post-result fallback POST /api/fraud/conversations (runs STRICTLY AFTER result is shown)
   const syncConversationAfterAnalysis = useCallback(
     async (
       activeSession: AuthSession,
@@ -1493,7 +1425,7 @@ export function FraudDetectionPage({
       };
       setSyncState({
         status: "syncing",
-        message: "Đang lưu phiên vào lịch sử tài khoản...",
+        message: "Đang lưu vào lịch sử...",
       });
 
       try {
@@ -1514,9 +1446,10 @@ export function FraudDetectionPage({
         ]);
         activeConversationIdRef.current = created.id;
         setActiveConversationId(created.id);
+        onSyncRouteCase?.(created.id, null, true);
         setSyncState({
           status: "synced",
-          message: "Đã lưu phiên vào lịch sử tài khoản",
+          message: "Đã lưu phiên vào lịch sử",
           conversationId: created.id,
         });
       } catch (err) {
@@ -1525,16 +1458,15 @@ export function FraudDetectionPage({
           status: "error",
           message: describeHistoryError(
             err,
-            "Chưa lưu được vào lịch sử (báo cáo bên dưới vẫn đầy đủ)."
+            "Đã có kết quả. Chưa lưu được vào lịch sử."
           ),
           canRetry: true,
         });
       }
     },
-    [runAuthedHistoryCall]
+    [onSyncRouteCase, runAuthedHistoryCall]
   );
 
-  // Post-result background reconciliation (runs STRICTLY AFTER result is painted)
   const reconcileBackendPersistence = useCallback(
     async (
       activeSession: AuthSession,
@@ -1597,7 +1529,7 @@ export function FraudDetectionPage({
 
       setSyncState({
         status: "syncing",
-        message: "Đang lưu lịch sử và báo cáo vào tài khoản...",
+        message: "Đang lưu báo cáo vào lịch sử...",
       });
 
       const pollDelaysMs = [450, 1100, 2000];
@@ -1638,8 +1570,8 @@ export function FraudDetectionPage({
         if (activeConversationIdRef.current === conversationId) {
           setActiveAnalysis(persistedAnalysis);
         }
+        onSyncRouteCase?.(conversationId, analysisId, true);
 
-        // Refresh conversation list quietly in background
         void (async () => {
           try {
             const { data } = await runAuthedHistoryCall(
@@ -1654,20 +1586,18 @@ export function FraudDetectionPage({
             setConversations(data.items);
             setConversationsNextPageToken(data.next_page_token);
           } catch {
-            // Keep optimistic state quietly
+            // Keep optimistic list quietly
           }
         })();
 
         setSyncState({
           status: "synced",
-          message: "Đã lưu báo cáo vào lịch sử tài khoản",
+          message: "Đã lưu báo cáo vào lịch sử",
           conversationId,
         });
         return;
       }
 
-      // If IAM background persistence wasn't configured (404) and this was a brand-new conversation,
-      // gracefully fall back to POST /api/fraud/conversations using the user's ID token!
       const isNotFound =
         lastError instanceof AuthApiError && lastError.status === 404;
       if (isNotFound && !hadExistingConversation) {
@@ -1696,9 +1626,10 @@ export function FraudDetectionPage({
           activeConversationIdRef.current = created.id;
           setActiveConversationId(created.id);
           setActiveAnalysisId(null);
+          onSyncRouteCase?.(created.id, null, true);
           setSyncState({
             status: "synced",
-            message: "Đã lưu phiên vào lịch sử tài khoản",
+            message: "Đã lưu phiên vào lịch sử",
             conversationId: created.id,
           });
           return;
@@ -1715,8 +1646,6 @@ export function FraudDetectionPage({
 
       if (!mountedRef.current || controller.signal.aborted) return;
 
-      // Roll back unpersisted optimistic conversation/analysis pointers so clicking
-      // the drawer never tries to fetch a non-existent or forbidden Firestore doc.
       if (!hadExistingConversation) {
         localSessionReportsRef.current.delete(conversationId);
         setConversations((prev) =>
@@ -1742,15 +1671,15 @@ export function FraudDetectionPage({
       setSyncState({
         status: "error",
         message: isNotFound
-          ? "Chưa lưu được báo cáo vào lịch sử lúc này. Kết quả bên dưới vẫn giữ nguyên."
+          ? "Đã có kết quả. Chưa lưu được vào lịch sử."
           : describeHistoryError(
               lastError,
-              "Chưa đồng bộ được vào lịch sử lúc này. Kết quả bên dưới vẫn giữ nguyên."
+              "Đã có kết quả. Chưa đồng bộ được vào lịch sử."
             ),
         canRetry: true,
       });
     },
-    [runAuthedHistoryCall]
+    [onSyncRouteCase, runAuthedHistoryCall]
   );
 
   const handleRetrySync = () => {
@@ -1783,6 +1712,7 @@ export function FraudDetectionPage({
     syncAbortRef.current?.abort();
     activeConversationIdRef.current = null;
     pendingSyncRef.current = null;
+    lastHandledRouteKeyRef.current = `${currentUid ?? ""}::`;
     setActiveConversationId(null);
     setActiveAnalysis(null);
     setActiveAnalysisId(null);
@@ -1792,6 +1722,7 @@ export function FraudDetectionPage({
     setCheckedItems({});
     setReevalOpen(false);
     setReevalError(null);
+    onSyncRouteCase?.(null, null, false);
   };
 
   const activeConversation = useMemo(
@@ -1809,7 +1740,6 @@ export function FraudDetectionPage({
     return cashflow ? computeCashflowSummary(cashflow) : null;
   }, [session]);
 
-  // File Queue Handlers
   const appendFiles = (incoming: File[]) => {
     if (!incoming.length) return;
     setError(null);
@@ -1830,7 +1760,7 @@ export function FraudDetectionPage({
 
     if (queuedFiles.length + incoming.length > MAX_FRAUD_FILES) {
       setError(
-        `Tối đa ${MAX_FRAUD_FILES} tệp mỗi lần phân tích (hiện đang có ${queuedFiles.length} tệp).`
+        `Tối đa ${MAX_FRAUD_FILES} tệp mỗi lần phân tích (hiện có ${queuedFiles.length} tệp).`
       );
       return;
     }
@@ -1901,14 +1831,16 @@ export function FraudDetectionPage({
     handleClearFiles();
     setContractText("");
     handleDetachConversation();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "auto" });
   };
 
-  const handleCancelAnalyze = () => {
+  const handleStopWaiting = () => {
     abortRef.current?.abort();
     abortRef.current = null;
     setBusy(false);
-    setError("Đã hủy lượt kiểm tra hợp đồng.");
+    setError(
+      "Đã dừng chờ phản hồi trên trình duyệt. Dữ liệu bạn đã nhập vẫn được giữ nguyên."
+    );
   };
 
   const canSubmit = useMemo(() => {
@@ -1917,10 +1849,6 @@ export function FraudDetectionPage({
     return contractText.trim().length > 0;
   }, [busy, reevalBusy, inputMode, queuedFiles.length, contractText]);
 
-  // Main Analysis Submit:
-  // 1. Run ONLY the main Fraud Detection endpoint (NEVER block on history persistence!)
-  // 2. Render full report IMMEDIATELY on screen
-  // 3. STRICTLY AFTER paint (requestAnimationFrame), persist/reconcile history asynchronously
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canSubmit) return;
@@ -1977,7 +1905,6 @@ export function FraudDetectionPage({
         analysisId: persistedAnalysisId,
       } = responseBundle;
 
-      // STEP 1: Render result IMMEDIATELY without waiting on history persistence
       setReport(analyzedReport);
       setReportDocType(resolvedDocType);
       setBusy(false);
@@ -1985,10 +1912,9 @@ export function FraudDetectionPage({
         abortRef.current = null;
       }
 
-      // STEP 2: ONLY AFTER the report is painted, run history persistence / sync asynchronously
       window.requestAnimationFrame(() => {
         reportTopRef.current?.scrollIntoView({
-          behavior: "smooth",
+          behavior: "auto",
           block: "start",
         });
 
@@ -2037,10 +1963,20 @@ export function FraudDetectionPage({
     }
   };
 
+  const reevalFields = useMemo(
+    () => REEVAL_FIELDS_BY_TYPE[reportDocType] ?? [],
+    [reportDocType]
+  );
+
+  const reevalInitialValues = useMemo(
+    () => (report ? buildReevalDraft(reportDocType, report.document) : {}),
+    [report, reportDocType]
+  );
+
   const handleToggleReeval = () => {
     if (!report) return;
     if (!reevalOpen) {
-      setReevalDraft(buildReevalDraft(reportDocType, report.document));
+      setReevalDraft(reevalInitialValues);
       setReevalError(null);
       setReevalOpen(true);
     } else {
@@ -2061,8 +1997,7 @@ export function FraudDetectionPage({
     for (const field of fields) {
       const raw = (reevalDraft[field.path] ?? "").trim();
       if (field.kind === "boolean") {
-        const parsed =
-          raw === "true" ? true : raw === "false" ? false : null;
+        const parsed = raw === "true" ? true : raw === "false" ? false : null;
         updatedDoc = writeNestedValue(updatedDoc, field.path, parsed);
       } else if (field.kind === "number") {
         if (!raw) {
@@ -2146,11 +2081,12 @@ export function FraudDetectionPage({
       });
     } catch (err) {
       if (err instanceof FraudApiError) {
+        setError(null);
         setReevalError(err.message);
       } else if (err instanceof Error) {
         setReevalError(err.message);
       } else {
-        setReevalError("Không thể chấm điểm lại lúc này. Vui lòng thử lại.");
+        setReevalError("Không thể đánh giá lại lúc này. Vui lòng thử lại.");
       }
     } finally {
       setReevalBusy(false);
@@ -2167,8 +2103,8 @@ export function FraudDetectionPage({
   const sortedRules = useMemo(() => {
     if (!report) return [];
     return [...(report.risk.triggered_rules ?? [])].sort((a, b) => {
-      const rankA = SEVERITY_META[a.severity]?.rank ?? 9;
-      const rankB = SEVERITY_META[b.severity]?.rank ?? 9;
+      const rankA = SEVERITY_RANK[a.severity] ?? 9;
+      const rankB = SEVERITY_RANK[b.severity] ?? 9;
       return rankA - rankB;
     });
   }, [report]);
@@ -2190,7 +2126,10 @@ export function FraudDetectionPage({
     if (!report) return [];
     const raw = report.document?.missing_information;
     return Array.isArray(raw)
-      ? raw.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      ? raw.filter(
+          (item): item is string =>
+            typeof item === "string" && item.trim().length > 0
+        )
       : [];
   }, [report]);
 
@@ -2204,70 +2143,148 @@ export function FraudDetectionPage({
     [report, reportDocType]
   );
 
-  const verdictMeta = report
-    ? VERDICT_META[report.risk.verdict] ?? {
-        tone: "medium" as const,
-        badge: report.risk.verdict,
-        headline: "Đã hoàn tất rà soát rủi ro hợp đồng",
-        summary: "Xem chi tiết các quy tắc kích hoạt và mục cần xác minh bên dưới.",
+  const commandCases = useMemo<CommandCaseItem[]>(
+    () =>
+      conversations.map((conv) => ({
+        id: conv.id,
+        label: conv.title,
+        hint: `Hợp đồng · ${formatVietnamDateTime(conv.updated_at)}`,
+        onSelect: () => void openConversation(conv, { syncUrl: true }),
+      })),
+    [conversations, openConversation]
+  );
+
+  const waitingSteps = useMemo<WaitingStep[]>(() => {
+    const steps: WaitingStep[] = [
+      inputMode === "file"
+        ? {
+            id: "fd-read",
+            label: "Đọc và nhận diện nội dung tài liệu",
+            speech:
+              "ScamShield đang tiến hành đọc và nhận diện cấu trúc từng trang hợp đồng bạn tải lên...",
+            afterSeconds: 0,
+          }
+        : {
+            id: "fd-read",
+            label: "Tiếp nhận nội dung hợp đồng",
+            speech:
+              "ScamShield đang tiến hành tiếp nhận và phân tách cấu trúc các điều khoản hợp đồng...",
+            afterSeconds: 0,
+          },
+      {
+        id: "fd-extract",
+        label: "Trích xuất điều khoản và các bên ký kết",
+        speech:
+          "ScamShield đang tiến hành trích xuất tên đối tác, giá trị giao dịch, lãi suất và điều khoản ràng buộc...",
+        afterSeconds: 3,
+      },
+    ];
+
+    if (includeWeb) {
+      steps.push({
+        id: "fd-company",
+        label: "Đối chiếu pháp nhân và cảnh báo công khai",
+        speech:
+          "ScamShield đang tiến hành tra cứu mã số thuế, tình trạng doanh nghiệp và cảnh báo lừa đảo công khai...",
+        afterSeconds: 8,
+      });
+    }
+
+    steps.push(
+      {
+        id: "fd-rules",
+        label: "Chấm điểm rủi ro theo bộ quy tắc",
+        speech:
+          "ScamShield đang tiến hành rà soát các điều khoản bất lợi và chấm điểm rủi ro theo bộ quy tắc...",
+        afterSeconds: includeWeb ? 13 : 8,
+      },
+      {
+        id: "fd-summary",
+        label: "Tổng hợp bằng chứng và danh mục xác minh",
+        speech:
+          "ScamShield đang tiến hành tổng hợp trích đoạn bằng chứng và lập danh mục cần xác minh cho bạn...",
+        afterSeconds: includeWeb ? 19 : 14,
       }
-    : null;
+    );
 
-  const completedChecklistCount = report
-    ? report.verification_checklist.filter((item) => checkedItems[item]).length
-    : 0;
-
-  const selectedTypeMeta = useMemo(
-    () => CONTRACT_TYPES.find((item) => item.id === contractType) ?? CONTRACT_TYPES[0],
-    [contractType]
-  );
-
-  const reevalFields = useMemo(
-    () => REEVAL_FIELDS_BY_TYPE[reportDocType] ?? [],
-    [reportDocType]
-  );
-
-  const sizePct = Math.min(100, (totalBytes / MAX_FRAUD_BYTES) * 100);
+    return steps;
+  }, [includeWeb, inputMode]);
 
   return (
     <WorkspaceShell
       activeNav="contracts"
-      title="Kiểm tra hợp đồng & Phát hiện gian lận"
-      subtitle="Rà soát điều khoản đầu tư, lao động, thuê nhà và đối chiếu thông tin doanh nghiệp trước khi ký"
+      title="Kiểm tra hợp đồng"
+      subtitle="Đọc điều khoản đầu tư, lao động hoặc thuê nhà và đối chiếu thông tin doanh nghiệp trước khi ký."
+      breadcrumbCaseTitle={activeConversation?.title ?? null}
       session={session}
       onNavigate={onNavigate}
       onOpenAuth={onOpenAuth}
       onOpenCashflow={onOpenCashflow}
       onLogout={onLogout}
+      loadedCasesForSearch={commandCases}
       topbarActions={
-        report ? (
-          <div className="re-topbar-tools">
-            <button
-              type="button"
-              className="dash-home-link"
-              onClick={() => window.print()}
-              title="In hoặc lưu báo cáo PDF"
-            >
-              <Printer size={16} weight="bold" aria-hidden="true" />
-              <span>In báo cáo</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm dash-new-check-btn"
-              onClick={handleResetAll}
-            >
-              <FileMagnifyingGlass
-                size={16}
-                weight="bold"
-                aria-hidden="true"
-              />
-              <span>Kiểm tra hợp đồng khác</span>
-            </button>
-          </div>
-        ) : undefined
+        <>
+          <button
+            type="button"
+            className="ws-btn ws-btn-ghost ws-btn-sm"
+            onClick={() => setHistoryDrawerOpen(true)}
+          >
+            <ClockCounterClockwise size={16} weight="regular" aria-hidden="true" />
+            <span>
+              Lịch sử
+              {session && conversations.length > 0
+                ? ` (${conversations.length})`
+                : ""}
+            </span>
+          </button>
+          {report && (
+            <>
+              <button
+                type="button"
+                className="ws-btn ws-btn-secondary ws-btn-sm"
+                onClick={() => window.print()}
+              >
+                <Printer size={15} weight="regular" aria-hidden="true" />
+                <span>In báo cáo</span>
+              </button>
+              <button
+                type="button"
+                className="ws-btn ws-btn-primary ws-btn-sm"
+                onClick={handleResetAll}
+              >
+                <FileMagnifyingGlass size={15} weight="bold" aria-hidden="true" />
+                <span>Kiểm tra hợp đồng khác</span>
+              </button>
+            </>
+          )}
+        </>
       }
     >
-      {/* Non-blocking Firebase Conversation Context & Sync Bar */}
+      {/* Guest opening a deep-link case URL */}
+      {!session && routeConversationId && (
+        <div className="ws-callout is-accent" style={{ marginBottom: "16px" }}>
+          <WarningCircle size={19} weight="fill" aria-hidden="true" />
+          <div className="ws-callout-body">
+            <strong>Hồ sơ này yêu cầu đăng nhập để mở lại.</strong>
+            <span>
+              Đăng nhập bằng tài khoản sở hữu hồ sơ để tải đúng phiên bản báo cáo
+              từ đường dẫn hiện tại.
+            </span>
+            <div className="ws-callout-actions">
+              <button
+                type="button"
+                className="ws-btn ws-btn-primary ws-btn-sm"
+                onClick={() => onOpenAuth("login")}
+              >
+                <SignIn size={15} weight="regular" aria-hidden="true" />
+                <span>Đăng nhập để mở hồ sơ</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Flat Context & Sync Strip */}
       <FraudConversationPanel
         session={session}
         conversationsCount={conversations.length}
@@ -2281,9 +2298,10 @@ export function FraudDetectionPage({
         onOpenAuth={onOpenAuth}
         onDetachConversation={handleDetachConversation}
         onSelectAnalysisId={(analysisId) => {
-          if (activeConversation) {
-            void loadSavedAnalysis(activeConversation.id, analysisId, {
+          if (activeConversationId) {
+            void loadSavedAnalysis(activeConversationId, analysisId, {
               scrollToReport: true,
+              syncUrl: true,
             });
           }
         }}
@@ -2291,7 +2309,7 @@ export function FraudDetectionPage({
         onDismissSync={() => setSyncState({ status: "idle" })}
       />
 
-      {/* Slide-over Firebase History Drawer */}
+      {/* Slide-over History Drawer */}
       <FraudHistoryDrawer
         open={historyDrawerOpen}
         session={session}
@@ -2308,1338 +2326,110 @@ export function FraudDetectionPage({
         onLoadMore={() => void handleLoadMoreConversations()}
         onCreateConversation={handleCreateConversation}
         onSelectConversation={(conv) =>
-          void openConversation(conv, { closeDrawer: true })
+          void openConversation(conv, { closeDrawer: true, syncUrl: true })
         }
       />
 
-      {/* Adaptive Intake Workbench: Collapses into Compact Source Bar when report is ready */}
+      {/* Intake Workbench or Compact Source Bar */}
       {report && !intakeExpanded ? (
-        <div className="re-source-bar" aria-label="Tóm tắt nguồn hợp đồng đang xem">
-          <div className="re-source-bar-left">
-            <span className="re-source-bar-icon" aria-hidden="true">
-              <FileMagnifyingGlass size={18} weight="duotone" />
+        <div className="wa-source-bar" aria-label="Tóm tắt nguồn hợp đồng">
+          <div className="wa-source-bar-copy">
+            <strong>{DOC_TYPE_LABELS[reportDocType] ?? reportDocType}</strong>
+            <span>
+              {typeof report.file_count === "number"
+                ? `${report.file_count} tệp đã kiểm tra`
+                : inputMode === "text" && contractText.trim().length > 0
+                  ? `${contractText.trim().length.toLocaleString("vi-VN")} ký tự văn bản`
+                  : "Đang xem báo cáo đã lưu"}
             </span>
-            <div className="re-source-bar-copy">
-              <strong>
-                {DOC_TYPE_LABELS[reportDocType] ?? reportDocType}
-              </strong>
-              <span>
-                {typeof report.file_count === "number"
-                  ? `${report.file_count} tệp đã phân tích`
-                  : inputMode === "text" && contractText.trim().length > 0
-                    ? `${contractText.trim().length.toLocaleString("vi-VN")} ký tự văn bản đã phân tích`
-                    : "Đang xem báo cáo phân tích hợp đồng"}
-              </span>
-            </div>
           </div>
-          <div className="re-source-bar-actions">
-            <button
-              type="button"
-              className="re-context-btn"
-              onClick={() => setIntakeExpanded(true)}
-            >
-              <span>Mở lại khung nhập liệu</span>
-              <CaretDown size={14} weight="bold" aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            className="ws-btn ws-btn-secondary ws-btn-sm"
+            onClick={() => setIntakeExpanded(true)}
+          >
+            <span>Mở lại khung nhập liệu</span>
+            <CaretDown size={14} weight="bold" aria-hidden="true" />
+          </button>
         </div>
       ) : (
-        <section
-          className="re-intake-workbench"
-          aria-labelledby="fd-intake-heading"
-        >
-          <form
-            className="re-upload-card"
-            onSubmit={handleSubmit}
-            noValidate
-          >
-            <div className="re-card-header">
-              <div className="re-card-title-group">
-                <h2 id="fd-intake-heading" className="re-card-title">
-                  Tải hồ sơ hoặc dán nội dung hợp đồng cần rà soát
-                </h2>
-                <p className="re-card-lead">
-                  Chọn đúng loại hợp đồng để hệ thống áp dụng bộ quy tắc pháp lý và kiểm chứng đối tác phù hợp.
-                </p>
-              </div>
-              <div className="re-source-bar-actions">
-                <span className="dash-panel-tag">
-                  {inputMode === "file"
-                    ? `Tối đa ${MAX_FRAUD_FILES} tệp (${MAX_FRAUD_PAGES} trang)`
-                    : "Dán văn bản trực tiếp"}
-                </span>
-                {report && (
-                  <button
-                    type="button"
-                    className="re-context-btn"
-                    onClick={() => setIntakeExpanded(false)}
-                  >
-                    <span>Thu gọn</span>
-                    <CaretUp size={14} weight="bold" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Contract Type Selector */}
-            <div className="fd-type-section">
-              <span className="fd-field-label">Chọn loại hợp đồng</span>
-              <div className="fd-type-grid" role="radiogroup" aria-label="Loại hợp đồng">
-                {CONTRACT_TYPES.map((item) => {
-                  const Icon = item.icon;
-                  const isSelected = contractType === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      className={`fd-type-card ${isSelected ? "is-selected" : ""}`}
-                      disabled={busy}
-                      onClick={() => {
-                        setContractType(item.id);
-                        setError(null);
-                      }}
-                    >
-                      <span className="fd-type-icon" aria-hidden="true">
-                        <Icon size={18} weight="duotone" />
-                      </span>
-                      <div className="fd-type-copy">
-                        <h3 className="fd-type-title">{item.shortLabel}</h3>
-                        <p className="fd-type-desc">{item.description}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Integrated 3-Column Criteria Strip for Selected Contract Type */}
-            <div
-              className="re-scope-strip"
-              aria-label={`Trọng tâm kiểm tra cho ${selectedTypeMeta.label}`}
-            >
-              {selectedTypeMeta.highlights.map((item) => (
-                <div key={item} className="re-scope-item">
-                  <p>{item}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* 2-Tab Input Mode Switcher */}
-            <div className="fd-type-section">
-              <span className="fd-field-label">Cung cấp nội dung hợp đồng</span>
-              <div
-                className="fd-mode-tabs"
-                role="tablist"
-                aria-label="Chọn cách gửi hợp đồng"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={inputMode === "file"}
-                  className={`fd-mode-tab ${inputMode === "file" ? "is-active" : ""}`}
-                  disabled={busy}
-                  onClick={() => {
-                    setInputMode("file");
-                    setError(null);
-                  }}
-                >
-                  <CloudArrowUp size={17} weight="bold" aria-hidden="true" />
-                  <span>Tải tệp / ảnh</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={inputMode === "text"}
-                  className={`fd-mode-tab ${inputMode === "text" ? "is-active" : ""}`}
-                  disabled={busy}
-                  onClick={() => {
-                    setInputMode("text");
-                    setError(null);
-                  }}
-                >
-                  <FileText size={17} weight="bold" aria-hidden="true" />
-                  <span>Dán văn bản</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Mode 1: File Upload */}
-            {inputMode === "file" && (
-              <>
-                <div
-                  className={`re-dropzone fd-dropzone ${isDragging ? "is-dragging" : ""} ${
-                    busy ? "is-disabled" : ""
-                  }`}
-                  onDragOver={handleDragOver}
-                  onDragLeave={handleDragLeave}
-                  onDrop={handleDrop}
-                  onClick={() => {
-                    if (!busy) fileInputRef.current?.click();
-                  }}
-                  role="button"
-                  tabIndex={busy ? -1 : 0}
-                  onKeyDown={(e) => {
-                    if (!busy && (e.key === "Enter" || e.key === " ")) {
-                      e.preventDefault();
-                      fileInputRef.current?.click();
-                    }
-                  }}
-                  aria-label="Kéo thả hoặc nhấn để chọn tệp hợp đồng"
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    className="re-sr-input"
-                    accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"
-                    multiple
-                    disabled={busy}
-                    onChange={handleFileInputChange}
-                  />
-                  <span className="re-dropzone-icon" aria-hidden="true">
-                    <CloudArrowUp size={26} weight="duotone" />
-                  </span>
-                  <div className="re-dropzone-copy">
-                    <strong>
-                      Kéo thả tệp hợp đồng vào đây hoặc nhấn để chọn từ thiết bị
-                    </strong>
-                    <span>
-                      Hỗ trợ PDF, Word (.docx), ảnh PNG/JPG. Tối đa{" "}
-                      {MAX_FRAUD_FILES} tệp ({MAX_FRAUD_PAGES} trang), không quá
-                      20 MB.
-                    </span>
-                  </div>
-                </div>
-
-                {queuedFiles.length > 0 && (
-                  <>
-                    <div className="re-quota-bar" aria-label="Hạn mức tệp tải lên">
-                      <div className="re-quota-row">
-                        <span>
-                          Đã chọn{" "}
-                          <strong>
-                            {queuedFiles.length}/{MAX_FRAUD_FILES} tệp
-                          </strong>
-                        </span>
-                        <span>
-                          Dung lượng:{" "}
-                          <strong>{formatFileSize(totalBytes)}</strong> / 20 MB
-                        </span>
-                      </div>
-                      <div className="re-quota-track" aria-hidden="true">
-                        <div
-                          className={`re-quota-fill ${sizePct > 85 ? "is-near-limit" : ""}`}
-                          style={{ width: `${sizePct}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="re-queue-wrap">
-                      <div className="re-queue-head">
-                        <span>
-                          Danh sách tệp theo thứ tự trang ({queuedFiles.length})
-                        </span>
-                        <button
-                          type="button"
-                          className="re-text-danger-btn"
-                          onClick={handleClearFiles}
-                          disabled={busy}
-                        >
-                          <Trash size={14} weight="bold" aria-hidden="true" />
-                          <span>Xóa tất cả</span>
-                        </button>
-                      </div>
-
-                      <ol className="re-file-queue">
-                        {queuedFiles.map((item, idx) => {
-                          const ext = getFileExtension(item.file.name);
-                          const isPdf =
-                            item.file.type === "application/pdf" || ext === ".pdf";
-                          const isDocx = ext === ".docx";
-                          const isImg = Boolean(item.previewUrl);
-
-                          return (
-                            <li key={item.id} className="re-file-row">
-                              <span className="re-file-order">
-                                {idx + 1}.
-                              </span>
-                              <div className="re-file-thumb" aria-hidden="true">
-                                {item.previewUrl ? (
-                                  <img
-                                    src={item.previewUrl}
-                                    alt={`Xem trước ${item.file.name}`}
-                                  />
-                                ) : isPdf ? (
-                                  <FilePdf size={22} weight="duotone" />
-                                ) : isDocx ? (
-                                  <FileDoc size={22} weight="duotone" />
-                                ) : isImg ? (
-                                  <FileImage size={22} weight="duotone" />
-                                ) : (
-                                  <FileText size={22} weight="duotone" />
-                                )}
-                              </div>
-                              <div className="re-file-meta">
-                                <strong title={item.file.name}>
-                                  {item.file.name}
-                                </strong>
-                                <span>
-                                  {ext ? ext.slice(1).toUpperCase() : "FILE"} (
-                                  {formatFileSize(item.file.size)})
-                                </span>
-                              </div>
-                              <div className="re-file-actions">
-                                <button
-                                  type="button"
-                                  className="re-icon-btn"
-                                  aria-label={`Đưa ${item.file.name} lên trước`}
-                                  disabled={busy || idx === 0}
-                                  onClick={() => handleMoveFile(idx, -1)}
-                                >
-                                  <ArrowUp size={15} weight="bold" />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="re-icon-btn"
-                                  aria-label={`Đưa ${item.file.name} xuống sau`}
-                                  disabled={busy || idx === queuedFiles.length - 1}
-                                  onClick={() => handleMoveFile(idx, 1)}
-                                >
-                                  <ArrowDown size={15} weight="bold" />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="re-icon-btn is-danger"
-                                  aria-label={`Xóa ${item.file.name}`}
-                                  disabled={busy}
-                                  onClick={() => handleRemoveFile(item.id)}
-                                >
-                                  <X size={15} weight="bold" />
-                                </button>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ol>
-                    </div>
-                  </>
-                )}
-              </>
-            )}
-
-            {/* Mode 2: Contract Text Paste */}
-            {inputMode === "text" && (
-              <div className="fd-editor-block">
-                <div className="fd-editor-toolbar">
-                  <label htmlFor="fd-contract-text" className="fd-field-label">
-                    Nội dung {selectedTypeMeta.label.toLowerCase()}
-                  </label>
-                  <div className="fd-editor-tools">
-                    <button
-                      type="button"
-                      className="fd-sample-btn"
-                      disabled={busy}
-                      onClick={() => {
-                        setContractText(SAMPLE_CONTRACT_TEXTS[contractType]);
-                        setError(null);
-                      }}
-                    >
-                      <Sparkle size={14} weight="fill" aria-hidden="true" />
-                      <span>Thử với hợp đồng mẫu</span>
-                    </button>
-                    {contractText && (
-                      <button
-                        type="button"
-                        className="re-text-danger-btn"
-                        disabled={busy}
-                        onClick={() => setContractText("")}
-                      >
-                        <Trash size={14} weight="bold" aria-hidden="true" />
-                        <span>Xóa nội dung</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <textarea
-                  id="fd-contract-text"
-                  className="fd-textarea"
-                  placeholder="Dán nội dung hợp đồng, tin nhắn cam kết lợi nhuận, điều khoản đặt cọc hoặc thử việc vào đây..."
-                  value={contractText}
-                  maxLength={MAX_FRAUD_TEXT_LENGTH}
-                  disabled={busy}
-                  onChange={(e) => {
-                    setContractText(e.target.value);
-                    setError(null);
-                  }}
-                />
-
-                <div className="fd-editor-meta">
-                  <span>
-                    Hỗ trợ tối đa {MAX_FRAUD_TEXT_LENGTH.toLocaleString("vi-VN")}{" "}
-                    ký tự
-                  </span>
-                  <span>
-                    <strong>{contractText.trim().length.toLocaleString("vi-VN")}</strong>{" "}
-                    ký tự
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Company Verification Option */}
-            <div className="re-options-box">
-              <label className="re-checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={includeWeb}
-                  disabled={busy}
-                  onChange={(e) => setIncludeWeb(e.target.checked)}
-                />
-                <span className="re-checkbox-copy">
-                  <strong>
-                    Tự động xác minh doanh nghiệp &amp; cảnh báo lừa đảo công khai
-                  </strong>
-                  <small>
-                    Đối chiếu tên công ty, mã số thuế và các phản ánh lừa đảo liên
-                    quan đến bên ký hợp đồng.
-                  </small>
-                </span>
-              </label>
-
-              <p className="re-privacy-note">
-                <Info size={16} weight="fill" aria-hidden="true" />
-                <span>
-                  Tệp hợp đồng chỉ được xử lý tạm thời để phân tích và xóa ngay
-                  sau khi trả báo cáo.
-                </span>
-              </p>
-            </div>
-
-            {/* Error alert */}
-            {error && (
-              <div className="re-error-banner" role="alert">
-                <WarningCircle size={18} weight="fill" aria-hidden="true" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {/* Submit bar */}
-            <div className="re-submit-row">
-              <div className="re-submit-group">
-                <button
-                  type="submit"
-                  className="btn btn-primary re-submit-btn"
-                  disabled={!canSubmit}
-                >
-                  <PaperPlaneTilt size={18} weight="bold" aria-hidden="true" />
-                  <span>
-                    {busy
-                      ? "Đang kiểm tra hợp đồng..."
-                      : "Kiểm tra rủi ro hợp đồng"}
-                  </span>
-                </button>
-
-                {busy && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary re-cancel-btn"
-                    onClick={handleCancelAnalyze}
-                  >
-                    <X size={16} weight="bold" aria-hidden="true" />
-                    <span>Hủy lượt kiểm tra</span>
-                  </button>
-                )}
-              </div>
-
-              <p className="re-caution-inline">
-                <ShieldCheck size={16} weight="duotone" aria-hidden="true" />
-                <span>
-                  Hỗ trợ nhận diện sớm rủi ro, không thay thế tư vấn pháp lý độc lập.
-                </span>
-              </p>
-            </div>
-          </form>
-
-          {/* Light Editorial Stepper + Report Skeleton Shimmer while Processing */}
-          {busy && (
-            <div className="re-progress-shell" role="status" aria-live="polite">
-              <div className="re-progress-box">
-                <div className="re-progress-head">
-                  <span>Đang rà soát điều khoản và đối chiếu dữ kiện</span>
-                  <span className="re-progress-pulse">
-                    <span className="re-spinner-tiny" aria-hidden="true" />
-                    <span>
-                      Bước {Math.min(progressStep + 1, activeProgressSteps.length)}/
-                      {activeProgressSteps.length}
-                    </span>
-                  </span>
-                </div>
-                <ol className="re-progress-steps">
-                  {activeProgressSteps.map((label, idx) => {
-                    const done = idx < progressStep;
-                    const active = idx === progressStep;
-                    return (
-                      <li
-                        key={label}
-                        className={done ? "is-done" : active ? "is-active" : ""}
-                      >
-                        <span className="re-progress-indicator" aria-hidden="true">
-                          {done ? "✓" : idx + 1}
-                        </span>
-                        <p>{label}</p>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-
-              <div className="re-skeleton-report" aria-hidden="true">
-                <div className="re-skeleton-banner" />
-                <div className="re-skeleton-cols">
-                  <div className="re-skeleton-panel" />
-                  <div className="re-skeleton-panel" />
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
+        <FraudIntakeForm
+          contractTypes={CONTRACT_TYPES}
+          contractType={contractType}
+          onChangeContractType={setContractType}
+          inputMode={inputMode}
+          onChangeInputMode={setInputMode}
+          queuedFiles={queuedFiles}
+          totalBytes={totalBytes}
+          isDragging={isDragging}
+          fileInputRef={fileInputRef}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          onFileInputChange={handleFileInputChange}
+          onMoveFile={handleMoveFile}
+          onRemoveFile={handleRemoveFile}
+          onClearFiles={handleClearFiles}
+          contractText={contractText}
+          onChangeContractText={setContractText}
+          onFillSampleText={() => {
+            setContractText(SAMPLE_CONTRACT_TEXTS[contractType]);
+            setError(null);
+          }}
+          includeWeb={includeWeb}
+          onChangeIncludeWeb={setIncludeWeb}
+          busy={busy}
+          canSubmit={canSubmit}
+          error={error}
+          hasReport={Boolean(report)}
+          onCollapseIntake={() => setIntakeExpanded(false)}
+          onSubmit={handleSubmit}
+        />
       )}
 
-      {/* ==================== ANALYSIS REPORT ==================== */}
-      {report && verdictMeta && (
+      {/* Analysis Progress Pop-up with Mascot Dialogue */}
+      <WorkspaceWaitingPanel
+        open={busy}
+        title="Đang phân tích hợp đồng"
+        steps={waitingSteps}
+        onStopWaiting={handleStopWaiting}
+      />
+
+      {/* Structured Report & Evidence Workbench */}
+      {report && !busy && (
         <div
           ref={reportTopRef}
-          className="re-report-shell"
-          aria-label="Báo cáo phân tích gian lận"
+          className="wa-report-anchor"
+          style={{ marginTop: intakeExpanded ? "24px" : "0" }}
         >
-          {/* 1. Executive Risk Summary Banner */}
-          <section
-            id="fd-sec-overview"
-            className={`re-hero-verdict is-${verdictMeta.tone}`}
-            aria-labelledby="fd-verdict-heading"
-          >
-            <div className="re-verdict-top">
-              <div className="re-verdict-copy">
-                <div className="re-verdict-pills">
-                  <span className={`re-verdict-pill is-${verdictMeta.tone}`}>
-                    {verdictMeta.tone === "safe" ? (
-                      <CheckCircle size={15} weight="fill" aria-hidden="true" />
-                    ) : verdictMeta.tone === "medium" ? (
-                      <ShieldWarning size={15} weight="fill" aria-hidden="true" />
-                    ) : (
-                      <WarningOctagon size={15} weight="fill" aria-hidden="true" />
-                    )}
-                    <span>{verdictMeta.badge}</span>
-                  </span>
-                  <span className="re-doc-pill">
-                    <FileText size={14} weight="bold" aria-hidden="true" />
-                    <span>
-                      {DOC_TYPE_LABELS[reportDocType] ?? reportDocType}
-                    </span>
-                  </span>
-                  {typeof report.file_count === "number" && (
-                    <span className="re-doc-pill">
-                      <span>{report.file_count} tệp đã phân tích</span>
-                    </span>
-                  )}
-                </div>
-
-                <h2 id="fd-verdict-heading" className="re-verdict-title">
-                  {verdictMeta.headline}
-                </h2>
-                <p className="re-verdict-summary">{verdictMeta.summary}</p>
-
-                {reevalFields.length > 0 && (
-                  <div className="fd-hero-actions">
-                    <button
-                      type="button"
-                      className={`fd-hero-action-btn ${reevalOpen ? "is-active" : ""}`}
-                      onClick={handleToggleReeval}
-                    >
-                      <SlidersHorizontal
-                        size={15}
-                        weight="bold"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {reevalOpen
-                          ? "Đóng chỉnh sửa thông tin"
-                          : "Chỉnh thông tin & chấm điểm lại"}
-                      </span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div
-                className={`re-score-box is-${verdictMeta.tone}`}
-                aria-label={`Điểm rủi ro ${Math.round(report.risk.risk_score)} trên 100`}
-              >
-                <span className="re-score-label">Điểm rủi ro tổng hợp</span>
-                <div className="re-score-value">
-                  <strong>{Math.round(report.risk.risk_score)}</strong>
-                  <span>/ 100</span>
-                </div>
-                <div className="re-score-line" aria-hidden="true">
-                  <div
-                    className={`re-score-line-fill is-${verdictMeta.tone}`}
-                    style={{
-                      width: `${Math.min(100, Math.max(4, report.risk.risk_score))}%`,
-                    }}
-                  />
-                </div>
-                <div className="re-score-scale" aria-hidden="true">
-                  <span>0 (An toàn)</span>
-                  <span>100 (Nghiêm trọng)</span>
-                </div>
-              </div>
-            </div>
-
-            <dl className="re-kpi-strip">
-              <div className="re-kpi-item">
-                <dt>Cảnh báo điều khoản</dt>
-                <dd
-                  className={
-                    sortedRules.length > 0 ? "is-warn" : "is-positive"
-                  }
-                >
-                  {sortedRules.length} cảnh báo
-                </dd>
-                <span className="re-kpi-note">
-                  {
-                    sortedRules.filter(
-                      (r) => r.severity === "high" || r.severity === "critical"
-                    ).length
-                  }{" "}
-                  mức cao / nghiêm trọng
-                </span>
-              </div>
-
-              <div className="re-kpi-item">
-                <dt>Điểm bất thường khác</dt>
-                <dd>{llmFindings.length} mục</dd>
-                <span className="re-kpi-note">
-                  Trích dẫn câu chữ nguyên văn
-                </span>
-              </div>
-
-              <div className="re-kpi-item">
-                <dt>Xác minh pháp nhân</dt>
-                <dd
-                  className={
-                    companyVerification?.exists_status === "active"
-                      ? "is-positive"
-                      : companyVerification?.exists_status === "inactive" ||
-                          companyVerification?.exists_status === "not_found" ||
-                          companyVerification?.exists_status === "mismatch"
-                        ? "is-warn"
-                        : ""
-                  }
-                >
-                  {companyVerification
-                    ? (
-                        COMPANY_EXISTS_META[
-                          companyVerification.exists_status ?? "unknown"
-                        ] ?? COMPANY_EXISTS_META.unknown
-                      ).label
-                    : "Chưa bật tra cứu"}
-                </dd>
-                <span className="re-kpi-note">
-                  {companyVerification?.sources?.length
-                    ? `${companyVerification.sources.length} nguồn công khai`
-                    : "Đối chiếu doanh nghiệp"}
-                </span>
-              </div>
-
-              <div className="re-kpi-item">
-                <dt>Mục cần xác minh</dt>
-                <dd>
-                  {completedChecklistCount}/{report.verification_checklist.length}
-                </dd>
-                <span className="re-kpi-note">
-                  {missingInfoList.length} thông tin còn thiếu
-                </span>
-              </div>
-            </dl>
-          </section>
-
-          {/* Inline Human-Friendly Re-Evaluation Form (powered by /api/fraud/evaluate) */}
-          {reevalOpen && reevalFields.length > 0 && (
-            <section
-              className="fd-reeval-panel"
-              aria-labelledby="fd-reeval-heading"
-            >
-              <div className="dash-panel-head">
-                <div className="dash-panel-title-wrap">
-                  <SlidersHorizontal
-                    size={18}
-                    weight="bold"
-                    className="dash-panel-icon"
-                    aria-hidden="true"
-                  />
-                  <h2 id="fd-reeval-heading" className="dash-panel-title">
-                    Chỉnh sửa thông tin trích xuất để chấm điểm lại
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  className="re-icon-btn"
-                  aria-label="Đóng bảng chỉnh sửa"
-                  onClick={() => setReevalOpen(false)}
-                >
-                  <X size={16} weight="bold" />
-                </button>
-              </div>
-
-              <form className="fd-reeval-body" onSubmit={handleReevaluateSubmit}>
-                <p className="fd-reeval-intro">
-                  Nếu bản chụp hợp đồng bị đọc nhầm số liệu hoặc bạn muốn thử
-                  điều chỉnh các điều khoản sau khi thương lượng với đối tác, hãy
-                  cập nhật bên dưới để tính lại mức rủi ro ngay.
-                </p>
-
-                <div className="fd-reeval-grid">
-                  {reevalFields.map((field) => {
-                    const inputId = `fd-reeval-${field.path.replace(/\./g, "-")}`;
-                    const value = reevalDraft[field.path] ?? "";
-                    return (
-                      <div key={field.path} className="fd-reeval-field">
-                        <label htmlFor={inputId}>{field.label}</label>
-                        {field.kind === "boolean" ? (
-                          <select
-                            id={inputId}
-                            className="fd-reeval-select"
-                            value={value}
-                            disabled={reevalBusy}
-                            onChange={(e) =>
-                              setReevalDraft((prev) => ({
-                                ...prev,
-                                [field.path]: e.target.value,
-                              }))
-                            }
-                          >
-                            <option value="">Chưa thể hiện</option>
-                            <option value="true">Có</option>
-                            <option value="false">Không</option>
-                          </select>
-                        ) : (
-                          <input
-                            id={inputId}
-                            type={field.kind === "number" ? "text" : "text"}
-                            inputMode={field.kind === "number" ? "decimal" : "text"}
-                            className="fd-reeval-input"
-                            placeholder={field.placeholder}
-                            value={value}
-                            disabled={reevalBusy}
-                            onChange={(e) =>
-                              setReevalDraft((prev) => ({
-                                ...prev,
-                                [field.path]: e.target.value,
-                              }))
-                            }
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {reevalError && (
-                  <div className="re-error-banner" role="alert">
-                    <WarningCircle size={18} weight="fill" aria-hidden="true" />
-                    <span>{reevalError}</span>
-                  </div>
-                )}
-
-                <div className="fd-reeval-actions">
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={reevalBusy}
-                    onClick={() => setReevalOpen(false)}
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-sm"
-                    disabled={reevalBusy}
-                  >
-                    {reevalBusy ? "Đang tính lại điểm..." : "Chấm điểm lại ngay"}
-                  </button>
-                </div>
-              </form>
-            </section>
-          )}
-
-          {/* Cashflow Cross-check Banner */}
-          {commitment && (
-            <section className="dash-panel" aria-labelledby="fd-cashflow-title">
-              <div className="dash-panel-head">
-                <div className="dash-panel-title-wrap">
-                  <Wallet
-                    size={19}
-                    weight="bold"
-                    className="dash-panel-icon"
-                    aria-hidden="true"
-                  />
-                  <h2 id="fd-cashflow-title" className="dash-panel-title">
-                    Đối chiếu dòng tiền cá nhân với {commitment.label.toLowerCase()}
-                  </h2>
-                </div>
-                <span className="dash-panel-tag">
-                  {formatVnd(commitment.amountVnd)}
-                </span>
-              </div>
-
-              <div className="re-panel-body">
-                {cashflowSummary ? (
-                  <div className="fd-cashflow-grid">
-                    <div className="fd-cashflow-metric">
-                      <span>{commitment.label}</span>
-                      <strong>{formatVnd(commitment.amountVnd)}</strong>
-                    </div>
-                    <div className="fd-cashflow-metric">
-                      <span>Hạn mức xuống tiền gợi ý</span>
-                      <strong>
-                        {formatVnd(cashflowSummary.suggestedMaxInvestment)}
-                      </strong>
-                    </div>
-                    <div className="fd-cashflow-metric">
-                      <span>Trạng thái sức chịu tải</span>
-                      <strong
-                        className={
-                          commitment.amountVnd >
-                          cashflowSummary.suggestedMaxInvestment
-                            ? "is-warn"
-                            : "is-positive"
-                        }
-                      >
-                        {commitment.amountVnd >
-                        cashflowSummary.suggestedMaxInvestment
-                          ? "Vượt hạn mức an toàn gợi ý"
-                          : "Nằm trong hạn mức an toàn"}
-                      </strong>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="fd-cashflow-cta">
-                    <p>
-                      {session
-                        ? "Thiết lập hồ sơ dòng tiền cá nhân để kiểm tra xem khoản cam kết này có ảnh hưởng đến quỹ dự phòng 6 tháng của bạn không."
-                        : "Đăng nhập để đối chiếu khoản tiền trong hợp đồng với thanh khoản và quỹ dự phòng cá nhân."}
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() =>
-                        session ? onOpenCashflow() : onOpenAuth("login")
-                      }
-                    >
-                      {session ? "Thiết lập dòng tiền" : "Đăng nhập ngay"}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </section>
-          )}
-
-          {/* Quick Anchor Navigation */}
-          <nav className="re-anchor-bar" aria-label="Điều hướng nhanh trong báo cáo">
-            <a href="#fd-sec-risks" className="re-anchor-link">
-              Cảnh báo rủi ro ({sortedRules.length + llmFindings.length})
-            </a>
-            <a href="#fd-sec-extracted" className="re-anchor-link">
-              Dữ kiện hợp đồng
-            </a>
-            {companyVerification && (
-              <a href="#fd-sec-company" className="re-anchor-link">
-                Xác minh pháp nhân
-              </a>
-            )}
-            <a href="#fd-sec-checklist" className="re-anchor-link">
-              Checklist xác minh ({completedChecklistCount}/{report.verification_checklist.length})
-            </a>
-          </nav>
-
-          {/* Main 2-Column Report Grid (matching /real-estate layout) */}
-          <div className="re-report-grid">
-            {/* LEFT COLUMN: Rules, AI Findings, Extracted Fields */}
-            <div className="re-report-main">
-              <section
-                id="fd-sec-risks"
-                className="dash-panel"
-                aria-labelledby="fd-risks-title"
-              >
-                <div className="dash-panel-head">
-                  <div className="dash-panel-title-wrap">
-                    <ShieldWarning
-                      size={19}
-                      weight="bold"
-                      className="dash-panel-icon"
-                      aria-hidden="true"
-                    />
-                    <h2 id="fd-risks-title" className="dash-panel-title">
-                      Cảnh báo rủi ro &amp; Dấu hiệu cần lưu ý
-                    </h2>
-                  </div>
-                  <span className="dash-panel-tag">
-                    {sortedRules.length + llmFindings.length} cảnh báo
-                  </span>
-                </div>
-
-                <div className="re-panel-body">
-                  {/* Core Risk Alerts */}
-                  <div className="re-subblock">
-                    <h3 className="re-subblock-title">
-                      <Scales size={16} weight="bold" aria-hidden="true" />
-                      <span>Cảnh báo từ điều khoản hợp đồng</span>
-                    </h3>
-
-                    {sortedRules.length === 0 ? (
-                      <div className="re-empty-safe">
-                        <CheckCircle size={20} weight="fill" aria-hidden="true" />
-                        <p>
-                          Chưa phát hiện dấu hiệu rủi ro nghiêm trọng trong các
-                          điều khoản chính của hợp đồng.
-                        </p>
-                      </div>
-                    ) : (
-                      <ul className="re-rule-list">
-                        {sortedRules.map((rule) => {
-                          const sev = SEVERITY_META[
-                            rule.severity.toLowerCase()
-                          ] ?? {
-                            label: rule.severity,
-                            tone: "medium" as const,
-                            rank: 2,
-                          };
-                          return (
-                            <li
-                              key={`${rule.rule_id}-${rule.title}`}
-                              className={`re-rule-card is-${sev.tone}`}
-                            >
-                              <div className="re-rule-top">
-                                <h4 className="re-rule-title">{rule.title}</h4>
-                                <span className={`re-sev-badge is-${sev.tone}`}>
-                                  {sev.label}
-                                </span>
-                              </div>
-                              <p className="re-rule-detail">{rule.detail}</p>
-                              {rule.evidence_fields &&
-                                rule.evidence_fields.length > 0 && (
-                                  <div className="re-chip-row">
-                                    {rule.evidence_fields.map((field) => (
-                                      <span key={field} className="re-field-chip">
-                                        {formatMissingFieldLabel(field)}
-                                      </span>
-                                    ))}
-                                  </div>
-                                )}
-                              {rule.verification_item && (
-                                <p className="re-rule-action">
-                                  <strong>Khuyến nghị:</strong>{" "}
-                                  {rule.verification_item}
-                                </p>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-
-                  {/* Additional Clause Findings */}
-                  <div className="re-subblock">
-                    <h3 className="re-subblock-title">
-                      <Sparkle size={16} weight="bold" aria-hidden="true" />
-                      <span>Điều khoản bất thường trích dẫn từ văn bản</span>
-                    </h3>
-
-                    {llmFindings.length === 0 ? (
-                      <p className="re-muted-note">
-                        Không ghi nhận thêm câu chữ bất thường nào ngoài danh
-                        sách cảnh báo ở trên.
-                      </p>
-                    ) : (
-                      <ul className="re-finding-list">
-                        {llmFindings.map((finding, idx) => {
-                          const sev = SEVERITY_META[
-                            finding.severity.toLowerCase()
-                          ] ?? {
-                            label: finding.severity,
-                            tone: "medium" as const,
-                            rank: 2,
-                          };
-                          const quote = finding.evidence_text ?? finding.evidence;
-                          return (
-                            <li
-                              key={`${finding.category ?? "finding"}-${idx}`}
-                              className={`re-finding-card is-${sev.tone}`}
-                            >
-                              <div className="re-finding-head">
-                                <div className="re-finding-meta-left">
-                                  <strong>
-                                    {finding.category || "Phát hiện điều khoản"}
-                                  </strong>
-                                  {finding.source_page !== null &&
-                                    finding.source_page !== undefined && (
-                                      <span className="re-page-tag">
-                                        Trang {finding.source_page}
-                                      </span>
-                                    )}
-                                  {finding.counted_in_score === false && (
-                                    <span className="re-dedup-tag">
-                                      Đã gộp điểm quy tắc
-                                    </span>
-                                  )}
-                                </div>
-                                <span className={`re-sev-badge is-${sev.tone}`}>
-                                  {sev.label}
-                                </span>
-                              </div>
-                              <p className="re-finding-desc">
-                                {finding.description}
-                              </p>
-                              {quote && (
-                                <blockquote className="re-quote">
-                                  “{quote}”
-                                </blockquote>
-                              )}
-                              {finding.requires_verification && (
-                                <p className="re-rule-action">
-                                  <strong>Cần đối chiếu:</strong> Mục này cần
-                                  kiểm chứng thêm với bản gốc hoặc bên thứ ba.
-                                </p>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                </div>
-              </section>
-
-              {/* Structured Extracted Contract Fields */}
-              {extractedSections.length > 0 && (
-                <section
-                  id="fd-sec-extracted"
-                  className="dash-panel"
-                  aria-labelledby="fd-extracted-heading"
-                >
-                  <div className="dash-panel-head">
-                    <div className="dash-panel-title-wrap">
-                      <FileMagnifyingGlass
-                        size={19}
-                        weight="bold"
-                        className="dash-panel-icon"
-                        aria-hidden="true"
-                      />
-                      <h2 id="fd-extracted-heading" className="dash-panel-title">
-                        Dữ kiện hợp đồng đã trích xuất
-                      </h2>
-                    </div>
-                    <span className="dash-panel-tag">
-                      {DOC_TYPE_LABELS[reportDocType] ?? reportDocType}
-                    </span>
-                  </div>
-
-                  <div className="re-panel-body">
-                    <div className="fd-extracted-stack">
-                      {extractedSections.map((section) => (
-                        <ExtractedSectionCard
-                          key={section.title}
-                          title={section.title}
-                          fields={section.fields}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </section>
-              )}
-            </div>
-
-            {/* RIGHT COLUMN: Company Verification, Checklist, Missing Info */}
-            <div className="re-report-side">
-              {/* Company & Tax ID Verification */}
-              {companyVerification && (
-                <section
-                  id="fd-sec-company"
-                  className="dash-panel"
-                  aria-labelledby="fd-company-verify-title"
-                >
-                  <div className="dash-panel-head">
-                    <div className="dash-panel-title-wrap">
-                      <Buildings
-                        size={19}
-                        weight="bold"
-                        className="dash-panel-icon"
-                        aria-hidden="true"
-                      />
-                      <h2 id="fd-company-verify-title" className="dash-panel-title">
-                        Xác minh doanh nghiệp &amp; pháp nhân
-                      </h2>
-                    </div>
-                    {(() => {
-                      const existsMeta =
-                        COMPANY_EXISTS_META[
-                          companyVerification.exists_status ?? "unknown"
-                        ] ?? COMPANY_EXISTS_META.unknown;
-                      return (
-                        <span className={`re-status-pill is-${existsMeta.tone}`}>
-                          {existsMeta.label}
-                        </span>
-                      );
-                    })()}
-                  </div>
-
-                  <div className="re-panel-body fd-company-card">
-                    <div className="fd-company-grid">
-                      <div className="fd-company-stat">
-                        <span className="fd-company-stat-label">
-                          Tên doanh nghiệp
-                        </span>
-                        <span className="fd-company-stat-val">
-                          {companyVerification.company_name || "Chưa xác định"}
-                        </span>
-                      </div>
-                      <div className="fd-company-stat">
-                        <span className="fd-company-stat-label">
-                          Mã số thuế
-                        </span>
-                        <span className="fd-company-stat-val">
-                          {companyVerification.tax_id || "Không có"}
-                        </span>
-                      </div>
-                      <div className="fd-company-stat">
-                        <span className="fd-company-stat-label">
-                          Khớp MST &amp; tên
-                        </span>
-                        <span className="fd-company-stat-val">
-                          {companyVerification.tax_id_matches_name === true
-                            ? "Trùng khớp"
-                            : companyVerification.tax_id_matches_name === false
-                              ? "Không khớp (Cảnh báo)"
-                              : "Chưa đủ dữ liệu"}
-                        </span>
-                      </div>
-                      <div className="fd-company-stat">
-                        <span className="fd-company-stat-label">
-                          Cảnh báo lừa đảo
-                        </span>
-                        <span className="fd-company-stat-val">
-                          {(
-                            SCAM_ALERT_META[
-                              companyVerification.scam_alert_level ?? "none"
-                            ] ?? SCAM_ALERT_META.none
-                          ).label}
-                        </span>
-                      </div>
-                    </div>
-
-                    {companyVerification.scam_alerts &&
-                      companyVerification.scam_alerts.length > 0 && (
-                        <div
-                          className={`fd-scam-alert-box ${
-                            companyVerification.scam_alert_level === "warning"
-                              ? "is-warning"
-                              : ""
-                          }`}
-                        >
-                          <div className="fd-scam-alert-head">
-                            <WarningOctagon
-                              size={17}
-                              weight="fill"
-                              aria-hidden="true"
-                            />
-                            <span>
-                              Ghi nhận {companyVerification.scam_alerts.length}{" "}
-                              cảnh báo công khai
-                            </span>
-                          </div>
-                          <ul className="fd-scam-alert-list">
-                            {companyVerification.scam_alerts.map((alert, idx) => (
-                              <li key={idx}>{alert}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                    {companyVerification.summary && (
-                      <p className="fd-company-summary">
-                        {companyVerification.summary}
-                      </p>
-                    )}
-
-                    {companyVerification.sources &&
-                      companyVerification.sources.length > 0 && (
-                        <div className="fd-sources-list">
-                          <span className="fd-company-stat-label">
-                            Nguồn tham chiếu ({companyVerification.sources.length})
-                          </span>
-                          {companyVerification.sources.map((src, idx) => (
-                            <a
-                              key={idx}
-                              href={src}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="fd-source-link"
-                            >
-                              <ArrowSquareOut
-                                size={14}
-                                weight="bold"
-                                aria-hidden="true"
-                              />
-                              <span>{src}</span>
-                            </a>
-                          ))}
-                        </div>
-                      )}
-                  </div>
-                </section>
-              )}
-
-              {/* Interactive Verification Checklist */}
-              <section
-                id="fd-sec-checklist"
-                className="dash-panel"
-                aria-labelledby="fd-checklist-title"
-              >
-                <div className="dash-panel-head">
-                  <div className="dash-panel-title-wrap">
-                    <ListChecks
-                      size={19}
-                      weight="bold"
-                      className="dash-panel-icon"
-                      aria-hidden="true"
-                    />
-                    <h2 id="fd-checklist-title" className="dash-panel-title">
-                      Checklist cần xác minh trước khi ký
-                    </h2>
-                  </div>
-                  <span className="dash-panel-tag">
-                    {completedChecklistCount}/{report.verification_checklist.length}
-                  </span>
-                </div>
-
-                <div className="re-panel-body">
-                  {report.verification_checklist.length === 0 ? (
-                    <p className="re-muted-note">
-                      Không có mục xác minh bắt buộc nào được tạo cho tài liệu
-                      này.
-                    </p>
-                  ) : (
-                    <>
-                      <div
-                        className="re-checklist-progress"
-                        aria-hidden="true"
-                      >
-                        <div
-                          className="re-checklist-progress-fill"
-                          style={{
-                            width: `${
-                              report.verification_checklist.length > 0
-                                ? Math.round(
-                                    (completedChecklistCount /
-                                      report.verification_checklist.length) *
-                                      100
-                                  )
-                                : 0
-                            }%`,
-                          }}
-                        />
-                      </div>
-                      <p className="re-muted-note">
-                        Đánh dấu từng mục sau khi bạn đã tự đối chiếu thông tin
-                        bản gốc hoặc xác nhận với bên liên quan.
-                      </p>
-                      <ol className="re-checklist">
-                        {report.verification_checklist.map((item, idx) => {
-                          const done = Boolean(checkedItems[item]);
-                          return (
-                            <li
-                              key={`${idx}-${item}`}
-                              className={`re-checklist-item ${
-                                done ? "is-done" : ""
-                              }`}
-                            >
-                              <button
-                                type="button"
-                                className="re-checklist-btn"
-                                aria-pressed={done}
-                                onClick={() => toggleChecklistItem(item)}
-                              >
-                                <span
-                                  className="re-check-icon"
-                                  aria-hidden="true"
-                                >
-                                  {done ? (
-                                    <CheckSquare size={20} weight="fill" />
-                                  ) : (
-                                    <Square size={20} weight="regular" />
-                                  )}
-                                </span>
-                                <span>{item}</span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ol>
-                    </>
-                  )}
-                </div>
-              </section>
-
-              {/* Missing Information */}
-              <section className="dash-panel" aria-labelledby="fd-missing-title">
-                <div className="dash-panel-head">
-                  <div className="dash-panel-title-wrap">
-                    <WarningCircle
-                      size={19}
-                      weight="bold"
-                      className="dash-panel-icon"
-                      aria-hidden="true"
-                    />
-                    <h2 id="fd-missing-title" className="dash-panel-title">
-                      Thông tin còn thiếu trên hợp đồng
-                    </h2>
-                  </div>
-                  <span className="dash-panel-tag">
-                    {missingInfoList.length} mục
-                  </span>
-                </div>
-
-                <div className="re-panel-body">
-                  {missingInfoList.length === 0 ? (
-                    <div className="re-empty-safe">
-                      <CheckCircle size={20} weight="fill" aria-hidden="true" />
-                      <p>
-                        Các trường thông tin cơ bản đều đã được thể hiện trên
-                        tài liệu.
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      <p className="re-muted-note">
-                        Những dữ kiện dưới đây chưa có hoặc bị bỏ trống. Bạn nên
-                        yêu cầu đối tác bổ sung rõ bằng văn bản trước khi ký:
-                      </p>
-                      <div className="fd-missing-list">
-                        {missingInfoList.map((field) => (
-                          <span key={field} className="fd-missing-chip">
-                            {formatMissingFieldLabel(field)}
-                          </span>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </section>
-            </div>
-          </div>
+          <FraudReportView
+            report={report}
+            reportDocType={reportDocType}
+            docTypeLabel={DOC_TYPE_LABELS[reportDocType] ?? reportDocType}
+            activeAnalysis={activeAnalysis}
+            sortedRules={sortedRules}
+            llmFindings={llmFindings}
+            companyVerification={companyVerification}
+            missingInfoList={missingInfoList}
+            extractedSections={extractedSections}
+            commitment={commitment}
+            cashflowSummary={cashflowSummary}
+            checkedItems={checkedItems}
+            onToggleChecklist={toggleChecklistItem}
+            onOpenCashflow={onOpenCashflow}
+            formatMissingFieldLabel={formatMissingFieldLabel}
+            reevalOpen={reevalOpen}
+            reevalFields={reevalFields}
+            reevalInitialValues={reevalInitialValues}
+            reevalDraft={reevalDraft}
+            reevalBusy={reevalBusy}
+            reevalError={reevalError}
+            onToggleReeval={handleToggleReeval}
+            onChangeReevalField={(path, value) =>
+              setReevalDraft((prev) => ({ ...prev, [path]: value }))
+            }
+            onSubmitReeval={handleReevaluateSubmit}
+          />
         </div>
       )}
     </WorkspaceShell>

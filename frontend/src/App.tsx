@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { Hero } from "./components/Hero";
 import { EcosystemModules } from "./components/EcosystemModules";
@@ -25,6 +25,13 @@ import {
   saveStoredSession,
   type AuthSession,
 } from "./api/auth";
+import {
+  buildCaseUrl,
+  normalizePathname,
+  parseCaseQuery,
+  splitUrlParts,
+  type WorkspaceModuleKey,
+} from "./utils/workspaceRouting";
 
 function getAuthModeFromHash(hash: string): AuthMode | null {
   if (hash === "#dang-nhap") return "login";
@@ -33,30 +40,27 @@ function getAuthModeFromHash(hash: string): AuthMode | null {
 }
 
 function isDashboardRoute(pathname: string): boolean {
-  const normalized = pathname.replace(/\/+$/, "") || "/";
-  return normalized === "/dashboard";
+  return normalizePathname(pathname) === "/dashboard";
 }
 
 function isRealEstateRoute(pathname: string): boolean {
-  const normalized = pathname.replace(/\/+$/, "") || "/";
-  return normalized === "/real-estate";
+  return normalizePathname(pathname) === "/real-estate";
 }
 
 function isFraudDetectionRoute(pathname: string): boolean {
-  const normalized = pathname.replace(/\/+$/, "") || "/";
-  return normalized === "/fraud-detection";
+  return normalizePathname(pathname) === "/fraud-detection";
 }
 
 function isVentureAdvisorRoute(pathname: string): boolean {
-  const normalized = pathname.replace(/\/+$/, "") || "/";
-  return normalized === "/venture-advisor";
+  return normalizePathname(pathname) === "/venture-advisor";
 }
 
 export function App() {
   const demoHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const [pathname, setPathname] = useState<string>(
-    () => window.location.pathname
+  const [pathname, setPathname] = useState<string>(() =>
+    normalizePathname(window.location.pathname)
   );
+  const [search, setSearch] = useState<string>(() => window.location.search);
   const [authMode, setAuthMode] = useState<AuthMode | null>(() =>
     getAuthModeFromHash(window.location.hash)
   );
@@ -64,11 +68,13 @@ export function App() {
     loadStoredSession()
   );
   const [cashflowModalOpen, setCashflowModalOpen] = useState(false);
+  const [pendingCashflowAfterAuth, setPendingCashflowAfterAuth] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const syncLocation = () => {
-      setPathname(window.location.pathname);
+      setPathname(normalizePathname(window.location.pathname));
+      setSearch(window.location.search);
       setAuthMode(getAuthModeFromHash(window.location.hash));
     };
     window.addEventListener("hashchange", syncLocation);
@@ -124,17 +130,49 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [authNotice]);
 
-  const navigateTo = (nextPath: string) => {
-    if (window.location.pathname !== nextPath || window.location.hash) {
-      window.history.pushState(null, "", nextPath);
-    }
-    setPathname(nextPath);
-    setAuthMode(null);
-    setCashflowModalOpen(false);
-    window.scrollTo({ top: 0, behavior: "auto" });
-  };
+  const navigateTo = useCallback((nextTarget: string) => {
+    const parts = splitUrlParts(nextTarget);
+    const nextUrl = `${parts.pathname}${parts.search}${parts.hash}`;
+    const currentUrl = `${normalizePathname(window.location.pathname)}${window.location.search}${window.location.hash}`;
 
-  const openAuth = (mode: AuthMode = "login") => {
+    if (currentUrl !== nextUrl) {
+      window.history.pushState(null, "", nextUrl);
+    }
+
+    const pathChanged = normalizePathname(window.location.pathname) !== pathname;
+    setPathname(parts.pathname);
+    setSearch(parts.search);
+    setAuthMode(getAuthModeFromHash(parts.hash));
+    setCashflowModalOpen(false);
+    if (pathChanged) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, [pathname]);
+
+  const syncCaseQueryUrl = useCallback(
+    (
+      module: WorkspaceModuleKey,
+      conversationId: string | null,
+      analysisId: string | null,
+      options?: { replace?: boolean }
+    ) => {
+      const nextUrl = buildCaseUrl(module, { conversationId, analysisId });
+      const parts = splitUrlParts(nextUrl);
+      const currentUrl = `${normalizePathname(window.location.pathname)}${window.location.search}`;
+      if (currentUrl !== nextUrl) {
+        if (options?.replace) {
+          window.history.replaceState(null, "", nextUrl);
+        } else {
+          window.history.pushState(null, "", nextUrl);
+        }
+      }
+      setPathname(parts.pathname);
+      setSearch(parts.search);
+    },
+    []
+  );
+
+  const openAuth = useCallback((mode: AuthMode = "login") => {
     const nextHash = mode === "register" ? "#dang-ky" : "#dang-nhap";
     if (window.location.hash !== nextHash) {
       window.history.pushState(
@@ -145,14 +183,21 @@ export function App() {
     }
     setCashflowModalOpen(false);
     setAuthMode(mode);
-  };
+  }, []);
 
-  const closeAuth = () => {
-    if (window.location.hash === "#dang-nhap" || window.location.hash === "#dang-ky") {
-      window.history.pushState(null, "", window.location.pathname + window.location.search);
+  const closeAuth = useCallback(() => {
+    if (
+      window.location.hash === "#dang-nhap" ||
+      window.location.hash === "#dang-ky"
+    ) {
+      window.history.pushState(
+        null,
+        "",
+        window.location.pathname + window.location.search
+      );
     }
     setAuthMode(null);
-  };
+  }, []);
 
   const handleAuthenticated = (nextSession: AuthSession, mode: AuthMode) => {
     setSession(nextSession);
@@ -163,38 +208,47 @@ export function App() {
         : `Đăng nhập thành công. Xin chào ${nextSession.account.Name}!`
     );
     closeAuth();
-  };
-
-  const handleSessionUpdate = (nextSession: AuthSession, notice?: string) => {
-    setSession(nextSession);
-    saveStoredSession(nextSession);
-    if (notice) {
-      setAuthNotice(notice);
+    if (pendingCashflowAfterAuth) {
+      setPendingCashflowAfterAuth(false);
+      setCashflowModalOpen(true);
     }
   };
 
-  const handleSessionExpired = () => {
+  const handleSessionUpdate = useCallback(
+    (nextSession: AuthSession, notice?: string) => {
+      setSession(nextSession);
+      saveStoredSession(nextSession);
+      if (notice) {
+        setAuthNotice(notice);
+      }
+    },
+    []
+  );
+
+  const handleSessionExpired = useCallback(() => {
     clearStoredSession();
     setSession(null);
     setCashflowModalOpen(false);
     setAuthNotice("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
     openAuth("login");
-  };
+  }, [openAuth]);
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     clearStoredSession();
     setSession(null);
     setCashflowModalOpen(false);
+    setPendingCashflowAfterAuth(false);
     setAuthNotice("Bạn đã đăng xuất khỏi tài khoản ScamShield.");
-  };
+  }, []);
 
-  const handleOpenCashflow = () => {
+  const handleOpenCashflow = useCallback(() => {
     if (!session) {
+      setPendingCashflowAfterAuth(true);
       openAuth("login");
       return;
     }
     setCashflowModalOpen(true);
-  };
+  }, [openAuth, session]);
 
   const handleJumpToDemo = () => {
     const demoSection = document.getElementById("trai-nghiem");
@@ -217,16 +271,30 @@ export function App() {
     );
   };
 
+  const caseQuery = useMemo(() => parseCaseQuery(search), [search]);
+
+  const authReturnLabel = useMemo(() => {
+    if (isDashboardRoute(pathname)) return "Quay lại Tổng quan";
+    if (isFraudDetectionRoute(pathname)) return "Quay lại Kiểm tra hợp đồng";
+    if (isRealEstateRoute(pathname)) return "Quay lại Thẩm định BĐS";
+    if (isVentureAdvisorRoute(pathname)) return "Quay lại Tư vấn khởi nghiệp";
+    return "Quay lại trang chủ";
+  }, [pathname]);
+
   if (authMode) {
     return (
-      <div className="page-shell">
+      <div className="page-shell workspace-theme">
         <a href="#main-content" className="skip-link">
           Chuyển tới biểu mẫu xác thực
         </a>
         <AuthView
           mode={authMode}
+          returnLabel={authReturnLabel}
           onModeChange={openAuth}
-          onBack={closeAuth}
+          onBack={() => {
+            setPendingCashflowAfterAuth(false);
+            closeAuth();
+          }}
           onAuthenticated={handleAuthenticated}
         />
       </div>
@@ -243,20 +311,25 @@ export function App() {
     const isFraudDetection = isFraudDetectionRoute(pathname);
     const isVentureAdvisor = isVentureAdvisorRoute(pathname);
     return (
-      <div className="page-shell">
+      <div className="page-shell workspace-theme">
         <a href="#main-content" className="skip-link">
           {isRealEstate
             ? "Chuyển tới nội dung thẩm định BĐS"
             : isFraudDetection
-              ? "Chuyển tới nội dung phát hiện gian lận"
+              ? "Chuyển tới nội dung kiểm tra hợp đồng"
               : isVentureAdvisor
                 ? "Chuyển tới nội dung tư vấn khởi nghiệp"
-                : "Chuyển tới nội dung Dashboard"}
+                : "Chuyển tới nội dung Tổng quan"}
         </a>
 
         {isRealEstate ? (
           <RealEstatePage
             session={session}
+            routeConversationId={caseQuery.conversationId}
+            routeAnalysisId={caseQuery.analysisId}
+            onSyncRouteCase={(convId, analysisId, replace) =>
+              syncCaseQueryUrl("real-estate", convId, analysisId, { replace })
+            }
             onNavigate={navigateTo}
             onOpenAuth={openAuth}
             onOpenCashflow={handleOpenCashflow}
@@ -266,6 +339,11 @@ export function App() {
         ) : isFraudDetection ? (
           <FraudDetectionPage
             session={session}
+            routeConversationId={caseQuery.conversationId}
+            routeAnalysisId={caseQuery.analysisId}
+            onSyncRouteCase={(convId, analysisId, replace) =>
+              syncCaseQueryUrl("fraud", convId, analysisId, { replace })
+            }
             onNavigate={navigateTo}
             onOpenAuth={openAuth}
             onOpenCashflow={handleOpenCashflow}
@@ -275,6 +353,11 @@ export function App() {
         ) : isVentureAdvisor ? (
           <VentureAdvisorPage
             session={session}
+            routeConversationId={caseQuery.conversationId}
+            routeAnalysisId={caseQuery.analysisId}
+            onSyncRouteCase={(convId, analysisId, replace) =>
+              syncCaseQueryUrl("venture", convId, analysisId, { replace })
+            }
             onNavigate={navigateTo}
             onOpenAuth={openAuth}
             onOpenCashflow={handleOpenCashflow}
@@ -302,11 +385,11 @@ export function App() {
         )}
 
         {authNotice && (
-          <div className="auth-toast" role="status" aria-live="polite">
+          <div className="ws-toast" role="status" aria-live="polite">
             <span>{authNotice}</span>
             <button
               type="button"
-              className="auth-toast-close"
+              className="ws-toast-close"
               aria-label="Đóng thông báo"
               onClick={() => setAuthNotice(null)}
             >
