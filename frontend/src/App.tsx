@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { Hero } from "./components/Hero";
 import { EcosystemModules } from "./components/EcosystemModules";
@@ -25,6 +25,9 @@ import {
   saveStoredSession,
   type AuthSession,
 } from "./api/auth";
+
+const StockPage = lazy(() => import("./components/StockPage").then(({ StockPage }) => ({ default: StockPage })));
+const GoldPage = lazy(() => import("./components/GoldPage").then(({ GoldPage }) => ({ default: GoldPage })));
 
 function getAuthModeFromHash(hash: string): AuthMode | null {
   if (hash === "#dang-nhap") return "login";
@@ -233,11 +236,15 @@ export function App() {
     );
   }
 
+  const marketRoute = pathname.replace(/\/+$/, "");
+  const MarketPage = marketRoute === "/stock" ? StockPage : marketRoute === "/gold" ? GoldPage : null;
+
   if (
     isDashboardRoute(pathname) ||
     isRealEstateRoute(pathname) ||
     isFraudDetectionRoute(pathname) ||
-    isVentureAdvisorRoute(pathname)
+    isVentureAdvisorRoute(pathname) ||
+    MarketPage
   ) {
     const isRealEstate = isRealEstateRoute(pathname);
     const isFraudDetection = isFraudDetectionRoute(pathname);
@@ -245,7 +252,9 @@ export function App() {
     return (
       <div className="page-shell">
         <a href="#main-content" className="skip-link">
-          {isRealEstate
+          {MarketPage
+            ? "Chuyển tới nội dung thị trường"
+            : isRealEstate
             ? "Chuyển tới nội dung thẩm định BĐS"
             : isFraudDetection
               ? "Chuyển tới nội dung phát hiện gian lận"
@@ -254,7 +263,17 @@ export function App() {
                 : "Chuyển tới nội dung Dashboard"}
         </a>
 
-        {isRealEstate ? (
+        {MarketPage ? (
+          <Suspense fallback={<main id="main-content" className="container"><p role="status">Đang mở trang thị trường…</p></main>}>
+            <MarketPage
+              session={session}
+              onNavigate={navigateTo}
+              onOpenAuth={openAuth}
+              onOpenCashflow={handleOpenCashflow}
+              onLogout={handleLogout}
+            />
+          </Suspense>
+        ) : isRealEstate ? (
           <RealEstatePage
             session={session}
             onNavigate={navigateTo}

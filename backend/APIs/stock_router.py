@@ -19,6 +19,7 @@ import json
 import logging
 import time
 from collections import OrderedDict
+from functools import lru_cache
 from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Set, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -48,6 +49,7 @@ from backend.stock.loader import (
     DEFAULT_SCORECARDS_PATH,
 )
 from backend.stock.universe import VN50_BY_SYMBOL, VN50_UNIVERSE
+from backend.stock.vci_client import StructuredMarketClient
 
 from .database_router import _firebase_http_exception
 from .schemas import (
@@ -341,6 +343,15 @@ def _build_chart_series(symbol: str, days: int) -> List[Dict[str, Any]]:
     ]
 
 
+@lru_cache(maxsize=128)
+def _get_market_chart(symbol: str, days: int, refresh_bucket: int) -> List[Dict[str, Any]]:
+    with StructuredMarketClient(timeout=8, max_retries=1) as client:
+        rows = client.fetch_ohlcv(symbol, count_back=days)
+    if not rows:
+        raise ValueError(f"No market prices for {symbol}")
+    return rows[-days:]
+
+
 def _format_quant_step_data(
     symbol: str,
     quant: Dict[str, Any],
@@ -511,6 +522,27 @@ async def list_vn50_universe(
         "benchmark": q_doc.get("benchmark"),
         "steps_metadata": list(STEP_DEFINITIONS),
         "items": items,
+    }
+
+
+@stock_router.get("/{symbol}/chart")
+def get_stock_chart(symbol: str, days: int = Query(default=120, ge=20, le=800)) -> Dict[str, Any]:
+    sym = _validate_vn50_symbol(symbol)
+    try:
+        series = _get_market_chart(sym, days, int(time.monotonic() // 600))
+        source = "market"
+    except (RuntimeError, ValueError, TypeError):
+        logger.warning("Could not load market prices for %s", sym, exc_info=True)
+        try:
+            series = _build_chart_series(sym, days)
+        except (FileNotFoundError, KeyError):
+            raise HTTPException(status_code=503, detail="Stock price history is unavailable.") from None
+        source = "snapshot"
+    return {
+        "symbol": sym,
+        "as_of_date": series[-1]["date"],
+        "source": source,
+        "chart_series": series,
     }
 
 

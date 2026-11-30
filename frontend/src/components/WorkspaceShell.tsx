@@ -10,6 +10,7 @@ import {
   Buildings,
   ChartLineUp,
   ChatCircleText,
+  Coins,
   Command,
   FileMagnifyingGlass,
   House,
@@ -36,6 +37,7 @@ export type WorkspaceNavId =
   | "venture"
   | "advisor"
   | "stocks"
+  | "gold"
   | "ai-chat";
 
 interface SidebarNavItem {
@@ -95,6 +97,7 @@ export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
     shortLabel: "Cổ phiếu",
     icon: ChartLineUp,
   },
+  { id: "gold", label: "Phân tích vàng", shortLabel: "Vàng", icon: Coins },
   {
     id: "ai-chat",
     label: "Trò chuyện AI",
@@ -109,6 +112,8 @@ const TOP_NAV_IDS: WorkspaceNavId[] = [
   "real-estate",
   "venture",
   "advisor",
+  "stocks",
+  "gold",
 ];
 
 export const WORKSPACE_QUICK_ACTIONS: WorkspaceQuickAction[] = [
@@ -251,6 +256,11 @@ export function WorkspaceShell({
         return;
       }
 
+      if (id === "stocks" || id === "gold") {
+        onNavigate(id === "stocks" ? "/stock" : "/gold");
+        return;
+      }
+
       if (id === "advisor") {
         onOpenCashflow();
         return;
@@ -316,10 +326,18 @@ export function WorkspaceShell({
       {
         id: "cmd-stocks",
         label: "Phân tích cổ phiếu VN50",
-        hint: "Đang hoàn thiện cho đợt phát hành tiếp theo",
+        hint: "Lịch sử giá, sức khỏe doanh nghiệp và bản tin theo mã",
         group: "Không gian",
         icon: ChartLineUp,
         onSelect: () => handleModuleSelect("stocks", "Phân tích cổ phiếu"),
+      },
+      {
+        id: "cmd-gold",
+        label: "Phân tích vàng",
+        hint: "Bản tin thị trường và định lượng từ lịch sử giá",
+        group: "Không gian",
+        icon: Coins,
+        onSelect: () => handleModuleSelect("gold", "Phân tích vàng"),
       },
       {
         id: "cmd-home",

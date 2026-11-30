@@ -328,8 +328,9 @@ không thay đổi dataclass. Tên mã/sàn được bỏ khoảng trắng đầ
 Khi document hôm nay đã có, hàm trả dữ liệu đó. Nếu chưa có, hàm gọi `WebSearch`,
 lưu kết quả rồi trả về. Cổ phiếu dùng `search_with_input("HOSE:FPT")`; vàng dùng
 `search()`, có yêu cầu giá vàng kèm thị trường, đơn vị, nguồn và thời gian báo giá.
-Không lưu kết quả rỗng hoặc kết quả từ request bị lỗi. Hàm không chạy tự động theo
-lịch và không làm mới giá trong cùng ngày. Lịch sử của các ngày trước được giữ lại.
+Không lưu kết quả rỗng hoặc kết quả từ request bị lỗi. Bản ghi được tạo ở lần
+truy cập đầu tiên mỗi ngày hoặc được tạo trước bởi tác vụ định kỳ bên dưới.
+Lịch sử của các ngày trước được giữ lại.
 Collection xuất hiện khi có document đầu tiên; không tạo dữ liệu mẫu trên Firebase.
 
 Các request đồng thời có thể cùng gọi tìm kiếm khi cache chưa có. Lệnh tạo document
@@ -355,3 +356,22 @@ python -m unittest discover -s tests -p 'test_market_info.py' -v
 
 CI chạy cả test tài khoản và test cache bằng mock, không cần credentials thật và
 không gọi Firebase/DeepSeek trong workflow.
+
+### Tác vụ làm mới theo ngày
+
+Chạy từ thư mục gốc của repo trong môi trường backend có ADC và `LLM_API_KEY`:
+
+```sh
+python -m backend.Database.refresh_market FPT VCB HPG
+```
+
+Lệnh cập nhật GoldInfo và các mã đã chọn. Dùng `--all-stocks` để cập nhật
+cả VN50, hoặc bỏ danh sách mã để chỉ cập nhật vàng. Gắn lệnh vào lịch chạy
+hằng ngày của môi trường triển khai, ví dụ 08:00 theo giờ Việt Nam (01:00 UTC).
+Chạy lại trong ngày sẽ dùng bản ghi đã có. Lệnh tiếp tục với các mã còn lại
+khi một nguồn lỗi và trả mã thoát 1 để bộ lập lịch có thể báo lỗi hoặc thử lại.
+
+Trang `/stock` dùng `GET /api/stock/{symbol}/chart` cho lịch sử giá và
+`GET /api/market/stock/{symbol}` cho bản tin Firestore. Trang `/gold` dùng
+`GET /api/market/gold` cho bản tin thị trường và `POST /api/gold/quant` cho
+tệp lịch sử giá do người dùng cung cấp.

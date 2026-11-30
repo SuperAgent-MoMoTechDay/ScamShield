@@ -151,20 +151,23 @@ class WebSearch:
     async def search(self) -> str:
         today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date().isoformat()
         prompt = (
-            f"Today is {today} in Vietnam. Use web search to report today's gold prices "
-            "with the market, currency, unit, source and quote time. "
-            "Do not invent unavailable prices. Also identify the latest global developments "
-            "from the last 14 days that could impact gold prices. "
-            "Provide a concise, bulleted list with publication dates and sources—no long-winded explanations."
+            f"Hôm nay là {today} theo giờ Việt Nam. Tra cứu giá vàng trong nước. "
+            "Viết toàn bộ bản tin và tiêu đề bằng tiếng Việt. Nêu ngày báo giá và đơn vị. "
+            "Dùng bảng Markdown gồm Loại vàng, Mua vào, Bán ra, Nguồn và thời điểm. "
+            "Giữ đúng đơn vị, trích nguồn, ghi rõ khi chỉ có giá phiên trước hoặc thiếu giá. "
+            "Sau bảng ghi giá vàng thế giới kèm nguồn nếu có. Dưới tiêu đề Markdown "
+            "'### Diễn biến thị trường', tóm tắt các tin quan trọng trong 14 ngày qua "
+            "bằng gạch đầu dòng, mỗi tin có ngày và nguồn."
         )
         return await self._request(prompt)
 
     async def search_with_input(self, stock: str) -> str:
         today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date().isoformat()
         prompt = (
-            f"Today is {today}. Use web search to find the latest news and developments "
-            f"from the last 14 days that could affect the price of stock {stock}. "
-            "Provide a concise, bulleted list with publication dates and sources—no long-winded explanations."
+            f"Hôm nay là {today}. Tra cứu tin trong 14 ngày qua có thể ảnh hưởng đến "
+            f"giá cổ phiếu {stock}. Viết toàn bộ bản tin và tiêu đề bằng tiếng Việt. "
+            "Ưu tiên tin mới, mỗi gạch đầu dòng nêu một diễn biến, ngày và nguồn. "
+            "Giải thích thuật ngữ tài chính bằng từ ngữ dễ hiểu."
         )
         return await self._request(prompt)
 

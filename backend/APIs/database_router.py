@@ -1,6 +1,7 @@
 import logging
 from functools import lru_cache
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -297,6 +298,9 @@ async def _fetch_or_insert_stock(
         raise _market_value_http_exception(exc) from None
     except FirebaseError as exc:
         raise _firebase_http_exception(exc) from None
+    except httpx.HTTPError as exc:
+        logger.warning("Stock market search failed for %s:%s (%s)", exchange, stock_name, type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Stock market summary is unavailable.") from None
     return StockInfoResponse(
         stock_name=info.stock_name,
         stock_info=info.stock_info,
@@ -311,6 +315,9 @@ async def _fetch_or_insert_gold(market: MarketInfo) -> GoldInfoResponse:
         raise _market_value_http_exception(exc) from None
     except FirebaseError as exc:
         raise _firebase_http_exception(exc) from None
+    except httpx.HTTPError as exc:
+        logger.warning("Gold market search failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Gold market summary is unavailable.") from None
     return GoldInfoResponse(gold_info=info.gold_info)
 
 

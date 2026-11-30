@@ -12,6 +12,7 @@ import {
   ChartLineUp,
   CheckCircle,
   ClockCounterClockwise,
+  Coins,
   FileMagnifyingGlass,
   Info,
   Lightbulb,
@@ -127,7 +128,6 @@ export function DashboardPage({
   onOpenCashflow,
   onLogout,
 }: DashboardPageProps) {
-  const [moduleNotice, setModuleNotice] = useState<string | null>(null);
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [liveHistoryItems, setLiveHistoryItems] = useState<ActivityItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -492,8 +492,6 @@ export function DashboardPage({
       onOpenAuth={onOpenAuth}
       onOpenCashflow={onOpenCashflow}
       onLogout={onLogout}
-      externalNotice={moduleNotice}
-      onClearExternalNotice={() => setModuleNotice(null)}
     >
       {/* Section 1: Gapless Asymmetric Bento Grid (6+6 / 7+5) */}
       <section
@@ -738,23 +736,17 @@ export function DashboardPage({
             </div>
           </div>
 
-          {/* Cell 4: Equity Intelligence Preview (col-span-5) */}
           <button
             type="button"
             className="sc-tile sc-tile-stocks"
             onPointerMove={handleSpotlightMove}
-            onClick={() =>
-              setModuleNotice(
-                "Phân hệ Phân tích cổ phiếu VN50 đang được hoàn thiện cho đợt phát hành tiếp theo. Hiện tại bạn có thể sử dụng Kiểm tra hợp đồng, Thẩm định BĐS và Cố vấn dòng tiền."
-              )
-            }
+            onClick={() => onNavigate("/stock")}
           >
             <div className="sc-tile-content">
               <div className="sc-tile-top">
-                <span className="sc-tile-icon is-muted" aria-hidden="true">
+                <span className="sc-tile-icon" aria-hidden="true">
                   <ChartLineUp size={21} weight="regular" />
                 </span>
-                <span className="sc-flag is-neutral">Đang hoàn thiện</span>
               </div>
 
               <div className="sc-tile-body">
@@ -765,8 +757,32 @@ export function DashboardPage({
                 </p>
               </div>
 
-              <span className="sc-tile-cta is-muted">
-                <span>Xem tiến độ phân hệ</span>
+              <span className="sc-tile-cta">
+                <span>Tra cứu mã cổ phiếu</span>
+                <ArrowRight size={15} weight="bold" aria-hidden="true" />
+              </span>
+            </div>
+          </button>
+          <button
+            type="button"
+            className="sc-tile sc-tile-gold"
+            onPointerMove={handleSpotlightMove}
+            onClick={() => onNavigate("/gold")}
+          >
+            <div className="sc-tile-content">
+              <div className="sc-tile-top">
+                <span className="sc-tile-icon" aria-hidden="true">
+                  <Coins size={21} aria-hidden="true" />
+                </span>
+              </div>
+              <div className="sc-tile-body">
+                <h2 className="sc-tile-title">Phân tích vàng</h2>
+                <p className="sc-tile-desc">
+                  Xem bản tin vàng theo ngày và ước tính rủi ro từ lịch sử giá mua, bán.
+                </p>
+              </div>
+              <span className="sc-tile-cta">
+                <span>Mở thị trường vàng</span>
                 <ArrowRight size={15} weight="bold" aria-hidden="true" />
               </span>
             </div>

@@ -12,7 +12,9 @@
     "@fontsource/be-vietnam-pro": "^5.2.5",
     "@phosphor-icons/react": "^2.1.7",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

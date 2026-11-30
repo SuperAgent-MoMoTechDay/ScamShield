@@ -7,7 +7,7 @@ from datetime import date
 import json
 import time
 import unittest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 
@@ -121,6 +121,32 @@ class StockAdvisoryAPITests(unittest.IsolatedAsyncioTestCase):
         # Unknown symbol -> 404
         resp_404 = await self.client.post("/api/stock/step/quant", json={"symbol": "INVALID99"})
         self.assertEqual(resp_404.status_code, 404)
+
+    async def test_chart_uses_market_prices_for_the_requested_symbol(self):
+        rows = [{"date": "2026-11-27", "close": 44600}]
+        with patch("backend.APIs.stock_router._get_market_chart", return_value=rows) as market:
+            response = await self.client.get("/api/stock/fpt/chart", params={"days": 60})
+            unknown = await self.client.get("/api/stock/INVALID99/chart")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "symbol": "FPT", "as_of_date": "2026-11-27", "source": "market", "chart_series": rows,
+        })
+        self.assertEqual(unknown.status_code, 404)
+        self.assertEqual(market.call_args.args[:2], ("FPT", 60))
+        self.assertEqual(market.call_count, 1)
+
+    async def test_chart_falls_back_to_snapshot_or_reports_unavailable(self):
+        rows = [{"date": "2026-11-23", "close": 46850}]
+        with (
+            patch("backend.APIs.stock_router._get_market_chart", side_effect=RuntimeError),
+            patch("backend.APIs.stock_router._build_chart_series", side_effect=[rows, FileNotFoundError]),
+        ):
+            fallback = await self.client.get("/api/stock/FPT/chart")
+            unavailable = await self.client.get("/api/stock/FPT/chart")
+        self.assertEqual(fallback.status_code, 200)
+        self.assertEqual(fallback.json()["source"], "snapshot")
+        self.assertEqual(fallback.json()["chart_series"], rows)
+        self.assertEqual(unavailable.status_code, 503)
 
     async def test_step2_fundamental_scorecard_and_filings(self):
         resp = await self.client.post("/api/stock/step/fundamental", json={"symbol": "FPT"})

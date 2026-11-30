@@ -118,8 +118,8 @@ export const CORE_MODULES: CoreModule[] = [
     description:
       "Kết hợp phân tích định lượng và dòng tiền cá nhân để đánh giá cơ hội đầu tư vàng, cân nhắc thời điểm, mức độ rủi ro và khả năng phân bổ vốn phù hợp.",
     tags: ["Personal Cash Flow", "Quantitative Analysis", "Gold Investment"],
-    actionHref: "#tai-chinh-ca-nhan",
-    actionLabel: "Xem phân bổ dòng tiền",
+    actionHref: "/gold",
+    actionLabel: "Mở thị trường vàng",
   },
   {
     id: "equity-intelligence",
@@ -133,8 +133,8 @@ export const CORE_MODULES: CoreModule[] = [
       "Stock Analysis",
       "Personalized Investment",
     ],
-    actionHref: "#tai-chinh-ca-nhan",
-    actionLabel: "Đo năng lực tài chính",
+    actionHref: "/stock",
+    actionLabel: "Tra cứu cổ phiếu",
   },
   {
     id: "real-estate-intelligence",

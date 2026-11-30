@@ -138,8 +138,15 @@ button.sc-tile:active {
 }
 
 .sc-tile-stocks {
-  grid-column: span 12;
-  background-color: var(--ws-surface-muted);
+  grid-column: span 6;
+  border-top: 3px solid var(--ws-accent);
+  background: linear-gradient(155deg, var(--ws-surface), var(--ws-surface-tint));
+}
+
+.sc-tile-gold {
+  grid-column: span 6;
+  border-top: 3px solid var(--ws-warn);
+  background: linear-gradient(155deg, var(--ws-surface), var(--ws-warn-bg));
 }
 
 .sc-tile-bg-img {
@@ -1174,7 +1181,8 @@ button.sc-tile:hover .sc-tile-cta {
   .sc-tile-estate,
   .sc-tile-venture-ready,
   .sc-tile-advisor,
-  .sc-tile-stocks {
+  .sc-tile-stocks,
+  .sc-tile-gold {
     grid-column: span 12;
     min-height: 0;
   }

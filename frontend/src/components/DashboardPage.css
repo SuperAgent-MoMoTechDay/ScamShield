@@ -765,12 +765,15 @@
 }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 960px) {
-  .ws-nav-wrap {
-    padding: 12px 16px 0;
+@media (max-width: 1320px) {
+  .ws-nav-left {
+    gap: 14px;
   }
 
-  .ws-nav-links,
+  .ws-nav-link {
+    padding-inline: 8px;
+  }
+
   .ws-user-name,
   .ws-cmd-text,
   .ws-cmd-kbd {
@@ -782,9 +785,21 @@
     padding: 0;
     justify-content: center;
   }
+}
+
+@media (max-width: 1100px) {
+  .ws-nav-links {
+    display: none;
+  }
 
   .ws-mobile-menu-btn {
     display: inline-flex;
+  }
+}
+
+@media (max-width: 960px) {
+  .ws-nav-wrap {
+    padding: 12px 16px 0;
   }
 
   .ws-main {
@@ -797,6 +812,35 @@
   .ws-page-header {
     align-items: flex-start;
     padding-bottom: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .ws-nav-bar {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .ws-nav-right,
+  .ws-brand-btn {
+    gap: 6px;
+  }
+
+  .ws-brand-btn {
+    padding-inline-end: 0;
+  }
+
+  .ws-brand-mark {
+    width: 30px;
+    height: 30px;
+  }
+
+  .ws-nav-right .ws-user-avatar {
+    display: none;
+  }
+
+  .ws-user-icon-btn {
+    border-left: 0;
   }
 }
 
