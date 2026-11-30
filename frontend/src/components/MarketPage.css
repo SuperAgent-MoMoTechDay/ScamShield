@@ -19,16 +19,15 @@
 }
 
 .market-gold-grid {
-  --market-accent: var(--ws-warn-text);
-  --market-tint: var(--ws-warn-bg);
+  --market-accent: var(--ws-warning);
+  --market-tint: var(--ws-warning-bg);
 }
 
 .market-panel {
   min-width: 0;
   padding: clamp(16px, 2.5vw, 28px);
-  border: 1px solid var(--ws-border);
+  border: 1px solid var(--ws-line);
   background: var(--ws-surface);
-  box-shadow: var(--ws-shadow-soft);
 }
 
 .market-search-panel {
@@ -49,9 +48,9 @@
   gap: 8px;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--ws-warn-border);
-  color: var(--ws-warn-text);
-  background: var(--ws-warn-bg);
+  border: 1px solid var(--ws-warning-border);
+  color: var(--ws-warning);
+  background: var(--ws-warning-bg);
   font-size: .875rem;
   font-weight: 650;
 }
@@ -64,7 +63,7 @@
   gap: 12px;
   margin-bottom: 22px;
   padding-bottom: 16px;
-  border-bottom: 1px solid var(--ws-border);
+  border-bottom: 1px solid var(--ws-line);
 }
 
 .market-panel-title {
@@ -94,14 +93,14 @@
 .market-panel-header p,
 .market-muted {
   margin: 5px 0 0;
-  color: var(--ws-text-muted);
+  color: var(--ws-muted);
   font-size: 0.875rem;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
 .market-source {
-  color: var(--ws-text-secondary);
+  color: var(--ws-ink-secondary);
   background: var(--market-tint);
   padding: 6px 10px;
   font-size: 0.8125rem;
@@ -124,7 +123,7 @@
 
 .market-stock-picker summary {
   padding: 12px 14px;
-  border: 1px solid var(--ws-border-strong);
+  border: 1px solid var(--ws-control-border);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -132,7 +131,7 @@
 .market-stock-picker summary span {
   display: block;
   margin-top: 4px;
-  color: var(--ws-text-muted);
+  color: var(--ws-muted);
   font-size: .875rem;
 }
 
@@ -147,7 +146,7 @@
   margin: 8px 0 0;
   padding: 4px;
   list-style: none;
-  border: 1px solid var(--ws-border);
+  border: 1px solid var(--ws-line);
   border-radius: 8px;
 }
 
@@ -162,7 +161,7 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--ws-text);
+  color: var(--ws-ink);
   text-align: left;
   font: inherit;
   font-size: .875rem;
@@ -170,7 +169,7 @@
 }
 
 .market-stock-list button:hover { background: var(--ws-surface-muted); }
-.market-stock-list small { color: var(--ws-text-muted); }
+.market-stock-list small { color: var(--ws-muted); }
 
 .market-search-field {
   display: flex;
@@ -180,7 +179,7 @@
   width: min(100%, 290px);
   min-width: 0;
   padding-inline: 12px;
-  border: 1px solid var(--ws-border-strong);
+  border: 1px solid var(--ws-control-border);
   color: var(--market-accent);
 }
 
@@ -199,7 +198,7 @@
   min-height: 44px;
   border: 0;
   outline: 0;
-  color: var(--ws-text);
+  color: var(--ws-ink);
   background: transparent;
   font: inherit;
 }
@@ -209,9 +208,9 @@
 .market-ranges button {
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--ws-border-strong);
+  border: 1px solid var(--ws-control-border);
   background: var(--ws-surface);
-  color: var(--ws-text-secondary);
+  color: var(--ws-ink-secondary);
   font: inherit;
   font-size: 0.875rem;
   font-weight: 650;
@@ -236,8 +235,8 @@
 .market-primary:disabled {
   cursor: default;
   background: var(--ws-surface-muted);
-  color: var(--ws-text-muted);
-  border-color: var(--ws-border);
+  color: var(--ws-muted);
+  border-color: var(--ws-line);
 }
 
 .market-ranges {
@@ -269,7 +268,7 @@
 
 .market-chart-price dt,
 .market-metrics dt {
-  color: var(--ws-text-muted);
+  color: var(--ws-muted);
   font-size: .8125rem;
   line-height: 1.5;
 }
@@ -297,7 +296,7 @@
 }
 
 .market-gridline {
-  stroke: var(--ws-border);
+  stroke: var(--ws-line);
   vector-effect: non-scaling-stroke;
 }
 
@@ -312,7 +311,7 @@
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  color: var(--ws-text-muted);
+  color: var(--ws-muted);
   font-size: .75rem;
   line-height: 1;
 }
@@ -328,7 +327,7 @@
   flex-wrap: wrap;
   gap: 6px 14px;
   margin-top: 16px;
-  color: var(--ws-text-secondary);
+  color: var(--ws-ink-secondary);
   font-size: .8125rem;
 }
 
@@ -341,7 +340,7 @@
 
 .market-status {
   margin: 12px 0 0;
-  color: var(--ws-text-muted);
+  color: var(--ws-muted);
   font-size: .875rem;
 }
 
@@ -350,7 +349,7 @@
   flex-wrap: wrap;
   gap: 8px 14px;
   align-items: center;
-  color: var(--ws-danger-text);
+  color: var(--ws-danger);
 }
 
 .market-status-error p {
@@ -363,8 +362,8 @@
   grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
   gap: 1px;
   margin: 0 0 22px;
-  border: 1px solid var(--ws-border);
-  background: var(--ws-border);
+  border: 1px solid var(--ws-line);
+  background: var(--ws-line);
 }
 
 .market-metrics > div {
@@ -383,7 +382,7 @@
 }
 
 .market-metrics span {
-  color: var(--ws-text-muted);
+  color: var(--ws-muted);
   font-size: .8125rem;
 }
 
@@ -404,7 +403,7 @@
 
 .market-digest,
 .market-risk-list {
-  color: var(--ws-text-secondary);
+  color: var(--ws-ink-secondary);
   font-size: .875rem;
   line-height: 1.65;
   overflow-wrap: anywhere;
@@ -420,7 +419,7 @@
 
 .market-digest hr {
   border: 0;
-  border-top: 1px solid var(--ws-border);
+  border-top: 1px solid var(--ws-line);
 }
 
 .market-digest a {
@@ -443,7 +442,7 @@
 .market-digest th,
 .market-digest td {
   padding: 10px;
-  border-bottom: 1px solid var(--ws-border);
+  border-bottom: 1px solid var(--ws-line);
   text-align: start;
 }
 
@@ -465,10 +464,10 @@
 .market-amount-field { min-width: 0; }
 .market-amount-field p {
   margin: 6px 0 0;
-  color: var(--ws-text-muted);
+  color: var(--ws-muted);
   font-size: .8125rem;
 }
-.market-amount-field [role="alert"] { color: var(--ws-danger-text); }
+.market-amount-field [role="alert"] { color: var(--ws-danger); }
 .market-amount-suggestions {
   display: flex;
   flex-wrap: wrap;
@@ -496,10 +495,10 @@
   min-width: 0;
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid var(--ws-border-strong);
+  border: 1px solid var(--ws-control-border);
   border-radius: 0;
   background: var(--ws-surface);
-  color: var(--ws-text);
+  color: var(--ws-ink);
   font: inherit;
   font-weight: 400;
 }
@@ -521,7 +520,7 @@
 .market-gold-report {
   margin-top: 24px;
   padding-top: 18px;
-  border-top: 1px solid var(--ws-border);
+  border-top: 1px solid var(--ws-line);
 }
 
 .market-gold-report .market-metrics {
@@ -536,8 +535,8 @@
 }
 
 .market-gold-view {
-  --market-accent: var(--ws-warn-text);
-  --market-tint: var(--ws-warn-bg);
+  --market-accent: var(--ws-warning);
+  --market-tint: var(--ws-warning-bg);
   display: grid;
   gap: 18px;
 }
@@ -545,7 +544,7 @@
 .market-gold-view > .market-panel,
 .market-gold-view .market-quant-panel {
   border-radius: 14px;
-  border-top: 3px solid var(--ws-warn-border);
+  border-top: 3px solid var(--ws-warning-border);
 }
 
 .market-view-switch {
@@ -555,7 +554,7 @@
   padding: 4px;
   gap: 4px;
   background: var(--ws-surface);
-  border: 1px solid var(--ws-border);
+  border: 1px solid var(--ws-line);
   border-radius: 12px;
 }
 
@@ -573,7 +572,7 @@
   font-size: .9rem;
   cursor: pointer;
   background: transparent;
-  color: var(--ws-text-secondary);
+  color: var(--ws-ink-secondary);
 }
 
 .market-view-switch button[aria-pressed="true"] {
@@ -582,7 +581,7 @@
 }
 
 .market-gold-view .market-table-scroll {
-  border: 1px solid var(--ws-border);
+  border: 1px solid var(--ws-line);
   border-radius: 10px;
 }
 
@@ -592,10 +591,10 @@
 .market-gold-view td:nth-child(3) {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  color: var(--ws-text);
+  color: var(--ws-ink);
 }
 .market-gold-view tbody tr:nth-child(even) { background: var(--ws-surface-muted); }
-.market-news-details { margin-top: 18px; border-top: 1px solid var(--ws-border); }
+.market-news-details { margin-top: 18px; border-top: 1px solid var(--ws-line); }
 .market-news-details summary {
   padding: 16px 0;
   font-weight: 650;
@@ -609,7 +608,7 @@
   align-items: center;
   gap: 12px;
   padding: 14px;
-  border: 1px dashed var(--ws-border-strong);
+  border: 1px dashed var(--ws-control-border);
   background: var(--ws-surface-muted);
   border-radius: 8px;
   overflow-wrap: anywhere;

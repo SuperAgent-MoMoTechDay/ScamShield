@@ -1,26 +1,19 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
-  BellRinging,
+  ArrowsClockwise,
   Buildings,
-  ChartLineUp,
   CheckCircle,
-  ClockCounterClockwise,
+  ChartLineUp,
   Coins,
   FileMagnifyingGlass,
-  Info,
   Lightbulb,
-  Minus,
-  ShieldWarning,
-  SlidersHorizontal,
+  MagnifyingGlass,
+  Plus,
   Wallet,
+  WarningCircle,
   WarningOctagon,
+  X,
 } from "@phosphor-icons/react";
 import type { AuthSession } from "../api/auth";
 import { listFraudConversations } from "../api/fraud";
@@ -29,13 +22,25 @@ import { listVentureConversations } from "../api/venture";
 import type { AuthMode } from "./AuthView";
 import { formatVnd } from "../data/content";
 import { computeCashflowSummary } from "../utils/cashflow";
-import { useReveal } from "../hooks/useReveal";
-import { WorkspaceShell } from "./WorkspaceShell";
-import { formatVietnamDateTime } from "./RealEstateHistoryDrawer";
-import heroLensImg from "../assets/hero-lens.jpg";
-import mascotAvatarImg from "../assets/mascot-avatar.jpg";
-import mascotFullImg from "../assets/mascot-full.jpg";
-import "./DashboardOverhaul.css";
+import {
+  describeHistoryError,
+  formatDecimalVi,
+  formatVietnamDateTime,
+} from "../utils/formatters";
+import {
+  buildCaseUrl,
+  type WorkspaceModuleKey,
+} from "../utils/workspaceRouting";
+import { WorkspaceShell, type CommandCaseItem } from "./WorkspaceShell";
+import { CaseList, type CaseRowItem } from "./workspace/CaseList";
+import { StatusBadge } from "./workspace/StatusBadge";
+import { WorkspaceDialog } from "./workspace/WorkspaceDialog";
+import {
+  WorkspaceEmptyState,
+  WorkspaceErrorCallout,
+  WorkspaceSkeletonRows,
+} from "./workspace/AsyncState";
+import "./DashboardPage.css";
 
 interface DashboardPageProps {
   session: AuthSession | null;
@@ -45,81 +50,58 @@ interface DashboardPageProps {
   onLogout: () => void;
 }
 
-interface ActivityItem {
-  id: string;
-  category: string;
-  title: string;
-  detail: string;
-  timeLabel: string;
-  sortTime: number;
-  tone: "safe" | "warn" | "neutral";
-  badge: string;
-  isLive?: boolean;
-  targetPath?: string;
+type ModuleFilter = "all" | WorkspaceModuleKey;
+
+interface SourceSliceState {
+  items: CaseRowItem[];
+  loading: boolean;
+  error: string | null;
 }
 
-interface AlertItem {
-  id: string;
-  tone: "warn" | "safe" | "info";
+const INITIAL_SLICE: SourceSliceState = {
+  items: [],
+  loading: false,
+  error: null,
+};
+
+const SOURCE_LABELS: Record<WorkspaceModuleKey, string> = {
+  fraud: "Kiểm tra hợp đồng",
+  "real-estate": "Thẩm định BĐS",
+  venture: "Tư vấn khởi nghiệp",
+};
+
+const CREATE_OPTIONS: Array<{
+  id: WorkspaceModuleKey;
   title: string;
-  body: string;
-}
-
-type ActivityFilter = "all" | "warn" | "safe";
-
-const SAMPLE_ACTIVITIES: ActivityItem[] = [
+  description: string;
+  path: string;
+  icon: typeof FileMagnifyingGlass;
+}> = [
   {
-    id: "sample-contract-1",
-    category: "Hợp đồng",
-    title: "Hợp đồng góp vốn cam kết lãi suất cố định 48%/năm",
-    detail:
-      "Phát hiện dấu hiệu cam kết lãi suất bất thường và tài khoản nhận tiền là cá nhân ngoài doanh nghiệp.",
-    timeLabel: "Ví dụ minh họa",
-    sortTime: 3,
-    tone: "warn",
-    badge: "Cảnh báo cao",
-    targetPath: "/fraud-detection",
+    id: "fraud",
+    title: "Kiểm tra hợp đồng",
+    description:
+      "Tải tệp hoặc dán nội dung hợp đồng đầu tư, lao động, thuê nhà để rà soát điều khoản rủi ro.",
+    path: "/fraud-detection",
+    icon: FileMagnifyingGlass,
   },
   {
-    id: "sample-estate-1",
-    category: "Bất động sản",
-    title: "Hồ sơ thửa đất TP. Thủ Đức: đối chiếu quy hoạch",
-    detail:
-      "Cần xác minh bổ sung tình trạng thế chấp tại Văn phòng Đăng ký đất đai trước khi đặt cọc.",
-    timeLabel: "Ví dụ minh họa",
-    sortTime: 2,
-    tone: "warn",
-    badge: "Cần xác minh",
-    targetPath: "/real-estate",
+    id: "real-estate",
+    title: "Thẩm định BĐS",
+    description:
+      "Đọc sổ đỏ, hợp đồng đặt cọc, kiểm tra 5 nhóm pháp lý và đối chiếu nguồn quy hoạch.",
+    path: "/real-estate",
+    icon: Buildings,
   },
   {
-    id: "sample-stock-1",
-    category: "Cổ phiếu",
-    title: "Báo cáo tổng quan FPT: biên lợi nhuận và nợ vay",
-    detail:
-      "Dòng tiền hoạt động ổn định, tỷ lệ nợ vay ròng duy trì trong vùng kiểm soát.",
-    timeLabel: "Ví dụ minh họa",
-    sortTime: 1,
-    tone: "safe",
-    badge: "Ổn định",
+    id: "venture",
+    title: "Tư vấn khởi nghiệp",
+    description:
+      "Kiểm tra giả định vốn, thời gian, kịch bản mô phỏng và kế hoạch kiểm chứng phương án.",
+    path: "/venture-advisor",
+    icon: Lightbulb,
   },
 ];
-
-function formatDecimalVi(value: number, digits = 1): string {
-  return value.toFixed(digits).replace(".", ",");
-}
-
-function formatCompactVnd(value: number): string {
-  const abs = Math.abs(value);
-  const sign = value < 0 ? "-" : "";
-  if (abs >= 1_000_000_000) {
-    return `${sign}${formatDecimalVi(abs / 1_000_000_000, 2)} tỷ`;
-  }
-  if (abs >= 1_000_000) {
-    return `${sign}${Math.round(abs / 1_000_000).toLocaleString("vi-VN")} tr`;
-  }
-  return formatVnd(value);
-}
 
 export function DashboardPage({
   session,
@@ -128,16 +110,240 @@ export function DashboardPage({
   onOpenCashflow,
   onLogout,
 }: DashboardPageProps) {
-  const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
-  const [liveHistoryItems, setLiveHistoryItems] = useState<ActivityItem[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
+  const [moduleFilter, setModuleFilter] = useState<ModuleFilter>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
-  // Floating status message dock (collapsed by default to preserve clean canvas)
-  const [popupOpen, setPopupOpen] = useState(false);
-  const [simLiquidityM, setSimLiquidityM] = useState(420);
-  const [simEssentialM, setSimEssentialM] = useState(24);
+  const [fraudSlice, setFraudSlice] = useState<SourceSliceState>(INITIAL_SLICE);
+  const [estateSlice, setEstateSlice] = useState<SourceSliceState>(INITIAL_SLICE);
+  const [ventureSlice, setVentureSlice] = useState<SourceSliceState>(INITIAL_SLICE);
 
-  const ledgerReveal = useReveal<HTMLElement>();
+  // Optional trial cashflow sandbox (only shown when explicitly opened by user)
+  const [sandboxOpen, setSandboxOpen] = useState(false);
+  const [simLiquidityM, setSimLiquidityM] = useState(200);
+  const [simEssentialM, setSimEssentialM] = useState(15);
+
+  const abortControllersRef = useRef<Record<WorkspaceModuleKey, AbortController | null>>({
+    fraud: null,
+    "real-estate": null,
+    venture: null,
+  });
+
+  useEffect(() => {
+    document.title = "Tổng quan - ScamShield";
+    return () => {
+      document.title =
+        "ScamShield - Nền tảng Financial Intelligence, Chống Lừa Đảo & Hỗ Trợ Quyết Định Tài Chính Cá Nhân";
+    };
+  }, []);
+
+  const sessionToken = session?.idToken ?? null;
+  const sessionUid = session?.uid ?? null;
+
+  const fetchSource = useCallback(
+    async (source: WorkspaceModuleKey, token: string) => {
+      abortControllersRef.current[source]?.abort();
+      const controller = new AbortController();
+      abortControllersRef.current[source] = controller;
+
+      const setSlice =
+        source === "fraud"
+          ? setFraudSlice
+          : source === "real-estate"
+            ? setEstateSlice
+            : setVentureSlice;
+
+      setSlice((prev) => ({ ...prev, loading: true, error: null }));
+
+      try {
+        if (source === "fraud") {
+          const res = await listFraudConversations(token, {
+            limit: 4,
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted) return;
+          const mapped: CaseRowItem[] = res.items.map((conv) => {
+            const analysisId =
+              conv.active_analysis_id || conv.latest_analysis_id || null;
+            const rawTime = conv.updated_at || conv.created_at;
+            return {
+              id: `fraud-${conv.id}`,
+              module: "fraud",
+              conversationId: conv.id,
+              analysisId,
+              title: conv.title,
+              preview: conv.last_message_preview || "",
+              updatedAtLabel: formatVietnamDateTime(rawTime),
+              sortTime: Date.parse(rawTime) || 0,
+              hasSavedReport: Boolean(analysisId),
+              archived: conv.archived,
+              targetUrl: buildCaseUrl("fraud", {
+                conversationId: conv.id,
+                analysisId,
+              }),
+            };
+          });
+          setSlice({ items: mapped, loading: false, error: null });
+          return;
+        }
+
+        if (source === "real-estate") {
+          const res = await listRealEstateConversations(token, {
+            limit: 4,
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted) return;
+          const mapped: CaseRowItem[] = res.items.map((conv) => {
+            const analysisId =
+              conv.active_analysis_id || conv.latest_analysis_id || null;
+            const rawTime = conv.updated_at || conv.created_at;
+            return {
+              id: `real-estate-${conv.id}`,
+              module: "real-estate",
+              conversationId: conv.id,
+              analysisId,
+              title: conv.title,
+              preview: conv.last_message_preview || "",
+              updatedAtLabel: formatVietnamDateTime(rawTime),
+              sortTime: Date.parse(rawTime) || 0,
+              hasSavedReport: Boolean(analysisId),
+              archived: conv.archived,
+              targetUrl: buildCaseUrl("real-estate", {
+                conversationId: conv.id,
+                analysisId,
+              }),
+            };
+          });
+          setSlice({ items: mapped, loading: false, error: null });
+          return;
+        }
+
+        const res = await listVentureConversations(token, {
+          limit: 4,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        const mapped: CaseRowItem[] = res.items.map((conv) => {
+          const analysisId =
+            conv.active_analysis_id || conv.latest_analysis_id || null;
+          const rawTime = conv.updated_at || conv.created_at;
+          return {
+            id: `venture-${conv.id}`,
+            module: "venture",
+            conversationId: conv.id,
+            analysisId,
+            title: conv.title,
+            preview: conv.last_message_preview || "",
+            updatedAtLabel: formatVietnamDateTime(rawTime),
+            sortTime: Date.parse(rawTime) || 0,
+            hasSavedReport: Boolean(analysisId),
+            archived: conv.archived,
+            targetUrl: buildCaseUrl("venture", {
+              conversationId: conv.id,
+              analysisId,
+            }),
+          };
+        });
+        setSlice({ items: mapped, loading: false, error: null });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setSlice((prev) => ({
+          ...prev,
+          loading: false,
+          error: describeHistoryError(
+            err,
+            `Chưa tải được lịch sử ${SOURCE_LABELS[source].toLowerCase()}.`
+          ),
+        }));
+      }
+    },
+    []
+  );
+
+  const loadAllSources = useCallback(
+    (token: string) => {
+      void fetchSource("fraud", token);
+      void fetchSource("real-estate", token);
+      void fetchSource("venture", token);
+    },
+    [fetchSource]
+  );
+
+  useEffect(() => {
+    const controllers = abortControllersRef.current;
+    if (!sessionToken || !sessionUid) {
+      controllers.fraud?.abort();
+      controllers["real-estate"]?.abort();
+      controllers.venture?.abort();
+      setFraudSlice(INITIAL_SLICE);
+      setEstateSlice(INITIAL_SLICE);
+      setVentureSlice(INITIAL_SLICE);
+      return;
+    }
+
+    loadAllSources(sessionToken);
+
+    return () => {
+      controllers.fraud?.abort();
+      controllers["real-estate"]?.abort();
+      controllers.venture?.abort();
+    };
+  }, [sessionToken, sessionUid, loadAllSources]);
+
+  const mergedCases = useMemo(() => {
+    const combined = [
+      ...fraudSlice.items,
+      ...estateSlice.items,
+      ...ventureSlice.items,
+    ];
+    combined.sort((a, b) => b.sortTime - a.sortTime);
+    return combined;
+  }, [fraudSlice.items, estateSlice.items, ventureSlice.items]);
+
+  const filteredCases = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return mergedCases.filter((item) => {
+      if (moduleFilter !== "all" && item.module !== moduleFilter) return false;
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.preview.toLowerCase().includes(q) ||
+        SOURCE_LABELS[item.module].toLowerCase().includes(q)
+      );
+    });
+  }, [mergedCases, moduleFilter, searchQuery]);
+
+  const anyLoading =
+    fraudSlice.loading || estateSlice.loading || ventureSlice.loading;
+
+  const failedSources = useMemo(() => {
+    const list: Array<{ key: WorkspaceModuleKey; label: string; error: string }> =
+      [];
+    if (fraudSlice.error) {
+      list.push({ key: "fraud", label: SOURCE_LABELS.fraud, error: fraudSlice.error });
+    }
+    if (estateSlice.error) {
+      list.push({
+        key: "real-estate",
+        label: SOURCE_LABELS["real-estate"],
+        error: estateSlice.error,
+      });
+    }
+    if (ventureSlice.error) {
+      list.push({
+        key: "venture",
+        label: SOURCE_LABELS.venture,
+        error: ventureSlice.error,
+      });
+    }
+    return list;
+  }, [fraudSlice.error, estateSlice.error, ventureSlice.error]);
+
+  const allSourcesFailed =
+    Boolean(session) &&
+    !anyLoading &&
+    failedSources.length === 3 &&
+    mergedCases.length === 0;
 
   const cashflow = session?.account.PersonalCashflow ?? null;
   const summary = useMemo(
@@ -151,1009 +357,517 @@ export function DashboardPage({
     const requiredReserve = essential * 6;
     const suggestedMax = Math.max(0, liquidity - requiredReserve);
     const runwayMonths = essential > 0 ? liquidity / essential : 0;
-    const reserveSharePct =
-      liquidity > 0
-        ? Math.min(100, Math.round((requiredReserve / liquidity) * 100))
-        : 100;
     return {
       liquidity,
       essential,
       requiredReserve,
       suggestedMax,
       runwayMonths,
-      reserveSharePct,
       isAboveMin: liquidity >= requiredReserve,
     };
   }, [simLiquidityM, simEssentialM]);
 
-  useEffect(() => {
-    document.title = "Tổng quan - ScamShield Financial Intelligence";
-    return () => {
-      document.title =
-        "ScamShield - Nền tảng Financial Intelligence, Chống Lừa Đảo & Hỗ Trợ Quyết Định Tài Chính Cá Nhân";
-    };
-  }, []);
-
-  // Load real recent conversations from both /fraud-detection and /real-estate when authenticated
-  const sessionToken = session?.idToken ?? null;
-  const sessionUid = session?.uid ?? null;
-
-  useEffect(() => {
-    if (!sessionToken || !sessionUid) {
-      setLiveHistoryItems([]);
-      setHistoryLoading(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    setHistoryLoading(true);
-
-    Promise.allSettled([
-      listFraudConversations(sessionToken, {
-        limit: 4,
-        signal: controller.signal,
-      }),
-      listRealEstateConversations(sessionToken, {
-        limit: 4,
-        signal: controller.signal,
-      }),
-      listVentureConversations(sessionToken, {
-        limit: 4,
-        signal: controller.signal,
-      }),
-    ])
-      .then(([fraudRes, estateRes, ventureRes]) => {
-        if (controller.signal.aborted) return;
-
-        const merged: ActivityItem[] = [];
-
-        if (fraudRes.status === "fulfilled") {
-          for (const conv of fraudRes.value.items) {
-            const hasAnalysis = Boolean(
-              conv.active_analysis_id || conv.latest_analysis_id
-            );
-            const ts = Date.parse(conv.updated_at || conv.created_at) || 0;
-            merged.push({
-              id: `live-fraud-${conv.id}`,
-              category: "Kiểm tra hợp đồng",
-              title: conv.title,
-              detail:
-                conv.last_message_preview ||
-                "Mở phòng rà soát hợp đồng để xem lại toàn bộ điều khoản và cảnh báo đã lưu.",
-              timeLabel: formatVietnamDateTime(conv.updated_at || conv.created_at),
-              sortTime: ts,
-              tone: hasAnalysis ? "safe" : "neutral",
-              badge: hasAnalysis ? "Đã lưu báo cáo" : "Phiên kiểm tra",
-              isLive: true,
-              targetPath: "/fraud-detection",
-            });
-          }
-        }
-
-        if (estateRes.status === "fulfilled") {
-          for (const conv of estateRes.value.items) {
-            const hasAnalysis = Boolean(
-              conv.active_analysis_id || conv.latest_analysis_id
-            );
-            const ts = Date.parse(conv.updated_at || conv.created_at) || 0;
-            merged.push({
-              id: `live-estate-${conv.id}`,
-              category: "Thẩm định BĐS",
-              title: conv.title,
-              detail:
-                conv.last_message_preview ||
-                "Mở phòng thẩm định bất động sản để xem lại báo cáo pháp lý và quy hoạch.",
-              timeLabel: formatVietnamDateTime(conv.updated_at || conv.created_at),
-              sortTime: ts,
-              tone: hasAnalysis ? "safe" : "neutral",
-              badge: hasAnalysis ? "Đã lưu báo cáo" : "Phiên thẩm định",
-              isLive: true,
-              targetPath: "/real-estate",
-            });
-          }
-        }
-
-        if (ventureRes.status === "fulfilled") {
-          for (const conv of ventureRes.value.items) {
-            const hasAnalysis = Boolean(
-              conv.active_analysis_id || conv.latest_analysis_id
-            );
-            const ts = Date.parse(conv.updated_at || conv.created_at) || 0;
-            merged.push({
-              id: `live-venture-${conv.id}`,
-              category: "Tư vấn khởi nghiệp",
-              title: conv.title,
-              detail:
-                conv.last_message_preview ||
-                "Mở phòng tư vấn ý tưởng để xem lại mô phỏng Monte Carlo và bài phản biện.",
-              timeLabel: formatVietnamDateTime(conv.updated_at || conv.created_at),
-              sortTime: ts,
-              tone: hasAnalysis ? "safe" : "neutral",
-              badge: hasAnalysis ? "Đã lưu kịch bản" : "Phiên tư vấn",
-              isLive: true,
-              targetPath: "/venture-advisor",
-            });
-          }
-        }
-
-        merged.sort((a, b) => b.sortTime - a.sortTime);
-        setLiveHistoryItems(merged.slice(0, 6));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setHistoryLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [sessionToken, sessionUid]);
-
-  // Pointer spotlight tracking via DOM CSS variables (zero React re-renders)
-  const handleSpotlightMove = useCallback(
-    (event: ReactPointerEvent<HTMLElement>) => {
-      const el = event.currentTarget;
-      const rect = el.getBoundingClientRect();
-      el.style.setProperty("--mx", `${event.clientX - rect.left}px`);
-      el.style.setProperty("--my", `${event.clientY - rect.top}px`);
-    },
-    []
+  const commandCases = useMemo<CommandCaseItem[]>(
+    () =>
+      mergedCases.map((item) => ({
+        id: item.id,
+        label: item.title,
+        hint: `${SOURCE_LABELS[item.module]} · ${item.updatedAtLabel}`,
+        onSelect: () => onNavigate(item.targetUrl),
+      })),
+    [mergedCases, onNavigate]
   );
 
-  const recentActivities = useMemo<ActivityItem[]>(() => {
-    const liveList: ActivityItem[] = [];
-
-    if (summary) {
-      liveList.push({
-        id: "act-live-cashflow",
-        category: "Cố vấn dòng tiền",
-        title: "Hồ sơ dòng tiền cá nhân đã đồng bộ hệ thống",
-        detail:
-          summary.status === "within_reserve_limit"
-            ? `Quỹ dự phòng đạt ${formatDecimalVi(
-                summary.emergencyRunwayMonths
-              )} tháng. Hạn mức đầu tư gợi ý ${formatVnd(
-                summary.suggestedMaxInvestment
-              )}.`
-            : `Quỹ dự phòng sau đầu tư còn ${formatDecimalVi(
-                summary.emergencyRunwayMonths
-              )} tháng, thấp hơn mốc tối thiểu 6 tháng.`,
-        timeLabel: "Đồng bộ trực tiếp",
-        sortTime: Date.now(),
-        tone: summary.status === "within_reserve_limit" ? "safe" : "warn",
-        badge:
-          summary.status === "within_reserve_limit" ? "An toàn" : "Cần chú ý",
-        isLive: true,
-      });
-    }
-
-    if (liveHistoryItems.length > 0) {
-      return [...liveList, ...liveHistoryItems];
-    }
-
-    return [...liveList, ...SAMPLE_ACTIVITIES];
-  }, [liveHistoryItems, summary]);
-
-  const filteredActivities = useMemo(() => {
-    if (activityFilter === "all") return recentActivities;
-    return recentActivities.filter((item) => item.tone === activityFilter);
-  }, [recentActivities, activityFilter]);
-
-  const activityCounts = useMemo(
-    () => ({
-      all: recentActivities.length,
-      warn: recentActivities.filter((item) => item.tone === "warn").length,
-      safe: recentActivities.filter((item) => item.tone === "safe").length,
-    }),
-    [recentActivities]
-  );
-
-  const alertsAndSuggestions = useMemo<AlertItem[]>(() => {
-    const items: AlertItem[] = [];
-
-    if (summary) {
-      if (summary.debtToIncomePct > 35) {
-        items.push({
-          id: "alert-dti",
-          tone: "warn",
-          title: `Tỷ lệ trả nợ / thu nhập ở mức ${formatDecimalVi(
-            summary.debtToIncomePct
-          )}%`,
-          body: "Ngưỡng DTI trên 35% làm thu hẹp biên an toàn khi thu nhập biến động. Cần thận trọng với cam kết giải ngân theo tiến độ.",
-        });
-      }
-
-      if (summary.stressedMonthlySurplus < 0) {
-        items.push({
-          id: "alert-stress-negative",
-          tone: "warn",
-          title: "Dòng tiền âm khi thu nhập giảm 20%",
-          body: `Trong kịch bản căng thẳng (thu nhập giảm 20%, chi tiêu tăng 10%), mức thiếu hụt là ${formatVnd(
-            summary.stressedMonthlySurplus
-          )}/tháng.`,
-        });
-      } else if (summary.status === "within_reserve_limit") {
-        items.push({
-          id: "alert-stress-ok",
-          tone: "safe",
-          title: "Kịch bản căng thẳng vẫn duy trì thặng dư",
-          body: `Khi thu nhập giảm 20% và chi tiêu tăng 10%, bạn vẫn giữ được ${formatVnd(
-            summary.stressedMonthlySurplus
-          )}/tháng.`,
-        });
-      }
-    }
-
-    items.push(
-      {
-        id: "tip-contract",
-        tone: "info",
-        title: "Kiểm tra pháp nhân trước khi chuyển tiền góp vốn",
-        body: "Tuyệt đối thận trọng với hợp đồng cam kết lãi suất cố định bất thường hoặc yêu cầu chuyển tiền vào tài khoản cá nhân ngoài công ty.",
-      },
-      {
-        id: "tip-deposit",
-        tone: "info",
-        title: "Kiểm tra tỷ lệ đặt cọc và mốc công chứng BĐS",
-        body: "Yêu cầu đặt cọc trên 30% trước công chứng hoặc thanh toán toàn bộ trước ngày sang tên là tín hiệu rủi ro cần rà soát kỹ.",
-      }
-    );
-
-    return items;
-  }, [summary]);
-
-  const statusMeta = useMemo(() => {
-    if (!session) {
-      return {
-        tone: "neutral" as const,
-        badge: "Chế độ xem trước",
-        headline: "Đo biên an toàn trước khi xuống tiền",
-        description:
-          "Đăng nhập để đồng bộ dòng tiền cá nhân và lưu toàn bộ lịch sử kiểm tra hợp đồng, thẩm định BĐS.",
-        ctaLabel: "Đăng nhập",
-        onCta: () => onOpenAuth("login"),
-      };
-    }
-
-    if (!summary) {
-      return {
-        tone: "neutral" as const,
-        badge: "Chưa thiết lập dòng tiền",
-        headline: "Kích hoạt hồ sơ dòng tiền cá nhân",
-        description:
-          "Nhập nhanh 3 nhóm chỉ số để đo quỹ dự phòng 6 tháng, DTI và hạn mức đầu tư an toàn.",
-        ctaLabel: "Thiết lập hồ sơ",
-        onCta: onOpenCashflow,
-      };
-    }
-
-    if (summary.status === "within_reserve_limit") {
-      return {
-        tone: "safe" as const,
-        badge: "An toàn dự phòng",
-        headline: "Dòng tiền vững nhịp, đủ biên xuống tiền",
-        description: `Bạn giữ được ${formatDecimalVi(
-          summary.emergencyRunwayMonths
-        )} tháng dự phòng sau khoản đầu tư dự kiến.`,
-        ctaLabel: "Cập nhật hồ sơ",
-        onCta: onOpenCashflow,
-      };
-    }
-
-    if (summary.status === "insufficient_liquidity") {
-      return {
-        tone: "warn" as const,
-        badge: "Cảnh báo thanh khoản",
-        headline: "Khoản đầu tư vượt thanh khoản sẵn có",
-        description:
-          "Giảm quy mô giải ngân về trong hạn mức gợi ý trước khi ký cam kết đặt cọc.",
-        ctaLabel: "Cập nhật hồ sơ",
-        onCta: onOpenCashflow,
-      };
-    }
-
-    return {
-      tone: "warn" as const,
-      badge: "Dự phòng dưới 6 tháng",
-      headline: "Quỹ dự phòng thấp hơn mốc an toàn",
-      description: `Còn ${formatDecimalVi(
-        summary.emergencyRunwayMonths
-      )} tháng chi tiêu thiết yếu. Nên thu gọn mức giải ngân về hạn mức gợi ý.`,
-      ctaLabel: "Cập nhật hồ sơ",
-      onCta: onOpenCashflow,
-    };
-  }, [session, summary, onOpenAuth, onOpenCashflow]);
-
-  const currentRunwayMonths = summary
-    ? summary.emergencyRunwayMonths
-    : sandboxEstimate.runwayMonths;
-  const currentSuggestedMax = summary
-    ? summary.suggestedMaxInvestment
-    : sandboxEstimate.suggestedMax;
-  const currentReserveSharePct = summary
-    ? cashflow && cashflow.liquidity > 0
-      ? Math.min(
-          100,
-          Math.round((summary.requiredReserve / cashflow.liquidity) * 100)
-        )
-      : 100
-    : sandboxEstimate.reserveSharePct;
+  const hasActiveFilter = moduleFilter !== "all" || searchQuery.trim().length > 0;
 
   return (
     <WorkspaceShell
       activeNav="overview"
-      title="Trung tâm chỉ huy tài chính"
-      subtitle={
-        session
-          ? `Xin chào ${session.account.Name}. Chọn phân hệ thẩm định sẵn sàng hoặc rà soát sức chịu tải dòng tiền trước khi ký kết.`
-          : "Kiểm tra rủi ro hợp đồng, thẩm định bất động sản và đo sức chịu tải dòng tiền trong một không gian thống nhất."
-      }
+      title="Tổng quan"
+      subtitle="Tiếp tục hồ sơ đang kiểm tra hoặc mở một phân hệ thẩm định mới."
       session={session}
       onNavigate={onNavigate}
       onOpenAuth={onOpenAuth}
       onOpenCashflow={onOpenCashflow}
       onLogout={onLogout}
+      loadedCasesForSearch={commandCases}
+      topbarActions={
+        <button
+          type="button"
+          className="ws-btn ws-btn-primary"
+          onClick={() => setCreateDialogOpen(true)}
+        >
+          <Plus size={16} weight="bold" aria-hidden="true" />
+          <span>Tạo hồ sơ</span>
+        </button>
+      }
     >
-      {/* Section 1: Gapless Asymmetric Bento Grid (6+6 / 7+5) */}
-      <section
-        className="sc-bento-section sc-enter sc-enter-1"
-        aria-label="Danh mục phân hệ tác vụ"
-      >
-        <div className="sc-bento-grid">
-          {/* Cell 1: Contract & Fraud Detection (col-span-6, READY) */}
-          <button
-            type="button"
-            className="sc-tile sc-tile-contract-ready"
-            onPointerMove={handleSpotlightMove}
-            onClick={() => onNavigate("/fraud-detection")}
-          >
-            <div className="sc-tile-content">
-              <div className="sc-tile-top">
-                <span className="sc-tile-icon" aria-hidden="true">
-                  <FileMagnifyingGlass size={22} weight="duotone" />
-                </span>
-                <span className="sc-flag is-safe">Sẵn sàng</span>
-              </div>
-
-              <div className="sc-tile-body">
-                <h2 className="sc-tile-title">Kiểm tra hợp đồng &amp; gian lận</h2>
-                <p className="sc-tile-desc">
-                  Rà soát hợp đồng đầu tư, lao động và thuê nhà. Tự động phát hiện
-                  điều khoản bất thường, đối chiếu mã số thuế và cảnh báo lừa đảo
-                  công khai.
-                </p>
-                <div className="sc-tile-tags" aria-label="Loại hợp đồng hỗ trợ">
-                  <span>HĐ đầu tư</span>
-                  <span>HĐ lao động</span>
-                  <span>HĐ thuê nhà</span>
-                </div>
-              </div>
-
-              <span className="sc-tile-cta">
-                <span>Mở phòng rà soát hợp đồng</span>
-                <ArrowRight size={16} weight="bold" aria-hidden="true" />
-              </span>
-            </div>
-          </button>
-
-          {/* Cell 2: Real Estate Due Diligence (col-span-6, READY, Lens visual) */}
-          <button
-            type="button"
-            className="sc-tile sc-tile-estate"
-            onPointerMove={handleSpotlightMove}
-            onClick={() => onNavigate("/real-estate")}
-          >
-            <img
-              src={heroLensImg}
-              alt=""
-              aria-hidden="true"
-              className="sc-tile-bg-img"
-            />
-            <div className="sc-tile-content">
-              <div className="sc-tile-top">
-                <span className="sc-tile-icon" aria-hidden="true">
-                  <Buildings size={22} weight="duotone" />
-                </span>
-                <span className="sc-flag is-safe">Sẵn sàng</span>
-              </div>
-
-              <div className="sc-tile-body">
-                <h2 className="sc-tile-title">Thẩm định hồ sơ BĐS</h2>
-                <p className="sc-tile-desc">
-                  Đọc sổ đỏ, hợp đồng đặt cọc và mua bán nhiều trang. Kiểm tra 5
-                  hạng mục pháp lý trọng yếu và đối chiếu nguồn quy hoạch chính
-                  thức.
-                </p>
-                <div className="sc-tile-tags" aria-label="Hồ sơ hỗ trợ">
-                  <span>Sổ đỏ / GCN</span>
-                  <span>HĐ đặt cọc</span>
-                  <span>Quy hoạch .gov.vn</span>
-                </div>
-              </div>
-
-              <span className="sc-tile-cta">
-                <span>Mở phòng thẩm định BĐS</span>
-                <ArrowRight size={16} weight="bold" aria-hidden="true" />
-              </span>
-            </div>
-          </button>
-
-          {/* Cell 3: Student VentureAdvisor (col-span-5, READY) */}
-          <button
-            type="button"
-            className="sc-tile sc-tile-venture-ready"
-            onPointerMove={handleSpotlightMove}
-            onClick={() => onNavigate("/venture-advisor")}
-          >
-            <div className="sc-tile-content">
-              <div className="sc-tile-top">
-                <span className="sc-tile-icon" aria-hidden="true">
-                  <Lightbulb size={22} weight="duotone" />
-                </span>
-                <span className="sc-flag is-safe">Sẵn sàng</span>
-              </div>
-
-              <div className="sc-tile-body">
-                <h2 className="sc-tile-title">Tư vấn ý tưởng &amp; khởi nghiệp</h2>
-                <p className="sc-tile-desc">
-                  Lọc bẫy tài chính, chạy 2.000 kịch bản Monte Carlo tìm Điểm Gãy hòa vốn, so sánh chi phí cơ hội và lập kế hoạch thử nghiệm 48 giờ.
-                </p>
-                <div className="sc-tile-tags" aria-label="Tính năng nổi bật">
-                  <span>15 ngách chuẩn</span>
-                  <span>Monte Carlo 2.000</span>
-                  <span>Devil's Advocate</span>
-                </div>
-              </div>
-
-              <span className="sc-tile-cta">
-                <span>Mở phòng tư vấn ý tưởng</span>
-                <ArrowRight size={16} weight="bold" aria-hidden="true" />
-              </span>
-            </div>
-          </button>
-
-          {/* Cell 4: Personal Cashflow Advisor & Live Reserve Bar (col-span-7) */}
-          <div
-            className="sc-tile sc-tile-advisor"
-            onPointerMove={handleSpotlightMove}
-          >
-            <img
-              src={mascotFullImg}
-              alt=""
-              aria-hidden="true"
-              className="sc-tile-mascot"
-            />
-            <div className="sc-tile-content">
-              <div className="sc-tile-top">
-                <span className="sc-tile-icon" aria-hidden="true">
-                  <Wallet size={22} weight="duotone" />
-                </span>
-                <span
-                  className={`sc-flag is-${
-                    statusMeta.tone === "warn" ? "warn" : "safe"
-                  }`}
-                >
-                  {summary ? statusMeta.badge : "Sẵn sàng"}
-                </span>
-              </div>
-
-              <div className="sc-tile-body sc-advisor-body">
-                <h2 className="sc-tile-title">Cố vấn &amp; biên an toàn dòng tiền</h2>
-                <p className="sc-tile-desc">
-                  {summary
-                    ? `Hạn mức xuống tiền gợi ý hiện tại là ${formatVnd(
-                        summary.suggestedMaxInvestment
-                      )}, duy trì quỹ dự phòng ${formatDecimalVi(
-                        summary.emergencyRunwayMonths
-                      )} tháng.`
-                    : "Ước tính nhanh hạn mức xuống tiền an toàn sau khi giữ lại tối thiểu 6 tháng chi tiêu thiết yếu."}
-                </p>
-
-                {!summary ? (
-                  <div className="sc-inline-sim">
-                    <div className="sc-inline-sim-grid">
-                      <div className="sc-slider-row">
-                        <div className="sc-slider-labels">
-                          <label htmlFor="dash-sim-liquidity">
-                            Tiền mặt sẵn có
-                          </label>
-                          <span>{simLiquidityM} tr</span>
-                        </div>
-                        <input
-                          id="dash-sim-liquidity"
-                          type="range"
-                          min={100}
-                          max={2000}
-                          step={20}
-                          value={simLiquidityM}
-                          onChange={(e) =>
-                            setSimLiquidityM(Number(e.target.value))
-                          }
-                          className="sc-range"
-                        />
-                      </div>
-
-                      <div className="sc-slider-row">
-                        <div className="sc-slider-labels">
-                          <label htmlFor="dash-sim-essential">
-                            Chi thiết yếu/tháng
-                          </label>
-                          <span>{simEssentialM} tr</span>
-                        </div>
-                        <input
-                          id="dash-sim-essential"
-                          type="range"
-                          min={8}
-                          max={80}
-                          step={2}
-                          value={simEssentialM}
-                          onChange={(e) =>
-                            setSimEssentialM(Number(e.target.value))
-                          }
-                          className="sc-range"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className="sc-allocation-strip"
-                    aria-label="Phân bổ thanh khoản và dự phòng"
-                  >
-                    <div className="sc-allocation-labels">
-                      <span>
-                        Dự phòng 6 tháng: {currentReserveSharePct}% thanh khoản
-                      </span>
-                      <span>
-                        Biên đầu tư: {100 - currentReserveSharePct}%
-                      </span>
-                    </div>
-                    <div className="sc-allocation-line" aria-hidden="true">
-                      <span
-                        className="sc-allocation-reserve"
-                        style={{ width: `${currentReserveSharePct}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="sc-advisor-actions">
-                <button
-                  type="button"
-                  className="sc-inline-cta-btn"
-                  onClick={statusMeta.onCta}
-                >
-                  <span>
-                    {summary
-                      ? "Cập nhật hồ sơ dòng tiền"
-                      : session
-                        ? "Thiết lập hồ sơ dòng tiền"
-                        : "Đăng nhập để lưu hồ sơ"}
-                  </span>
-                  <ArrowRight size={15} weight="bold" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="sc-tile sc-tile-stocks"
-            onPointerMove={handleSpotlightMove}
-            onClick={() => onNavigate("/stock")}
-          >
-            <div className="sc-tile-content">
-              <div className="sc-tile-top">
-                <span className="sc-tile-icon" aria-hidden="true">
-                  <ChartLineUp size={21} weight="regular" />
-                </span>
-              </div>
-
-              <div className="sc-tile-body">
-                <h2 className="sc-tile-title">Phân tích cổ phiếu VN50</h2>
-                <p className="sc-tile-desc">
-                  Đọc báo cáo tài chính doanh nghiệp, chấm điểm chất lượng cơ bản
-                  và mô hình định lượng kiểm soát rủi ro danh mục.
-                </p>
-              </div>
-
-              <span className="sc-tile-cta">
-                <span>Tra cứu mã cổ phiếu</span>
-                <ArrowRight size={15} weight="bold" aria-hidden="true" />
-              </span>
-            </div>
-          </button>
-          <button
-            type="button"
-            className="sc-tile sc-tile-gold"
-            onPointerMove={handleSpotlightMove}
-            onClick={() => onNavigate("/gold")}
-          >
-            <div className="sc-tile-content">
-              <div className="sc-tile-top">
-                <span className="sc-tile-icon" aria-hidden="true">
-                  <Coins size={21} aria-hidden="true" />
-                </span>
-              </div>
-              <div className="sc-tile-body">
-                <h2 className="sc-tile-title">Phân tích vàng</h2>
-                <p className="sc-tile-desc">
-                  Xem bản tin vàng theo ngày và ước tính rủi ro từ lịch sử giá mua, bán.
-                </p>
-              </div>
-              <span className="sc-tile-cta">
-                <span>Mở thị trường vàng</span>
-                <ArrowRight size={15} weight="bold" aria-hidden="true" />
-              </span>
-            </div>
-          </button>
-        </div>
-      </section>
-
-      {/* Section 2: Open Precision Telemetry Ribbon (No Card Boxes) */}
-      <section
-        className="sc-ribbon sc-enter sc-enter-2"
-        aria-label="Chỉ số sức khỏe tài chính"
-      >
-        <dl className="sc-ribbon-grid">
-          <div className="sc-ribbon-item">
-            <dt>{summary ? "Thặng dư hàng tháng" : "Hạn mức ước tính"}</dt>
-            <dd
-              className={
-                summary
-                  ? summary.monthlySurplus >= 0
-                    ? "is-positive"
-                    : "is-warn"
-                  : sandboxEstimate.isAboveMin
-                    ? "is-positive"
-                    : "is-warn"
-              }
-            >
-              {summary
-                ? formatVnd(summary.monthlySurplus)
-                : formatVnd(sandboxEstimate.suggestedMax)}
-            </dd>
-            <span className="sc-ribbon-sub">
-              {summary
-                ? `Thu nhập ${formatVnd(summary.monthlyIncome)}`
-                : `Từ ${simLiquidityM} tr tiền mặt sẵn có`}
-            </span>
-          </div>
-
-          <div className="sc-ribbon-item">
-            <dt>Quỹ dự phòng hiện tại</dt>
-            <dd
-              className={currentRunwayMonths >= 6 ? "is-positive" : "is-warn"}
-            >
-              {formatDecimalVi(currentRunwayMonths)} tháng
-            </dd>
-            <span className="sc-ribbon-sub">
-              Chuẩn an toàn tối thiểu 6,0 tháng
-            </span>
-          </div>
-
-          <div className="sc-ribbon-item">
-            <dt>
-              {summary
-                ? "Tỷ lệ nợ / thu nhập (DTI)"
-                : "Dự phòng bắt buộc (6 tháng)"}
-            </dt>
-            <dd
-              className={
-                summary
-                  ? summary.debtToIncomePct <= 35
-                    ? "is-positive"
-                    : "is-warn"
-                  : ""
-              }
-            >
-              {summary
-                ? `${formatDecimalVi(summary.debtToIncomePct)}%`
-                : formatVnd(sandboxEstimate.requiredReserve)}
-            </dd>
-            <span className="sc-ribbon-sub">
-              {summary
-                ? "Ngưỡng kiểm soát dưới 35%"
-                : `Tính trên ${simEssentialM} tr/tháng chi thiết yếu`}
-            </span>
-          </div>
-
-          <div className="sc-ribbon-item">
-            <dt>
-              {summary
-                ? "Biên chịu tải (-20% thu nhập)"
-                : "Trạng thái biên dự phòng"}
-            </dt>
-            <dd
-              className={
-                summary
-                  ? summary.stressedMonthlySurplus >= 0
-                    ? "is-positive"
-                    : "is-warn"
-                  : sandboxEstimate.isAboveMin
-                    ? "is-positive"
-                    : "is-warn"
-              }
-            >
-              {summary
-                ? formatVnd(summary.stressedMonthlySurplus)
-                : sandboxEstimate.isAboveMin
-                  ? "Đạt chuẩn 6 tháng"
-                  : "Chưa đủ 6 tháng"}
-            </dd>
-            <span className="sc-ribbon-sub">
-              {summary
-                ? "Giả định chi tiêu đồng thời tăng 10%"
-                : "Điều chỉnh trực tiếp thanh trượt ở phía trên"}
-            </span>
-          </div>
-        </dl>
-      </section>
-
-      {/* Section 3: Editorial Intelligence Ledger & Sticky Risk Advisory */}
-      <section
-        ref={ledgerReveal.ref}
-        className={`sc-intel-section ${ledgerReveal.isVisible ? "is-visible" : ""}`}
-        aria-label="Hoạt động gần đây và khuyến nghị kiểm soát"
-      >
-        <div className="sc-ledger">
-          <div className="sc-ledger-head">
-            <div>
-              <div className="sc-subhead-row">
-                <ClockCounterClockwise
-                  size={19}
-                  weight="bold"
-                  className="sc-accent-icon"
-                  aria-hidden="true"
-                />
-                <h2 className="sc-subhead-title">Hoạt động gần đây</h2>
-              </div>
-              <p className="sc-subhead-note">
-                {liveHistoryItems.length > 0
-                  ? "Đồng bộ trực tiếp từ các phiên kiểm tra hợp đồng và thẩm định BĐS đã lưu"
-                  : summary
-                    ? "Bao gồm hồ sơ dòng tiền trực tiếp và ví dụ minh họa phân loại rủi ro"
-                    : "Ví dụ minh họa cách hệ thống đánh dấu tín hiệu rủi ro tài chính"}
-              </p>
-            </div>
-
-            <div
-              className="sc-filter-bar"
-              role="tablist"
-              aria-label="Lọc hoạt động theo mức độ"
-            >
-              {(
-                [
-                  { id: "all", label: "Tất cả", count: activityCounts.all },
-                  { id: "warn", label: "Cảnh báo", count: activityCounts.warn },
-                  { id: "safe", label: "Ổn định", count: activityCounts.safe },
-                ] as const
-              ).map((tab) => {
-                const isSelected = activityFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    className={`sc-filter-pill ${
-                      isSelected ? "is-active" : ""
-                    }`}
-                    onClick={() => setActivityFilter(tab.id)}
-                  >
-                    <span>{tab.label}</span>
-                    <span className="sc-filter-num">{tab.count}</span>
+      <div className="ws-dash-grid">
+        {/* Primary Column: Open Task List (Guest) or Recent Cases (Authed) */}
+        <section
+          className="ws-dash-primary"
+          aria-labelledby="dash-cases-heading"
+        >
+          <section aria-labelledby="dash-market-heading" className="ws-dash-market">
+            <h2 id="dash-market-heading" className="ws-section-title">Theo dõi thị trường</h2>
+            <ul className="ws-dash-task-list">
+              {[
+                { path: "/stock", title: "Phân tích cổ phiếu", description: "Chọn trong 50 mã để xem biểu đồ, đánh giá doanh nghiệp và bản tin.", icon: ChartLineUp },
+                { path: "/gold", title: "Thị trường vàng", description: "So sánh giá mua, bán và phân tích rủi ro từ lịch sử giá.", icon: Coins },
+              ].map(({ path, title, description, icon: Icon }) => (
+                <li key={path} className="ws-dash-task-row">
+                  <button type="button" className="ws-dash-task-btn" onClick={() => onNavigate(path)}>
+                    <span className="ws-dash-task-icon" aria-hidden="true"><Icon size={20} /></span>
+                    <span className="ws-dash-task-title">{title}</span>
+                    <span className="ws-dash-task-desc">{description}</span>
+                    <span className="ws-dash-task-arrow" aria-hidden="true"><ArrowRight size={16} /></span>
                   </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {historyLoading && liveHistoryItems.length === 0 ? (
-            <div className="sc-skeleton-list" aria-busy="true" aria-label="Đang tải lịch sử hoạt động">
-              <div className="sc-skeleton-row" />
-              <div className="sc-skeleton-row" />
-              <div className="sc-skeleton-row" />
-            </div>
-          ) : filteredActivities.length === 0 ? (
-            <div className="sc-empty">
-              <p>Không có bản ghi nào khớp bộ lọc đang chọn.</p>
-              <button
-                type="button"
-                className="sc-text-link"
-                onClick={() => setActivityFilter("all")}
-              >
-                <span>Hiển thị tất cả</span>
-                <ArrowRight size={14} weight="bold" aria-hidden="true" />
-              </button>
-            </div>
-          ) : (
-            <ul className="sc-ledger-list">
-              {filteredActivities.map((activity) => (
-                <li
-                  key={activity.id}
-                  className={`sc-ledger-row ${activity.isLive ? "is-live" : ""} ${
-                    activity.targetPath ? "is-clickable" : ""
-                  }`}
-                >
-                  <div className="sc-ledger-main">
-                    <div className="sc-ledger-meta">
-                      <span className="sc-ledger-cat">{activity.category}</span>
-                      <span className="sc-ledger-time">
-                        {activity.timeLabel}
-                      </span>
-                    </div>
-                    <h3 className="sc-ledger-title">{activity.title}</h3>
-                    <p className="sc-ledger-detail">{activity.detail}</p>
-                  </div>
-                  <div className="sc-ledger-side">
-                    <span className={`sc-flag is-${activity.tone}`}>
-                      {activity.badge}
-                    </span>
-                    {activity.targetPath && (
-                      <button
-                        type="button"
-                        className="sc-ledger-open"
-                        onClick={() => onNavigate(activity.targetPath!)}
-                      >
-                        <span>Mở phân hệ</span>
-                        <ArrowRight size={13} weight="bold" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
                 </li>
               ))}
             </ul>
-          )}
-        </div>
+          </section>
+          {!session ? (
+            <>
+              <div className="ws-dash-section-head">
+                <div>
+                  <h2 id="dash-cases-heading" className="ws-section-title">
+                    Chọn tác vụ kiểm tra
+                  </h2>
+                  <p className="ws-section-sub">
+                    Kiểm tra trực tiếp ngay bây giờ, hoặc{" "}
+                    <button
+                      type="button"
+                      className="ws-inline-link"
+                      onClick={() => onOpenAuth("login")}
+                    >
+                      đăng nhập
+                    </button>{" "}
+                    để lưu lịch sử hồ sơ theo tài khoản.
+                  </p>
+                </div>
+              </div>
 
-        <aside className="sc-advisory" aria-labelledby="sc-advisory-title">
-          <div className="sc-advisory-head">
-            <div className="sc-subhead-row">
-              <BellRinging
-                size={19}
-                weight="bold"
-                className="sc-accent-icon"
-                aria-hidden="true"
-              />
-              <h2 id="sc-advisory-title" className="sc-subhead-title">
-                Cảnh báo &amp; Gợi ý
+              <ul className="ws-dash-task-list">
+                {CREATE_OPTIONS.map((opt) => {
+                  const Icon = opt.icon;
+                  return (
+                    <li key={opt.id} className="ws-dash-task-row">
+                      <button
+                        type="button"
+                        className="ws-dash-task-btn"
+                        onClick={() => onNavigate(opt.path)}
+                      >
+                        <span className="ws-dash-task-icon" aria-hidden="true">
+                          <Icon size={20} weight="regular" />
+                        </span>
+                        <span className="ws-dash-task-title">{opt.title}</span>
+                        <span className="ws-dash-task-desc">
+                          {opt.description}
+                        </span>
+                        <span className="ws-dash-task-arrow" aria-hidden="true">
+                          <ArrowRight size={16} weight="regular" />
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : (
+            <>
+              <div className="ws-dash-section-head">
+                <div>
+                  <h2 id="dash-cases-heading" className="ws-section-title">
+                    Hồ sơ cập nhật gần đây
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  className="ws-btn ws-btn-ghost ws-btn-sm"
+                  disabled={anyLoading}
+                  onClick={() => {
+                    if (sessionToken) loadAllSources(sessionToken);
+                  }}
+                >
+                  <ArrowsClockwise size={15} weight="regular" aria-hidden="true" />
+                  <span>{anyLoading ? "Đang tải..." : "Làm mới"}</span>
+                </button>
+              </div>
+
+              {/* Filter Tabs & Search */}
+              <div className="ws-dash-toolbar">
+                <div
+                  className="ws-dash-tabs"
+                  role="tablist"
+                  aria-label="Lọc theo phân hệ"
+                >
+                  {(
+                    [
+                      { id: "all", label: "Tất cả" },
+                      { id: "fraud", label: "Hợp đồng" },
+                      { id: "real-estate", label: "BĐS" },
+                      { id: "venture", label: "Khởi nghiệp" },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={moduleFilter === tab.id}
+                      className={`ws-dash-tab ${
+                        moduleFilter === tab.id ? "is-active" : ""
+                      }`}
+                      onClick={() => setModuleFilter(tab.id)}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="ws-dash-search-wrap">
+                  <MagnifyingGlass size={15} weight="regular" aria-hidden="true" />
+                  <label htmlFor="dash-local-search" className="ws-sr-only">
+                    Tìm trong hồ sơ gần đây
+                  </label>
+                  <input
+                    id="dash-local-search"
+                    type="search"
+                    className="ws-dash-search-input"
+                    placeholder="Tìm hồ sơ..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Partial Source Failure Banner */}
+              {failedSources.length > 0 && !allSourcesFailed && (
+                <div className="ws-dash-partial-errors" role="alert">
+                  {failedSources.map((src) => (
+                    <div key={src.key} className="ws-dash-partial-row">
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "8px",
+                        }}
+                      >
+                        <WarningCircle size={16} weight="fill" aria-hidden="true" />
+                        <span>
+                          <strong>{src.label}:</strong> {src.error}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        className="ws-btn ws-btn-secondary ws-btn-sm"
+                        onClick={() => {
+                          if (sessionToken) void fetchSource(src.key, sessionToken);
+                        }}
+                      >
+                        Thử lại
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Body States */}
+              {anyLoading && mergedCases.length === 0 ? (
+                <WorkspaceSkeletonRows rows={5} />
+              ) : allSourcesFailed ? (
+                <WorkspaceErrorCallout
+                  title="Chưa tải được lịch sử."
+                  message="Cả ba nguồn lịch sử (Hợp đồng, BĐS, Khởi nghiệp) đều gặp lỗi kết nối hoặc hết hạn phiên. Vui lòng thử lại."
+                  onRetry={() => {
+                    if (sessionToken) loadAllSources(sessionToken);
+                  }}
+                />
+              ) : mergedCases.length === 0 ? (
+                <WorkspaceEmptyState
+                  title="Bạn chưa có hồ sơ đã lưu."
+                  description="Tạo hồ sơ kiểm tra hợp đồng, thẩm định bất động sản hoặc phân tích ý tưởng khởi nghiệp để bắt đầu lưu lịch sử theo tài khoản."
+                  action={
+                    <button
+                      type="button"
+                      className="ws-btn ws-btn-primary"
+                      onClick={() => setCreateDialogOpen(true)}
+                    >
+                      <Plus size={16} weight="bold" aria-hidden="true" />
+                      <span>Tạo hồ sơ đầu tiên</span>
+                    </button>
+                  }
+                />
+              ) : filteredCases.length === 0 ? (
+                <WorkspaceEmptyState
+                  title="Không tìm thấy hồ sơ phù hợp."
+                  description="Thử xóa bộ lọc hoặc từ khóa đang nhập để xem lại các hồ sơ cập nhật gần đây."
+                  action={
+                    hasActiveFilter ? (
+                      <button
+                        type="button"
+                        className="ws-btn ws-btn-secondary ws-btn-sm"
+                        onClick={() => {
+                          setModuleFilter("all");
+                          setSearchQuery("");
+                        }}
+                      >
+                        Xóa bộ lọc
+                      </button>
+                    ) : undefined
+                  }
+                />
+              ) : (
+                <>
+                  <CaseList
+                    items={filteredCases}
+                    onOpenCase={(item) => onNavigate(item.targetUrl)}
+                  />
+                  <p className="ws-dash-scope-note">
+                    Hiển thị {filteredCases.length} hồ sơ cập nhật gần đây. Mở
+                    từng phân hệ để xem đầy đủ lịch sử.
+                  </p>
+                </>
+              )}
+            </>
+          )}
+        </section>
+
+        {/* Secondary Cashflow Rail (292px) */}
+        <aside className="ws-dash-rail" aria-labelledby="dash-cashflow-heading">
+          <div className="ws-rail-panel">
+            <div className="ws-rail-head">
+              <h2 id="dash-cashflow-heading" className="ws-section-title">
+                Dòng tiền cá nhân
               </h2>
             </div>
-            <span className="sc-advisory-count">
-              {alertsAndSuggestions.length} mục
-            </span>
+
+            {!session ? (
+              <>
+                <p className="ws-section-sub" style={{ margin: 0 }}>
+                  Lưu 6 chỉ số dòng tiền sau khi đăng nhập để đối chiếu quỹ dự
+                  phòng 6 tháng khi kiểm tra hợp đồng, BĐS hoặc khởi nghiệp.
+                </p>
+                <div className="ws-rail-actions">
+                  <button
+                    type="button"
+                    className="ws-btn ws-btn-secondary ws-btn-sm"
+                    onClick={() => setSandboxOpen((prev) => !prev)}
+                  >
+                    {sandboxOpen ? "Ẩn bản ước tính thử" : "Mở ước tính thử"}
+                  </button>
+                </div>
+              </>
+            ) : !summary ? (
+              <>
+                <p className="ws-section-sub" style={{ margin: 0 }}>
+                  Chưa thiết lập hồ sơ dòng tiền. Nhập 6 chỉ số cơ bản để biết
+                  hạn mức xuống tiền giữ nguyên quỹ dự phòng 6 tháng.
+                </p>
+                <div className="ws-rail-actions">
+                  <button
+                    type="button"
+                    className="ws-btn ws-btn-secondary ws-btn-sm"
+                    onClick={onOpenCashflow}
+                  >
+                    <Wallet size={15} weight="regular" aria-hidden="true" />
+                    <span>Thiết lập dòng tiền</span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="ws-rail-hero">
+                  <span className="ws-rail-hero-label">
+                    Quỹ dự phòng sau đầu tư
+                  </span>
+                  <span className="ws-rail-hero-value">
+                    {formatDecimalVi(summary.emergencyRunwayMonths)} tháng
+                  </span>
+
+                  {summary.status === "within_reserve_limit" ? (
+                    <span className="ws-rail-status is-positive">
+                      <CheckCircle size={15} weight="fill" aria-hidden="true" />
+                      <span>Trong ngưỡng dự phòng 6 tháng</span>
+                    </span>
+                  ) : summary.status === "insufficient_liquidity" ? (
+                    <span className="ws-rail-status is-danger">
+                      <WarningOctagon
+                        size={15}
+                        weight="fill"
+                        aria-hidden="true"
+                      />
+                      <span>Khoản đầu tư vượt thanh khoản sẵn có</span>
+                    </span>
+                  ) : (
+                    <span className="ws-rail-status is-warning">
+                      <WarningCircle
+                        size={15}
+                        weight="fill"
+                        aria-hidden="true"
+                      />
+                      <span>Dưới mốc dự phòng 6 tháng</span>
+                    </span>
+                  )}
+                </div>
+
+                <dl className="ws-rail-dl">
+                  <div className="ws-rail-dl-row">
+                    <dt>Hạn mức đầu tư gợi ý</dt>
+                    <dd>{formatVnd(summary.suggestedMaxInvestment)}</dd>
+                  </div>
+                  <div className="ws-rail-dl-row">
+                    <dt>Thặng dư hàng tháng</dt>
+                    <dd
+                      className={
+                        summary.monthlySurplus >= 0 ? "" : "is-danger"
+                      }
+                    >
+                      {formatVnd(summary.monthlySurplus)}
+                    </dd>
+                  </div>
+                  <div className="ws-rail-dl-row">
+                    <dt>Tỷ lệ trả nợ (DTI)</dt>
+                    <dd
+                      className={
+                        summary.debtToIncomePct > 35 ? "is-warning" : ""
+                      }
+                    >
+                      {formatDecimalVi(summary.debtToIncomePct)}%
+                    </dd>
+                  </div>
+                  <div className="ws-rail-dl-row">
+                    <dt>Kịch bản căng thẳng</dt>
+                    <dd
+                      className={
+                        summary.stressedMonthlySurplus >= 0 ? "" : "is-danger"
+                      }
+                    >
+                      {formatVnd(summary.stressedMonthlySurplus)}
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="ws-rail-actions">
+                  <button
+                    type="button"
+                    className="ws-btn ws-btn-secondary ws-btn-sm"
+                    onClick={onOpenCashflow}
+                  >
+                    <span>Cập nhật dòng tiền</span>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
 
-          <ul className="sc-advisory-list">
-            {alertsAndSuggestions.map((alert) => (
-              <li
-                key={alert.id}
-                className={`sc-advisory-item is-${alert.tone}`}
-              >
-                <span className="sc-advisory-icon" aria-hidden="true">
-                  {alert.tone === "warn" ? (
-                    <WarningOctagon size={17} weight="fill" />
-                  ) : alert.tone === "safe" ? (
-                    <CheckCircle size={17} weight="fill" />
-                  ) : (
-                    <Info size={17} weight="fill" />
-                  )}
-                </span>
-                <div className="sc-advisory-copy">
-                  <h3>{alert.title}</h3>
-                  <p>{alert.body}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </aside>
-      </section>
-
-      {/* Bottom-Right Assistant Status Dock (Minimized by Default) */}
-      <aside
-        className={`sc-msg-dock ${popupOpen ? "is-open" : "is-minimized"}`}
-        aria-label="Tóm tắt trạng thái dòng tiền"
-      >
-        {popupOpen ? (
-          <div className={`sc-msg-card is-${statusMeta.tone}`}>
-            <div className="sc-msg-head">
-              <div className="sc-msg-sender">
-                <span className="sc-msg-avatar" aria-hidden="true">
-                  <img src={mascotAvatarImg} alt="" className="ws-brand-img" />
-                </span>
-                <div className="sc-msg-sender-meta">
-                  <strong>Trợ lý dòng tiền</strong>
-                  <span className={`sc-msg-status is-${statusMeta.tone}`}>
-                    {statusMeta.tone === "safe" ? (
-                      <CheckCircle size={12} weight="fill" aria-hidden="true" />
-                    ) : statusMeta.tone === "warn" ? (
-                      <WarningOctagon
-                        size={12}
-                        weight="fill"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <ShieldWarning
-                        size={12}
-                        weight="fill"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>{statusMeta.badge}</span>
-                  </span>
-                </div>
+          {/* Explicit opt-in sandbox for guests (clearly marked unsaved) */}
+          {!session && sandboxOpen && (
+            <div className="ws-rail-panel">
+              <div className="ws-rail-head">
+                <h3 className="wa-rail-title">Ước tính quy tắc 6 tháng</h3>
+                <StatusBadge tone="warning">Bản thử — chưa lưu</StatusBadge>
               </div>
 
-              <button
-                type="button"
-                className="sc-msg-close"
-                aria-label="Thu gọn hộp trợ lý"
-                title="Thu gọn"
-                onClick={() => setPopupOpen(false)}
-              >
-                <Minus size={15} weight="bold" aria-hidden="true" />
-              </button>
-            </div>
+              <div className="ws-field">
+                <label htmlFor="dash-sim-liq" className="ws-label">
+                  Thanh khoản sẵn có:{" "}
+                  <strong className="ws-num">{simLiquidityM} triệu ₫</strong>
+                </label>
+                <input
+                  id="dash-sim-liq"
+                  type="range"
+                  min={20}
+                  max={1000}
+                  step={10}
+                  value={simLiquidityM}
+                  onChange={(e) => setSimLiquidityM(Number(e.target.value))}
+                />
+              </div>
 
-            <div className="sc-msg-body">
-              <p className="sc-msg-title">{statusMeta.headline}</p>
-              <p className="sc-msg-desc">{statusMeta.description}</p>
+              <div className="ws-field">
+                <label htmlFor="dash-sim-ess" className="ws-label">
+                  Chi thiết yếu + trả nợ / tháng:{" "}
+                  <strong className="ws-num">{simEssentialM} triệu ₫</strong>
+                </label>
+                <input
+                  id="dash-sim-ess"
+                  type="range"
+                  min={5}
+                  max={100}
+                  step={1}
+                  value={simEssentialM}
+                  onChange={(e) => setSimEssentialM(Number(e.target.value))}
+                />
+              </div>
 
-              <div className="sc-msg-metric-row">
-                <div className="sc-msg-metric">
-                  <span>
-                    {summary ? "Hạn mức gợi ý" : "Hạn mức ước tính"}
-                  </span>
-                  <strong>{formatCompactVnd(currentSuggestedMax)}</strong>
+              <dl className="ws-rail-dl">
+                <div className="ws-rail-dl-row">
+                  <dt>Quỹ dự phòng 6 tháng cần giữ</dt>
+                  <dd>{formatVnd(sandboxEstimate.requiredReserve)}</dd>
                 </div>
-                <div className="sc-msg-metric">
-                  <span>Dự phòng</span>
-                  <strong
+                <div className="ws-rail-dl-row">
+                  <dt>Hạn mức giải ngân thử</dt>
+                  <dd
                     className={
-                      currentRunwayMonths >= 6 ? "is-positive" : "is-warn"
+                      sandboxEstimate.isAboveMin ? "is-positive" : "is-warning"
                     }
                   >
-                    {formatDecimalVi(currentRunwayMonths)} tháng
-                  </strong>
+                    {formatVnd(sandboxEstimate.suggestedMax)}
+                  </dd>
                 </div>
-              </div>
+              </dl>
             </div>
+          )}
+        </aside>
+      </div>
 
-            <div className="sc-msg-foot">
-              <button
-                type="button"
-                className="sc-msg-cta"
-                onClick={statusMeta.onCta}
-              >
-                <Wallet size={15} weight="bold" aria-hidden="true" />
-                <span>{statusMeta.ctaLabel}</span>
-              </button>
-            </div>
-          </div>
-        ) : (
+      {/* Create Case Dialog (3 real workspace modules) */}
+      <WorkspaceDialog
+        open={createDialogOpen}
+        onClose={() => setCreateDialogOpen(false)}
+        labelledBy="dash-create-dialog-title"
+        panelClassName="ws-create-dialog"
+      >
+        <div className="ws-create-dialog-head">
+          <h2 id="dash-create-dialog-title">Tạo hồ sơ kiểm tra mới</h2>
           <button
             type="button"
-            className={`sc-msg-launcher is-${statusMeta.tone}`}
-            onClick={() => setPopupOpen(true)}
-            aria-label="Mở tóm tắt trạng thái dòng tiền"
+            className="ws-btn-icon"
+            aria-label="Đóng hộp thoại tạo hồ sơ"
+            onClick={() => setCreateDialogOpen(false)}
           >
-            <span className="sc-msg-avatar" aria-hidden="true">
-              <img src={mascotAvatarImg} alt="" className="ws-brand-img" />
-            </span>
-            <span className="sc-msg-launcher-copy">
-              <strong>{statusMeta.badge}</strong>
-              <span>Hạn mức: {formatCompactVnd(currentSuggestedMax)}</span>
-            </span>
-            <SlidersHorizontal
-              size={14}
-              weight="bold"
-              className="sc-launcher-icon"
-              aria-hidden="true"
-            />
+            <X size={18} weight="regular" aria-hidden="true" />
           </button>
-        )}
-      </aside>
+        </div>
+
+        <ul className="ws-dash-task-list">
+          {CREATE_OPTIONS.map((opt) => {
+            const Icon = opt.icon;
+            return (
+              <li key={opt.id} className="ws-dash-task-row">
+                <button
+                  type="button"
+                  className="ws-dash-task-btn"
+                  onClick={() => {
+                    setCreateDialogOpen(false);
+                    onNavigate(opt.path);
+                  }}
+                >
+                  <span className="ws-dash-task-icon" aria-hidden="true">
+                    <Icon size={20} weight="regular" />
+                  </span>
+                  <span className="ws-dash-task-title">{opt.title}</span>
+                  <span className="ws-dash-task-desc">{opt.description}</span>
+                  <span className="ws-dash-task-arrow" aria-hidden="true">
+                    <ArrowRight size={16} weight="regular" />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </WorkspaceDialog>
     </WorkspaceShell>
   );
 }

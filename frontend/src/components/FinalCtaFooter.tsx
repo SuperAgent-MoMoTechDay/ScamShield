@@ -1,4 +1,5 @@
 import { ArrowUpRight } from "@phosphor-icons/react";
+import mascotLogo from "../assets/mascot.png";
 import { NAV_LINKS } from "../data/content";
 
 interface FinalCtaFooterProps {
@@ -71,6 +72,12 @@ export function FinalCtaFooter({ onJumpToDemo }: FinalCtaFooterProps) {
               className="wordmark"
               aria-label="Quay về đầu trang ScamShield"
             >
+              <img
+                src={mascotLogo}
+                alt=""
+                aria-hidden="true"
+                className="wordmark-logo"
+              />
               <span className="wordmark-text">
                 Scam<span className="wordmark-accent">Shield</span>
               </span>

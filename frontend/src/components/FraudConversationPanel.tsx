@@ -1,17 +1,16 @@
 import {
-  CheckCircle,
-  ClockCounterClockwise,
   CloudCheck,
+  FileText,
   Plus,
-  SignIn,
   WarningCircle,
   X,
 } from "@phosphor-icons/react";
 import type { AuthSession } from "../api/auth";
 import type { FraudAnalysis, FraudConversation } from "../api/fraud";
+import { formatVietnamDateTime } from "../utils/formatters";
 import type { AuthMode } from "./AuthView";
 import type { HistorySyncState } from "./RealEstateConversationPanel";
-import { formatVietnamDateTime } from "./RealEstateHistoryDrawer";
+import { StatusBadge } from "./workspace/StatusBadge";
 
 interface FraudConversationPanelProps {
   session: AuthSession | null;
@@ -33,7 +32,7 @@ interface FraudConversationPanelProps {
 const OPERATION_LABELS: Record<string, string> = {
   analyze_file: "Tệp hợp đồng",
   analyze_text: "Văn bản dán trực tiếp",
-  evaluate: "Chấm điểm lại thông tin",
+  evaluate: "Đánh giá lại dữ kiện",
 };
 
 const DOC_TYPE_LABELS: Record<string, string> = {
@@ -44,194 +43,203 @@ const DOC_TYPE_LABELS: Record<string, string> = {
 };
 
 const VERIFICATION_ORIGIN_LABELS: Record<string, string> = {
-  backend_lookup: "Đã xác minh doanh nghiệp",
-  client_supplied: "Đã đối chiếu pháp nhân",
-  none: "Chấm điểm điều khoản hợp đồng",
+  backend_lookup: "Tra cứu doanh nghiệp từ hệ thống",
+  client_supplied: "Dữ liệu đối chiếu nhập tay (chưa xác minh ngoài)",
+  none: "Chưa đối chiếu doanh nghiệp bên ngoài",
 };
 
 export function FraudConversationPanel({
-  session,
-  conversationsCount,
   activeConversation,
   activeAnalysis,
   activeAnalysisId,
   analysisLoading,
   analysisError,
   syncState,
-  onOpenDrawer,
-  onOpenAuth,
   onDetachConversation,
   onSelectAnalysisId,
   onRetrySync,
   onDismissSync,
 }: FraudConversationPanelProps) {
+  const showContextBar = Boolean(
+    activeConversation || syncState.status !== "idle"
+  );
+  const showAnalysisStrip = Boolean(
+    analysisLoading || analysisError || activeAnalysis
+  );
+
+  if (!showContextBar && !showAnalysisStrip) {
+    return null;
+  }
+
   return (
-    <div className="re-history-shell">
-      <div className="re-context-bar" aria-label="Ngữ cảnh phiên kiểm tra và lịch sử">
-        <div className="re-context-left">
-          <button
-            type="button"
-            className="re-history-trigger"
-            onClick={onOpenDrawer}
-          >
-            <ClockCounterClockwise size={17} weight="bold" aria-hidden="true" />
-            <span>Lịch sử rà soát</span>
-            {session && conversationsCount > 0 && (
-              <span className="re-count-pill">{conversationsCount}</span>
+    <div>
+      {showContextBar && (
+        <div
+          className="wa-context-bar"
+          aria-label="Ngữ cảnh hồ sơ kiểm tra hợp đồng"
+        >
+          <div className="wa-context-left">
+            {activeConversation && (
+              <div className="wa-active-case">
+                <strong title={activeConversation.title}>
+                  {activeConversation.title}
+                </strong>
+                <span>
+                  Cập nhật {formatVietnamDateTime(activeConversation.updated_at)}
+                </span>
+              </div>
             )}
-          </button>
+          </div>
 
-          {activeConversation ? (
-            <div className="re-active-conv-meta">
-              <strong title={activeConversation.title}>
-                {activeConversation.title}
-              </strong>
-              <span className="re-active-time">
-                Cập nhật {formatVietnamDateTime(activeConversation.updated_at)}
-              </span>
-            </div>
-          ) : session ? (
-            <span className="re-context-hint">
-              Phiên kiểm tra mới, lịch sử tự động lưu vào tài khoản sau khi có kết quả
-            </span>
-          ) : (
-            <span className="re-context-hint">
-              Chế độ khách.{" "}
-              <button
-                type="button"
-                className="re-inline-link-btn"
-                onClick={() => onOpenAuth("login")}
-              >
-                <SignIn size={14} weight="bold" aria-hidden="true" />
-                <span>Đăng nhập để lưu &amp; mở lịch sử</span>
-              </button>
-            </span>
-          )}
-        </div>
+          <div className="wa-context-right">
+            {syncState.status === "syncing" && (
+              <StatusBadge tone="neutral">
+                <span className="ws-spinner" style={{ width: "12px", height: "12px" }} aria-hidden="true" />
+                <span>{syncState.message}</span>
+              </StatusBadge>
+            )}
 
-        <div className="re-context-right">
-          {syncState.status === "syncing" && (
-            <span className="re-sync-pill is-syncing" role="status">
-              <span className="re-spinner-tiny" aria-hidden="true" />
-              <span>{syncState.message}</span>
-            </span>
-          )}
-
-          {syncState.status === "synced" && (
-            <span className="re-sync-pill is-synced" role="status">
-              <CloudCheck size={15} weight="fill" aria-hidden="true" />
-              <span>{syncState.message}</span>
-              <button
-                type="button"
-                className="re-sync-close"
-                aria-label="Ẩn trạng thái đồng bộ"
-                onClick={onDismissSync}
-              >
-                <X size={12} weight="bold" />
-              </button>
-            </span>
-          )}
-
-          {syncState.status === "error" && (
-            <span className="re-sync-pill is-error" role="status">
-              <WarningCircle size={15} weight="fill" aria-hidden="true" />
-              <span>{syncState.message}</span>
-              {syncState.canRetry && (
+            {syncState.status === "synced" && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                <StatusBadge
+                  tone="neutral"
+                  icon={<CloudCheck size={13} weight="regular" aria-hidden="true" />}
+                >
+                  {syncState.message}
+                </StatusBadge>
                 <button
                   type="button"
-                  className="re-sync-retry"
-                  onClick={onRetrySync}
+                  className="ws-btn-icon"
+                  style={{ width: "26px", height: "26px" }}
+                  aria-label="Ẩn thông báo lưu"
+                  onClick={onDismissSync}
                 >
-                  Thử lại
+                  <X size={13} weight="bold" aria-hidden="true" />
                 </button>
-              )}
-              <button
-                type="button"
-                className="re-sync-close"
-                aria-label="Đóng cảnh báo đồng bộ"
-                onClick={onDismissSync}
-              >
-                <X size={12} weight="bold" />
-              </button>
-            </span>
-          )}
+              </span>
+            )}
 
-          {activeConversation && (
-            <button
-              type="button"
-              className="re-context-btn"
-              onClick={onDetachConversation}
-              title="Chuyển sang phiên rà soát mới"
-            >
-              <Plus size={15} weight="bold" aria-hidden="true" />
-              <span>Phiên mới</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Saved Analysis Loading / Status Feedback */}
-      {activeConversation &&
-        (analysisLoading || analysisError || activeAnalysis) && (
-          <div className="re-analysis-status-strip">
-            {analysisLoading ? (
-              <div className="re-analysis-state is-loading" role="status">
-                <span className="re-spinner-dark" aria-hidden="true" />
-                <span>Đang tải báo cáo đã lưu...</span>
-              </div>
-            ) : analysisError ? (
-              <div className="re-analysis-state is-error" role="alert">
-                <WarningCircle size={17} weight="fill" aria-hidden="true" />
-                <span>{analysisError}</span>
-                {activeAnalysisId && (
+            {syncState.status === "error" && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                <StatusBadge
+                  tone="warning"
+                  icon={<WarningCircle size={13} weight="fill" aria-hidden="true" />}
+                >
+                  {syncState.message}
+                </StatusBadge>
+                {syncState.canRetry && (
                   <button
                     type="button"
-                    className="re-inline-retry"
-                    onClick={() => onSelectAnalysisId(activeAnalysisId)}
+                    className="ws-btn ws-btn-secondary ws-btn-sm"
+                    onClick={onRetrySync}
                   >
-                    Thử tải lại
+                    Thử lưu lại
                   </button>
                 )}
-              </div>
-            ) : activeAnalysis?.status === "processing" ? (
-              <div className="re-analysis-state is-loading" role="status">
-                <span className="re-spinner-dark" aria-hidden="true" />
-                <span>
-                  Bản phân tích đang xử lý trên hệ thống (tạo lúc{" "}
-                  {formatVietnamDateTime(activeAnalysis.created_at)}).
-                </span>
                 <button
                   type="button"
-                  className="re-inline-retry"
-                  onClick={() => onSelectAnalysisId(activeAnalysis.id)}
+                  className="ws-btn-icon"
+                  style={{ width: "26px", height: "26px" }}
+                  aria-label="Đóng thông báo lỗi lưu"
+                  onClick={onDismissSync}
                 >
-                  Kiểm tra lại
+                  <X size={13} weight="bold" aria-hidden="true" />
                 </button>
+              </span>
+            )}
+
+            {activeConversation && (
+              <button
+                type="button"
+                className="ws-btn ws-btn-ghost ws-btn-sm"
+                onClick={onDetachConversation}
+              >
+                <Plus size={15} weight="bold" aria-hidden="true" />
+                <span>Phiên mới</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Saved Analysis Version Status Strip (explicitly separated from risk verdict) */}
+      {(analysisLoading || analysisError || activeAnalysis) && (
+        <div className="wa-sync-strip">
+          {analysisLoading ? (
+            <div className="ws-callout" role="status">
+              <span className="ws-spinner" aria-hidden="true" />
+              <span>Đang tải báo cáo đã lưu...</span>
+            </div>
+          ) : analysisError ? (
+            <div className="ws-callout is-danger" role="alert">
+              <WarningCircle size={18} weight="fill" aria-hidden="true" />
+              <div className="ws-callout-body">
+                <span>{analysisError}</span>
+                <div className="ws-callout-actions">
+                  {activeAnalysisId && (
+                    <button
+                      type="button"
+                      className="ws-btn ws-btn-secondary ws-btn-sm"
+                      onClick={() => onSelectAnalysisId(activeAnalysisId)}
+                    >
+                      Thử tải lại
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="ws-btn ws-btn-ghost ws-btn-sm"
+                    onClick={onDetachConversation}
+                  >
+                    Tạo phiên mới
+                  </button>
+                </div>
               </div>
-            ) : activeAnalysis?.status === "failed" ? (
-              <div className="re-analysis-state is-error" role="alert">
-                <WarningCircle size={17} weight="fill" aria-hidden="true" />
+            </div>
+          ) : activeAnalysis?.status === "processing" ? (
+            <div className="ws-callout" role="status">
+              <span className="ws-spinner" aria-hidden="true" />
+              <div className="ws-callout-body">
                 <span>
-                  Bản phân tích lưu trữ thất bại
+                  Bản phân tích đang xử lý trên máy chủ (tạo lúc{" "}
+                  {formatVietnamDateTime(activeAnalysis.created_at)}).
+                </span>
+                <div className="ws-callout-actions">
+                  <button
+                    type="button"
+                    className="ws-btn ws-btn-secondary ws-btn-sm"
+                    onClick={() => onSelectAnalysisId(activeAnalysis.id)}
+                  >
+                    Kiểm tra lại
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : activeAnalysis?.status === "failed" ? (
+            <div className="ws-callout is-danger" role="alert">
+              <WarningCircle size={18} weight="fill" aria-hidden="true" />
+              <div className="ws-callout-body">
+                <span>
+                  Bản phân tích đã lưu thất bại
                   {activeAnalysis.error?.message
                     ? `: ${activeAnalysis.error.message}`
                     : "."}
                 </span>
               </div>
-            ) : activeAnalysis?.status === "completed" ? (
-              <div className="re-analysis-state is-completed">
-                <CheckCircle size={16} weight="fill" aria-hidden="true" />
+            </div>
+          ) : activeAnalysis?.status === "completed" ? (
+            <div className="ws-callout" role="status">
+              <FileText size={18} weight="regular" aria-hidden="true" />
+              <div className="ws-callout-body">
                 <span>
-                  Báo cáo đã lưu:{" "}
+                  <strong>Phiên bản báo cáo đã lưu:</strong>{" "}
                   {DOC_TYPE_LABELS[activeAnalysis.document_type] ??
-                    activeAnalysis.document_type}
-                  ,{" "}
+                    activeAnalysis.document_type}{" "}
+                  ·{" "}
                   {OPERATION_LABELS[activeAnalysis.operation] ??
-                    activeAnalysis.operation}
-                  ,{" "}
-                  {VERIFICATION_ORIGIN_LABELS[
-                    activeAnalysis.verification_origin
-                  ] ?? activeAnalysis.verification_origin}{" "}
+                    activeAnalysis.operation}{" "}
+                  ·{" "}
+                  {VERIFICATION_ORIGIN_LABELS[activeAnalysis.verification_origin] ??
+                    activeAnalysis.verification_origin}{" "}
                   (
                   {formatVietnamDateTime(
                     activeAnalysis.completed_at ?? activeAnalysis.created_at
@@ -239,9 +247,10 @@ export function FraudConversationPanel({
                   )
                 </span>
               </div>
-            ) : null}
-          </div>
-        )}
+            </div>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

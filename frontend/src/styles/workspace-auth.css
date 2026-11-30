@@ -1,0 +1,165 @@
+/* ==========================================================================
+   ScamShield Auth View (Pure White Minimalist, scoped under .workspace-theme)
+   Standalone 420px form directly on white canvas — no floating outer card box,
+   lightweight underline mode tabs, clear accessible inputs and focus rings.
+   ========================================================================== */
+
+.workspace-theme.wauth-page {
+  min-height: 100dvh;
+  background-color: var(--ws-canvas);
+  color: var(--ws-ink);
+  display: flex;
+  flex-direction: column;
+}
+
+.workspace-theme .wauth-topbar {
+  height: var(--ws-topbar-h);
+  padding: 0 var(--ws-gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-sp-4);
+  background-color: var(--ws-canvas);
+}
+
+.workspace-theme .wauth-main {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--ws-sp-12) var(--ws-gutter) var(--ws-sp-12);
+}
+
+.workspace-theme .wauth-card {
+  width: 100%;
+  max-width: 420px;
+  background-color: transparent;
+  border: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-sp-6);
+}
+
+.workspace-theme .wauth-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-sp-2);
+}
+
+.workspace-theme .wauth-title {
+  margin: 0;
+  font-size: var(--ws-h1-size);
+  line-height: var(--ws-h1-line);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ws-ink);
+}
+
+.workspace-theme .wauth-sub {
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--ws-muted);
+}
+
+/* Lightweight underline tabs (eliminates heavy segmented box) */
+.workspace-theme .wauth-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-bottom: 1px solid var(--ws-line);
+}
+
+.workspace-theme .wauth-tab {
+  appearance: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 10px 0;
+  margin-bottom: -1px;
+  font-family: var(--ws-font);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--ws-muted);
+  cursor: pointer;
+  transition:
+    color var(--ws-dur-fast) var(--ws-ease),
+    border-color var(--ws-dur-fast) var(--ws-ease);
+}
+
+.workspace-theme .wauth-tab:hover {
+  color: var(--ws-ink);
+}
+
+.workspace-theme .wauth-tab.is-active {
+  color: var(--ws-ink);
+  font-weight: 600;
+  border-bottom-color: var(--ws-ink);
+}
+
+.workspace-theme .wauth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-sp-4);
+}
+
+.workspace-theme .wauth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.workspace-theme .wauth-password-wrap .ws-input {
+  padding-right: 46px;
+}
+
+.workspace-theme .wauth-password-toggle {
+  position: absolute;
+  right: 4px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  border-radius: var(--ws-radius-control);
+  color: var(--ws-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.workspace-theme .wauth-password-toggle:hover {
+  background-color: var(--ws-surface-hover);
+  color: var(--ws-ink);
+}
+
+.workspace-theme .wauth-cashflow-disclosure {
+  border-top: 1px solid var(--ws-line);
+  border-bottom: 1px solid var(--ws-line);
+  padding: 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.workspace-theme .wauth-cashflow-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 767px) {
+  .workspace-theme .wauth-topbar {
+    border-bottom: 1px solid var(--ws-line);
+  }
+
+  .workspace-theme .wauth-main {
+    padding: var(--ws-sp-6) var(--ws-sp-4);
+  }
+
+  .workspace-theme .wauth-cashflow-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
