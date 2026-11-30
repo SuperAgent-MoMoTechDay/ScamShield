@@ -3,6 +3,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .chatbot_router import chatbot_router
 from .database_router import auth_router, market_router, user_router
 from .fraud_router import fraud_router
 from .gold_router import gold_router
@@ -35,6 +36,7 @@ def create_app() -> FastAPI:
             "X-Real-Estate-Analysis-Id",
             "X-Fraud-Conversation-Id",
             "X-Fraud-Analysis-Id",
+            "X-Chatbot-Conversation-Id",
         ],
     )
     app.include_router(auth_router)
@@ -45,6 +47,7 @@ def create_app() -> FastAPI:
     app.include_router(real_estate_router)
     app.include_router(venture_router)
     app.include_router(fraud_router)
+    app.include_router(chatbot_router)
 
     @app.get("/health", tags=["Health"])
     async def health() -> dict[str, str]:

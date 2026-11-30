@@ -3,6 +3,7 @@ import {
   ArrowRight,
   ArrowsClockwise,
   Buildings,
+  ChatCircleDots,
   CheckCircle,
   ChartLineUp,
   Coins,
@@ -48,6 +49,7 @@ interface DashboardPageProps {
   onOpenAuth: (mode?: AuthMode) => void;
   onOpenCashflow: () => void;
   onLogout: () => void;
+  onOpenChatbot?: () => void;
 }
 
 type ModuleFilter = "all" | WorkspaceModuleKey;
@@ -109,6 +111,7 @@ export function DashboardPage({
   onOpenAuth,
   onOpenCashflow,
   onLogout,
+  onOpenChatbot,
 }: DashboardPageProps) {
   const [moduleFilter, setModuleFilter] = useState<ModuleFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -392,14 +395,24 @@ export function DashboardPage({
       onLogout={onLogout}
       loadedCasesForSearch={commandCases}
       topbarActions={
-        <button
-          type="button"
-          className="ws-btn ws-btn-primary"
-          onClick={() => setCreateDialogOpen(true)}
-        >
-          <Plus size={16} weight="bold" aria-hidden="true" />
-          <span>Tạo hồ sơ</span>
-        </button>
+        <>
+          <button
+            type="button"
+            className="ws-btn ws-btn-secondary"
+            onClick={() => (onOpenChatbot ? onOpenChatbot() : onNavigate("/chatbot"))}
+          >
+            <ChatCircleDots size={16} weight="regular" aria-hidden="true" />
+            <span>Hỏi AI</span>
+          </button>
+          <button
+            type="button"
+            className="ws-btn ws-btn-primary"
+            onClick={() => setCreateDialogOpen(true)}
+          >
+            <Plus size={16} weight="bold" aria-hidden="true" />
+            <span>Tạo hồ sơ</span>
+          </button>
+        </>
       }
     >
       <div className="ws-dash-grid">

@@ -11,11 +11,14 @@ import { ControlAndLimits } from "./components/ControlAndLimits";
 import { FaqSection } from "./components/FaqSection";
 import { FinalCtaFooter } from "./components/FinalCtaFooter";
 import { AuthView, type AuthMode } from "./components/AuthView";
+import { ChatbotPage, type ChatbotRouteParams } from "./components/ChatbotPage";
+import { ChatbotWidget } from "./components/chatbot/ChatbotWidget";
 import { PersonalCashflowModal } from "./components/PersonalCashflowModal";
 import { DashboardPage } from "./components/DashboardPage";
 import { FraudDetectionPage } from "./components/FraudDetectionPage";
 import { RealEstatePage } from "./components/RealEstatePage";
 import { VentureAdvisorPage } from "./components/VentureAdvisorPage";
+import type { ActivePageReport, ImportableFirebaseModule } from "./api/chatbot";
 import {
   AuthApiError,
   clearStoredSession,
@@ -58,6 +61,32 @@ function isVentureAdvisorRoute(pathname: string): boolean {
   return normalizePathname(pathname) === "/venture-advisor";
 }
 
+function isChatbotRoute(pathname: string): boolean {
+  return normalizePathname(pathname) === "/chatbot";
+}
+
+function parseChatbotQuery(search: string): ChatbotRouteParams {
+  const params = new URLSearchParams(search);
+  const safeId = (val: string | null): string | null => {
+    const cleaned = val?.trim() ?? "";
+    if (!cleaned || cleaned.length > 160) return null;
+    return /^[A-Za-z0-9._:-]+$/.test(cleaned) ? cleaned : null;
+  };
+  const rawModule = params.get("importModule")?.trim() ?? "";
+  const importModule: ImportableFirebaseModule | null =
+    rawModule === "real-estate" || rawModule === "fraud" || rawModule === "venture"
+      ? rawModule
+      : null;
+
+  return {
+    conversationId: safeId(params.get("conversation")),
+    importModule,
+    importConversationId: safeId(params.get("importConversation")),
+    importAnalysisId: safeId(params.get("importAnalysis")),
+    importTitle: params.get("importTitle")?.trim().slice(0, 160) || null,
+  };
+}
+
 export function App() {
   const demoHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const [pathname, setPathname] = useState<string>(() =>
@@ -73,6 +102,19 @@ export function App() {
   const [cashflowModalOpen, setCashflowModalOpen] = useState(false);
   const [pendingCashflowAfterAuth, setPendingCashflowAfterAuth] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [chatbotPopupOpen, setChatbotPopupOpen] = useState(false);
+  const [activePageReport, setActivePageReport] = useState<ActivePageReport | null>(
+    null
+  );
+  const [chatbotAttachTick, setChatbotAttachTick] = useState(0);
+
+  const handleOpenChatbotPopup = useCallback((report?: ActivePageReport | null) => {
+    if (report !== undefined) {
+      setActivePageReport(report);
+    }
+    setChatbotAttachTick((tick) => tick + 1);
+    setChatbotPopupOpen(true);
+  }, []);
 
   useEffect(() => {
     const syncLocation = () => {
@@ -164,6 +206,26 @@ export function App() {
       const currentUrl = `${normalizePathname(window.location.pathname)}${window.location.search}`;
       if (currentUrl !== nextUrl) {
         if (options?.replace) {
+          window.history.replaceState(null, "", nextUrl);
+        } else {
+          window.history.pushState(null, "", nextUrl);
+        }
+      }
+      setPathname(parts.pathname);
+      setSearch(parts.search);
+    },
+    []
+  );
+
+  const syncChatbotConversationUrl = useCallback(
+    (conversationId: string | null, replace = false) => {
+      const nextUrl = conversationId
+        ? `/chatbot?conversation=${encodeURIComponent(conversationId)}`
+        : "/chatbot";
+      const parts = splitUrlParts(nextUrl);
+      const currentUrl = `${normalizePathname(window.location.pathname)}${window.location.search}`;
+      if (currentUrl !== nextUrl) {
+        if (replace) {
           window.history.replaceState(null, "", nextUrl);
         } else {
           window.history.pushState(null, "", nextUrl);
@@ -275,9 +337,11 @@ export function App() {
   };
 
   const caseQuery = useMemo(() => parseCaseQuery(search), [search]);
+  const chatbotQuery = useMemo(() => parseChatbotQuery(search), [search]);
 
   const authReturnLabel = useMemo(() => {
     if (isDashboardRoute(pathname)) return "Quay lại Tổng quan";
+    if (isChatbotRoute(pathname)) return "Quay lại Trợ lý AI";
     if (isFraudDetectionRoute(pathname)) return "Quay lại Kiểm tra hợp đồng";
     if (isRealEstateRoute(pathname)) return "Quay lại Thẩm định BĐS";
     if (isVentureAdvisorRoute(pathname)) return "Quay lại Tư vấn khởi nghiệp";
@@ -310,11 +374,13 @@ export function App() {
 
   if (
     isDashboardRoute(pathname) ||
+    isChatbotRoute(pathname) ||
     isRealEstateRoute(pathname) ||
     isFraudDetectionRoute(pathname) ||
     isVentureAdvisorRoute(pathname) ||
     MarketPage
   ) {
+    const isChatbot = isChatbotRoute(pathname);
     const isRealEstate = isRealEstateRoute(pathname);
     const isFraudDetection = isFraudDetectionRoute(pathname);
     const isVentureAdvisor = isVentureAdvisorRoute(pathname);
@@ -323,13 +389,15 @@ export function App() {
         <a href="#main-content" className="skip-link">
           {MarketPage
             ? "Chuyển tới nội dung thị trường"
-            : isRealEstate
-            ? "Chuyển tới nội dung thẩm định BĐS"
-            : isFraudDetection
-              ? "Chuyển tới nội dung kiểm tra hợp đồng"
-              : isVentureAdvisor
-                ? "Chuyển tới nội dung tư vấn khởi nghiệp"
-                : "Chuyển tới nội dung Tổng quan"}
+            : isChatbot
+              ? "Chuyển tới khung trò chuyện AI"
+              : isRealEstate
+                ? "Chuyển tới nội dung thẩm định BĐS"
+                : isFraudDetection
+                  ? "Chuyển tới nội dung kiểm tra hợp đồng"
+                  : isVentureAdvisor
+                    ? "Chuyển tới nội dung tư vấn khởi nghiệp"
+                    : "Chuyển tới nội dung Tổng quan"}
         </a>
 
         {MarketPage ? (
@@ -342,6 +410,16 @@ export function App() {
               onLogout={handleLogout}
             />
           </Suspense>
+        ) : isChatbot ? (
+          <ChatbotPage
+            session={session}
+            routeParams={chatbotQuery}
+            onSyncConversationUrl={syncChatbotConversationUrl}
+            onNavigate={navigateTo}
+            onOpenAuth={openAuth}
+            onOpenCashflow={handleOpenCashflow}
+            onLogout={handleLogout}
+          />
         ) : isRealEstate ? (
           <RealEstatePage
             session={session}
@@ -355,6 +433,8 @@ export function App() {
             onOpenCashflow={handleOpenCashflow}
             onSessionUpdate={handleSessionUpdate}
             onLogout={handleLogout}
+            onActiveReportChange={setActivePageReport}
+            onOpenChatbot={handleOpenChatbotPopup}
           />
         ) : isFraudDetection ? (
           <FraudDetectionPage
@@ -369,6 +449,8 @@ export function App() {
             onOpenCashflow={handleOpenCashflow}
             onSessionUpdate={handleSessionUpdate}
             onLogout={handleLogout}
+            onActiveReportChange={setActivePageReport}
+            onOpenChatbot={handleOpenChatbotPopup}
           />
         ) : isVentureAdvisor ? (
           <VentureAdvisorPage
@@ -383,6 +465,8 @@ export function App() {
             onOpenCashflow={handleOpenCashflow}
             onSessionUpdate={handleSessionUpdate}
             onLogout={handleLogout}
+            onActiveReportChange={setActivePageReport}
+            onOpenChatbot={handleOpenChatbotPopup}
           />
         ) : (
           <DashboardPage
@@ -391,6 +475,21 @@ export function App() {
             onOpenAuth={openAuth}
             onOpenCashflow={handleOpenCashflow}
             onLogout={handleLogout}
+            onOpenChatbot={() => handleOpenChatbotPopup(null)}
+          />
+        )}
+
+        {!isChatbot && (
+          <ChatbotWidget
+            open={chatbotPopupOpen}
+            onOpenChange={setChatbotPopupOpen}
+            session={session}
+            currentPath={pathname}
+            activePageReport={activePageReport}
+            attachRequestTick={chatbotAttachTick}
+            onNavigate={navigateTo}
+            onOpenAuth={openAuth}
+            onOpenCashflow={handleOpenCashflow}
           />
         )}
 
@@ -477,6 +576,18 @@ export function App() {
       </main>
 
       <FinalCtaFooter onJumpToDemo={handleJumpToDemo} />
+
+      <ChatbotWidget
+        open={chatbotPopupOpen}
+        onOpenChange={setChatbotPopupOpen}
+        session={session}
+        currentPath={pathname}
+        activePageReport={null}
+        attachRequestTick={chatbotAttachTick}
+        onNavigate={navigateTo}
+        onOpenAuth={openAuth}
+        onOpenCashflow={handleOpenCashflow}
+      />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
 import {
   Buildings,
   CaretDown,
+  ChatCircleDots,
   ClockCounterClockwise,
   DownloadSimple,
   Printer,
@@ -19,6 +20,11 @@ import {
 } from "@phosphor-icons/react";
 import { AuthApiError, type AuthSession } from "../api/auth";
 import { executeWithTokenRefresh } from "../api/cashflow";
+import {
+  buildChatbotReportUrl,
+  savePendingChatbotReport,
+  type ActivePageReport,
+} from "../api/chatbot";
 import {
   analyzeRealEstate,
   buildRealEstateConversationTitle,
@@ -68,6 +74,8 @@ interface RealEstatePageProps {
   onOpenCashflow: () => void;
   onSessionUpdate: (session: AuthSession, notice?: string) => void;
   onLogout: () => void;
+  onActiveReportChange?: (report: ActivePageReport | null) => void;
+  onOpenChatbot?: (report?: ActivePageReport | null) => void;
 }
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
@@ -162,6 +170,8 @@ export function RealEstatePage({
   onOpenCashflow,
   onSessionUpdate,
   onLogout,
+  onActiveReportChange,
+  onOpenChatbot,
 }: RealEstatePageProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const reportTopRef = useRef<HTMLDivElement | null>(null);
@@ -1256,6 +1266,31 @@ export function RealEstatePage({
     return steps;
   }, [includeWeb]);
 
+  const currentChatbotReport = useMemo<ActivePageReport | null>(() => {
+    if (!report) return null;
+    const title =
+      activeConversation?.title ||
+      report.document?.property_info?.address ||
+      "Báo cáo Thẩm định BĐS";
+    return {
+      module: "real-estate",
+      title,
+      conversationId: activeConversationId,
+      analysisId: activeAnalysisId,
+      report: report as unknown as Record<string, unknown>,
+    };
+  }, [activeAnalysisId, activeConversation?.title, activeConversationId, report]);
+
+  useEffect(() => {
+    onActiveReportChange?.(currentChatbotReport);
+  }, [currentChatbotReport, onActiveReportChange]);
+
+  useEffect(() => {
+    return () => {
+      onActiveReportChange?.(null);
+    };
+  }, [onActiveReportChange]);
+
   return (
     <WorkspaceShell
       activeNav="real-estate"
@@ -1282,6 +1317,32 @@ export function RealEstatePage({
                 ? ` (${conversations.length})`
                 : ""}
             </span>
+          </button>
+          <button
+            type="button"
+            className="ws-btn ws-btn-secondary ws-btn-sm"
+            onClick={() => {
+              if (onOpenChatbot) {
+                onOpenChatbot(currentChatbotReport);
+                return;
+              }
+              if (currentChatbotReport) {
+                savePendingChatbotReport(currentChatbotReport);
+                onNavigate(
+                  buildChatbotReportUrl({
+                    module: "real-estate",
+                    conversationId: currentChatbotReport.conversationId,
+                    analysisId: currentChatbotReport.analysisId,
+                    title: currentChatbotReport.title,
+                  })
+                );
+              } else {
+                onNavigate("/chatbot");
+              }
+            }}
+          >
+            <ChatCircleDots size={15} weight="regular" aria-hidden="true" />
+            <span>Hỏi AI</span>
           </button>
           {report && (
             <>

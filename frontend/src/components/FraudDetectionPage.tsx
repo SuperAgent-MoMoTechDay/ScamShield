@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   CaretDown,
+  ChatCircleDots,
   ClockCounterClockwise,
   FileMagnifyingGlass,
   Printer,
@@ -21,6 +22,11 @@ import {
   refreshAuthSession,
   type AuthSession,
 } from "../api/auth";
+import {
+  buildChatbotReportUrl,
+  savePendingChatbotReport,
+  type ActivePageReport,
+} from "../api/chatbot";
 import {
   FraudApiError,
   MAX_FRAUD_BYTES,
@@ -78,6 +84,8 @@ interface FraudDetectionPageProps {
   onOpenCashflow: () => void;
   onSessionUpdate: (nextSession: AuthSession, notice?: string) => void;
   onLogout: () => void;
+  onActiveReportChange?: (report: ActivePageReport | null) => void;
+  onOpenChatbot?: (report?: ActivePageReport | null) => void;
 }
 
 type InputMode = "file" | "text";
@@ -854,6 +862,8 @@ export function FraudDetectionPage({
   onOpenCashflow,
   onSessionUpdate,
   onLogout,
+  onActiveReportChange,
+  onOpenChatbot,
 }: FraudDetectionPageProps) {
   const initialDraft = useMemo(() => loadDraft(), []);
 
@@ -2210,6 +2220,28 @@ export function FraudDetectionPage({
     return steps;
   }, [includeWeb, inputMode]);
 
+  const currentChatbotReport = useMemo<ActivePageReport | null>(() => {
+    if (!report) return null;
+    const title = activeConversation?.title || "Báo cáo Kiểm tra hợp đồng";
+    return {
+      module: "fraud",
+      title,
+      conversationId: activeConversationId,
+      analysisId: activeAnalysisId,
+      report: report as unknown as Record<string, unknown>,
+    };
+  }, [activeAnalysisId, activeConversation?.title, activeConversationId, report]);
+
+  useEffect(() => {
+    onActiveReportChange?.(currentChatbotReport);
+  }, [currentChatbotReport, onActiveReportChange]);
+
+  useEffect(() => {
+    return () => {
+      onActiveReportChange?.(null);
+    };
+  }, [onActiveReportChange]);
+
   return (
     <WorkspaceShell
       activeNav="contracts"
@@ -2236,6 +2268,32 @@ export function FraudDetectionPage({
                 ? ` (${conversations.length})`
                 : ""}
             </span>
+          </button>
+          <button
+            type="button"
+            className="ws-btn ws-btn-secondary ws-btn-sm"
+            onClick={() => {
+              if (onOpenChatbot) {
+                onOpenChatbot(currentChatbotReport);
+                return;
+              }
+              if (currentChatbotReport) {
+                savePendingChatbotReport(currentChatbotReport);
+                onNavigate(
+                  buildChatbotReportUrl({
+                    module: "fraud",
+                    conversationId: currentChatbotReport.conversationId,
+                    analysisId: currentChatbotReport.analysisId,
+                    title: currentChatbotReport.title,
+                  })
+                );
+              } else {
+                onNavigate("/chatbot");
+              }
+            }}
+          >
+            <ChatCircleDots size={15} weight="regular" aria-hidden="true" />
+            <span>Hỏi AI</span>
           </button>
           {report && (
             <>
