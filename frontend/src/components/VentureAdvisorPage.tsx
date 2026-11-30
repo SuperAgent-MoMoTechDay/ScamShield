@@ -20,6 +20,7 @@ import { executeWithTokenRefresh } from "../api/cashflow";
 import {
   buildChatbotReportUrl,
   savePendingChatbotReport,
+  type ActivePageReport,
 } from "../api/chatbot";
 import {
   MIN_VENTURE_IDEA_LENGTH,
@@ -72,6 +73,8 @@ interface VentureAdvisorPageProps {
   onOpenCashflow: () => void;
   onSessionUpdate: (nextSession: AuthSession, notice?: string) => void;
   onLogout: () => void;
+  onActiveReportChange?: (report: ActivePageReport | null) => void;
+  onOpenChatbot?: (report?: ActivePageReport | null) => void;
 }
 
 const DRAFT_STORAGE_KEY = "scamshield_venture_draft_v1";
@@ -231,6 +234,8 @@ export function VentureAdvisorPage({
   onOpenCashflow,
   onSessionUpdate,
   onLogout,
+  onActiveReportChange,
+  onOpenChatbot,
 }: VentureAdvisorPageProps) {
   const initialDraft = useMemo(() => loadDraft(), []);
 
@@ -1339,6 +1344,31 @@ export function VentureAdvisorPage({
     return steps;
   }, [enableMarketWebSearch, includeWebSignals, session, useSavedCashflow]);
 
+  const currentChatbotReport = useMemo<ActivePageReport | null>(() => {
+    if (!report) return null;
+    const title =
+      activeConversation?.title ||
+      report.ml_classification?.sub_category_label ||
+      "Báo cáo Tư vấn khởi nghiệp";
+    return {
+      module: "venture",
+      title,
+      conversationId: activeConversationId,
+      analysisId: activeAnalysisId,
+      report: report as unknown as Record<string, unknown>,
+    };
+  }, [activeAnalysisId, activeConversation?.title, activeConversationId, report]);
+
+  useEffect(() => {
+    onActiveReportChange?.(currentChatbotReport);
+  }, [currentChatbotReport, onActiveReportChange]);
+
+  useEffect(() => {
+    return () => {
+      onActiveReportChange?.(null);
+    };
+  }, [onActiveReportChange]);
+
   return (
     <WorkspaceShell
       activeNav="venture"
@@ -1370,24 +1400,18 @@ export function VentureAdvisorPage({
             type="button"
             className="ws-btn ws-btn-secondary ws-btn-sm"
             onClick={() => {
-              if (report) {
-                const title =
-                  activeConversation?.title ||
-                  report.ml_classification?.sub_category_label ||
-                  "Báo cáo Tư vấn khởi nghiệp";
-                savePendingChatbotReport({
-                  module: "venture",
-                  title,
-                  conversationId: activeConversationId,
-                  analysisId: activeAnalysisId,
-                  report: report as unknown as Record<string, unknown>,
-                });
+              if (onOpenChatbot) {
+                onOpenChatbot(currentChatbotReport);
+                return;
+              }
+              if (currentChatbotReport) {
+                savePendingChatbotReport(currentChatbotReport);
                 onNavigate(
                   buildChatbotReportUrl({
                     module: "venture",
-                    conversationId: activeConversationId,
-                    analysisId: activeAnalysisId,
-                    title,
+                    conversationId: currentChatbotReport.conversationId,
+                    analysisId: currentChatbotReport.analysisId,
+                    title: currentChatbotReport.title,
                   })
                 );
               } else {

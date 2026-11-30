@@ -38,6 +38,14 @@ class ImportReportSource(BaseModel):
     analysis_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
     title: str | None = Field(default=None, max_length=200)
 
+    @field_validator("title", mode="before")
+    @classmethod
+    def normalize_title(cls, value: Any) -> str | None:
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned[:200] if cleaned else None
+
 
 class InlineReportContext(BaseModel):
     """Inline report JSON passed directly from the active workspace page."""
@@ -49,6 +57,22 @@ class InlineReportContext(BaseModel):
     conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
     analysis_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
     report: dict[str, Any]
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def normalize_title(cls, value: Any) -> str | None:
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned[:200] if cleaned else None
+
+    @field_validator("conversation_id", "analysis_id", mode="before")
+    @classmethod
+    def normalize_optional_id(cls, value: Any) -> str | None:
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned or None
 
 
 class ModuleSuggestionResponse(BaseModel):
@@ -89,6 +113,22 @@ class ChatbotChatRequest(BaseModel):
     report_context: InlineReportContext | None = None
     import_source: ImportReportSource | None = None
     persist_to_firebase: bool = True
+
+    @field_validator("conversation_id", mode="before")
+    @classmethod
+    def normalize_conversation_id(cls, value: Any) -> str | None:
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned or None
+
+    @field_validator("conversation_title", mode="before")
+    @classmethod
+    def normalize_conversation_title(cls, value: Any) -> str | None:
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned[:200] if cleaned else None
 
     @field_validator("message")
     @classmethod
@@ -138,6 +178,22 @@ class ImportReportRequest(BaseModel):
         default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$"
     )
     create_chatbot_conversation: bool = False
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def normalize_title(cls, value: Any) -> str | None:
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned[:200] if cleaned else None
+
+    @field_validator("chatbot_conversation_id", mode="before")
+    @classmethod
+    def normalize_chatbot_conversation_id(cls, value: Any) -> str | None:
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned or None
 
 
 class ImportReportResponse(BaseModel):

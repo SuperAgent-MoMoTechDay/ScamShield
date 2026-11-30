@@ -47,6 +47,7 @@ interface DashboardPageProps {
   onOpenAuth: (mode?: AuthMode) => void;
   onOpenCashflow: () => void;
   onLogout: () => void;
+  onOpenChatbot?: () => void;
 }
 
 type ModuleFilter = "all" | WorkspaceModuleKey;
@@ -108,6 +109,7 @@ export function DashboardPage({
   onOpenAuth,
   onOpenCashflow,
   onLogout,
+  onOpenChatbot,
 }: DashboardPageProps) {
   const [moduleFilter, setModuleFilter] = useState<ModuleFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -395,7 +397,7 @@ export function DashboardPage({
           <button
             type="button"
             className="ws-btn ws-btn-secondary"
-            onClick={() => onNavigate("/chatbot")}
+            onClick={() => (onOpenChatbot ? onOpenChatbot() : onNavigate("/chatbot"))}
           >
             <ChatCircleDots size={16} weight="regular" aria-hidden="true" />
             <span>Hỏi AI</span>

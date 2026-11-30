@@ -12,12 +12,13 @@ import { FaqSection } from "./components/FaqSection";
 import { FinalCtaFooter } from "./components/FinalCtaFooter";
 import { AuthView, type AuthMode } from "./components/AuthView";
 import { ChatbotPage, type ChatbotRouteParams } from "./components/ChatbotPage";
+import { ChatbotWidget } from "./components/chatbot/ChatbotWidget";
 import { PersonalCashflowModal } from "./components/PersonalCashflowModal";
 import { DashboardPage } from "./components/DashboardPage";
 import { FraudDetectionPage } from "./components/FraudDetectionPage";
 import { RealEstatePage } from "./components/RealEstatePage";
 import { VentureAdvisorPage } from "./components/VentureAdvisorPage";
-import type { ImportableFirebaseModule } from "./api/chatbot";
+import type { ActivePageReport, ImportableFirebaseModule } from "./api/chatbot";
 import {
   AuthApiError,
   clearStoredSession,
@@ -98,6 +99,19 @@ export function App() {
   const [cashflowModalOpen, setCashflowModalOpen] = useState(false);
   const [pendingCashflowAfterAuth, setPendingCashflowAfterAuth] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [chatbotPopupOpen, setChatbotPopupOpen] = useState(false);
+  const [activePageReport, setActivePageReport] = useState<ActivePageReport | null>(
+    null
+  );
+  const [chatbotAttachTick, setChatbotAttachTick] = useState(0);
+
+  const handleOpenChatbotPopup = useCallback((report?: ActivePageReport | null) => {
+    if (report !== undefined) {
+      setActivePageReport(report);
+    }
+    setChatbotAttachTick((tick) => tick + 1);
+    setChatbotPopupOpen(true);
+  }, []);
 
   useEffect(() => {
     const syncLocation = () => {
@@ -399,6 +413,8 @@ export function App() {
             onOpenCashflow={handleOpenCashflow}
             onSessionUpdate={handleSessionUpdate}
             onLogout={handleLogout}
+            onActiveReportChange={setActivePageReport}
+            onOpenChatbot={handleOpenChatbotPopup}
           />
         ) : isFraudDetection ? (
           <FraudDetectionPage
@@ -413,6 +429,8 @@ export function App() {
             onOpenCashflow={handleOpenCashflow}
             onSessionUpdate={handleSessionUpdate}
             onLogout={handleLogout}
+            onActiveReportChange={setActivePageReport}
+            onOpenChatbot={handleOpenChatbotPopup}
           />
         ) : isVentureAdvisor ? (
           <VentureAdvisorPage
@@ -427,6 +445,8 @@ export function App() {
             onOpenCashflow={handleOpenCashflow}
             onSessionUpdate={handleSessionUpdate}
             onLogout={handleLogout}
+            onActiveReportChange={setActivePageReport}
+            onOpenChatbot={handleOpenChatbotPopup}
           />
         ) : (
           <DashboardPage
@@ -435,6 +455,21 @@ export function App() {
             onOpenAuth={openAuth}
             onOpenCashflow={handleOpenCashflow}
             onLogout={handleLogout}
+            onOpenChatbot={() => handleOpenChatbotPopup(null)}
+          />
+        )}
+
+        {!isChatbot && (
+          <ChatbotWidget
+            open={chatbotPopupOpen}
+            onOpenChange={setChatbotPopupOpen}
+            session={session}
+            currentPath={pathname}
+            activePageReport={activePageReport}
+            attachRequestTick={chatbotAttachTick}
+            onNavigate={navigateTo}
+            onOpenAuth={openAuth}
+            onOpenCashflow={handleOpenCashflow}
           />
         )}
 
@@ -521,6 +556,18 @@ export function App() {
       </main>
 
       <FinalCtaFooter onJumpToDemo={handleJumpToDemo} />
+
+      <ChatbotWidget
+        open={chatbotPopupOpen}
+        onOpenChange={setChatbotPopupOpen}
+        session={session}
+        currentPath={pathname}
+        activePageReport={null}
+        attachRequestTick={chatbotAttachTick}
+        onNavigate={navigateTo}
+        onOpenAuth={openAuth}
+        onOpenCashflow={handleOpenCashflow}
+      />
     </div>
   );
 }

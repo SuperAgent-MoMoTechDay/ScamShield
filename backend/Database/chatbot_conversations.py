@@ -333,7 +333,17 @@ class ChatbotConversations:
             collection_url = f"{user_doc_url}/ChatbotConversations"
             conv_url = f"{collection_url}/{conv_id}"
 
-            if create_conversation_if_missing:
+            should_create = create_conversation_if_missing
+            if not should_create:
+                try:
+                    await self._iam_request(client, "GET", conv_url)
+                except FirebaseError as exc:
+                    if str(exc).startswith("NOT_FOUND"):
+                        should_create = True
+                    else:
+                        raise
+
+            if should_create:
                 await self._iam_request(client, "GET", user_doc_url)
                 title = self.build_conversation_title(
                     user_message,
@@ -365,8 +375,6 @@ class ChatbotConversations:
                     params={"documentId": conv_id},
                     json={"fields": initial_fields},
                 )
-            else:
-                await self._iam_request(client, "GET", conv_url)
 
             # 1. Write user message
             user_msg_fields = self._encode_fields(

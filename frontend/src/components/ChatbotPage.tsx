@@ -19,13 +19,14 @@ import {
   PaperPlaneRight,
   Plus,
   SignIn,
-  Sparkle,
   Wallet,
   X,
 } from "@phosphor-icons/react";
 import type { AuthSession } from "../api/auth";
 import {
+  buildInlineReportMeta,
   consumePendingChatbotReport,
+  describeChatbotError,
   getChatbotConversation,
   importReportForChatbot,
   listChatbotConversations,
@@ -42,7 +43,8 @@ import {
 import { listFraudConversations } from "../api/fraud";
 import { listRealEstateConversations } from "../api/realEstate";
 import { listVentureConversations } from "../api/venture";
-import { describeHistoryError, formatVietnamDateTime } from "../utils/formatters";
+import mascotLogo from "../assets/mascot.png";
+import { formatVietnamDateTime } from "../utils/formatters";
 import { buildCaseUrl, type WorkspaceModuleKey } from "../utils/workspaceRouting";
 import type { AuthMode } from "./AuthView";
 import { WorkspaceShell, type CommandCaseItem } from "./WorkspaceShell";
@@ -142,70 +144,6 @@ function moduleIcon(module: string) {
   if (module === "venture") return Lightbulb;
   if (module === "cashflow") return Wallet;
   return FileText;
-}
-
-function buildInlineReportMeta(
-  module: ChatbotModuleType,
-  title: string,
-  report: Record<string, unknown>,
-  conversationId?: string | null,
-  analysisId?: string | null
-): ReportContextMeta {
-  const risk =
-    report.risk && typeof report.risk === "object"
-      ? (report.risk as Record<string, unknown>)
-      : null;
-  const rawVerdict =
-    typeof report.verdict === "string"
-      ? report.verdict
-      : risk && typeof risk.verdict === "string"
-        ? risk.verdict
-        : null;
-  const rawScore =
-    typeof report.risk_score === "number"
-      ? report.risk_score
-      : risk && typeof risk.risk_score === "number"
-        ? risk.risk_score
-        : null;
-
-  const summaryParts: string[] = [];
-  if (rawVerdict) summaryParts.push(`Kết luận: ${rawVerdict}`);
-  if (rawScore !== null) summaryParts.push(`Điểm rủi ro: ${Math.round(rawScore)}/100`);
-
-  const starterByModule: Record<string, string[]> = {
-    "real-estate": [
-      "Giải thích chi tiết các rủi ro pháp lý nghiêm trọng nhất trong hồ sơ BĐS này?",
-      "Tôi cần xác minh những giấy tờ nào trước khi đặt cọc?",
-      "Thông tin nào đang bị thiếu hoặc chưa rõ trong báo cáo này?",
-    ],
-    fraud: [
-      "Những điều khoản nào trong hợp đồng này có dấu hiệu bất lợi hoặc rủi ro cao?",
-      "Kết quả kiểm tra pháp nhân / doanh nghiệp trong báo cáo nói lên điều gì?",
-      "Tôi nên yêu cầu sửa đổi hoặc xác minh những điểm nào trước khi ký?",
-    ],
-    venture: [
-      "Giải thích kết quả mô phỏng Monte Carlo và điểm hòa vốn của phương án này?",
-      "Các rủi ro lớn nhất khiến phương án dễ thua lỗ là gì?",
-      "Tôi nên kiểm chứng phương án này với ngân sách thử nhỏ như thế nào?",
-    ],
-  };
-
-  return {
-    module,
-    module_label: MODULE_LABELS[module] ?? "Báo cáo ScamShield",
-    title,
-    conversation_id: conversationId ?? null,
-    analysis_id: analysisId ?? null,
-    verdict: rawVerdict,
-    verdict_label: rawVerdict,
-    risk_score: rawScore,
-    summary: summaryParts.join(" · ") || "Đã nhập dữ liệu báo cáo để hỏi đáp",
-    source: "inline",
-    starter_questions: starterByModule[module] ?? [
-      "Tóm tắt các điểm rủi ro quan trọng nhất trong báo cáo này?",
-      "Tôi cần xác minh thêm những điểm nào trước khi ra quyết định?",
-    ],
-  };
 }
 
 export function ChatbotPage({
@@ -322,7 +260,7 @@ export function ChatbotPage({
       } catch (err) {
         if (cancelled) return;
         setPageError(
-          describeHistoryError(err, "Không thể tải báo cáo từ Firebase lúc này.")
+          describeChatbotError(err, "Không thể tải báo cáo từ Firebase lúc này.")
         );
       } finally {
         if (!cancelled) setReportLoading(false);
@@ -348,7 +286,7 @@ export function ChatbotPage({
       setConversations(data.items);
     } catch (err) {
       setConversationsError(
-        describeHistoryError(err, "Không thể tải lịch sử trò chuyện.")
+        describeChatbotError(err, "Không thể tải lịch sử trò chuyện.")
       );
     } finally {
       setConversationsLoading(false);
@@ -430,7 +368,7 @@ export function ChatbotPage({
         }
       } catch (err) {
         setPageError(
-          describeHistoryError(err, "Không thể tải báo cáo từ Firebase lúc này.")
+          describeChatbotError(err, "Không thể tải báo cáo từ Firebase lúc này.")
         );
       } finally {
         setMessagesLoading(false);
@@ -518,7 +456,7 @@ export function ChatbotPage({
       setImportOptions(rows);
     } catch (err) {
       setImportOptionsError(
-        describeHistoryError(err, "Không thể tải danh sách báo cáo đã lưu.")
+        describeChatbotError(err, "Không thể tải danh sách báo cáo đã lưu.")
       );
     } finally {
       setImportOptionsLoading(false);
@@ -556,7 +494,7 @@ export function ChatbotPage({
       );
     } catch (err) {
       setImportOptionsError(
-        describeHistoryError(err, "Không thể tải danh sách báo cáo đã lưu.")
+        describeChatbotError(err, "Không thể tải danh sách báo cáo đã lưu.")
       );
     } finally {
       setImportingId(null);
@@ -663,7 +601,10 @@ export function ChatbotPage({
         }
       } catch (err) {
         setPageError(
-          describeHistoryError(err, "Không thể tải báo cáo từ Firebase lúc này.")
+          describeChatbotError(
+            err,
+            "Không thể gửi câu hỏi lúc này. Vui lòng thử lại."
+          )
         );
       } finally {
         setSending(false);
@@ -965,6 +906,13 @@ export function ChatbotPage({
             ) : messages.length === 0 ? (
               <div className="cb-welcome">
                 <div className="cb-welcome-head">
+                  <div className="cb-welcome-mascot-wrap" aria-hidden="true">
+                    <img
+                      src={mascotLogo}
+                      alt="ScamShield Mascot"
+                      className="cb-welcome-mascot"
+                    />
+                  </div>
                   <h2>
                     {activeReport
                       ? `Đặt câu hỏi về "${activeReport.meta.title}"`
@@ -1015,7 +963,11 @@ export function ChatbotPage({
                 >
                   {msg.role === "assistant" && (
                     <span className="cb-msg-avatar" aria-hidden="true">
-                      <Sparkle size={16} weight="fill" />
+                      <img
+                        src={mascotLogo}
+                        alt=""
+                        className="cb-msg-avatar-mascot"
+                      />
                     </span>
                   )}
 
@@ -1024,7 +976,10 @@ export function ChatbotPage({
                       <span>{msg.content}</span>
                     ) : (
                       <>
-                        <RichMarkdown content={msg.content} />
+                        <RichMarkdown
+                          content={msg.content}
+                          onNavigate={onNavigate}
+                        />
 
                         {msg.suggestedModules && msg.suggestedModules.length > 0 && (
                           <div className="cb-module-cards">
@@ -1095,7 +1050,11 @@ export function ChatbotPage({
             {sending && (
               <div className="cb-msg-row is-assistant">
                 <span className="cb-msg-avatar" aria-hidden="true">
-                  <Sparkle size={16} weight="fill" />
+                  <img
+                    src={mascotLogo}
+                    alt=""
+                    className="cb-msg-avatar-mascot"
+                  />
                 </span>
                 <div className="cb-msg-bubble">
                   <div className="cb-typing">

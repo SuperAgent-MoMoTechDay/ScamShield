@@ -149,14 +149,14 @@ class ChatbotCoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reply.history_window_used, 10)
         self.assertIn("78/100", reply.reply)
 
-        # Verify exact messages sent into LangChain: 2 system msgs + 10 history msgs + 1 human msg = 13
+        # Verify exact messages sent into LangChain: 1 merged system msg + 10 history msgs + 1 human msg = 12
         self.assertEqual(len(fake_llm.captured_messages), 1)
         sent = fake_llm.captured_messages[0]
-        self.assertEqual(len(sent), 13)
-        self.assertIn("123 Lê Lợi, Quận 1, TP.HCM", str(sent[1].content))
-        self.assertEqual(sent[2].content, "Turn 4")
-        self.assertEqual(sent[11].content, "Turn 13")
-        self.assertEqual(sent[12].content, "Vì sao hồ sơ này bị đánh giá rủi ro cao?")
+        self.assertEqual(len(sent), 12)
+        self.assertIn("123 Lê Lợi, Quận 1, TP.HCM", str(sent[0].content))
+        self.assertEqual(sent[1].content, "Turn 4")
+        self.assertEqual(sent[10].content, "Turn 13")
+        self.assertEqual(sent[11].content, "Vì sao hồ sơ này bị đánh giá rủi ro cao?")
 
 
 class ChatbotApiTests(unittest.IsolatedAsyncioTestCase):
@@ -354,6 +354,59 @@ class ChatbotApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(msgs_resp.json()["items"]), 1)
         self.assertEqual(msgs_resp.json()["items"][0]["role"], "assistant")
         self.assertEqual(msgs_resp.json()["items"][0]["intent"], "report_qa")
+
+    async def test_chat_accepts_blank_optional_ids_and_long_titles(self):
+        fake = FakeChatModel(
+            reply_text="### Tóm tắt\n- Báo cáo hợp lệ.",
+            captured_messages=[],
+        )
+        app = self._build_app(fake_llm=fake)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.post(
+                "/api/chatbot/chat",
+                json={
+                    "message": "Tóm tắt rủi ro chính?",
+                    "mode": "report_qa",
+                    "conversation_id": "   ",
+                    "conversation_title": "A" * 260,
+                    "history": [],
+                    "report_context": {
+                        "module": "real-estate",
+                        "title": "B" * 260,
+                        "conversation_id": "",
+                        "analysis_id": "  ",
+                        "report": {"risk": {"verdict": "HIGH", "risk_score": 82}},
+                    },
+                    "persist_to_firebase": False,
+                },
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["intent"], "report_qa")
+        self.assertEqual(len(fake.captured_messages), 1)
+        # Ensure report_context is merged into a single SystemMessage (not split across 2 system messages)
+        system_msgs = [
+            m for m in fake.captured_messages[0] if getattr(m, "type", "") == "system"
+        ]
+        self.assertEqual(len(system_msgs), 1)
+        self.assertIn("82", str(system_msgs[0].content))
+
+    async def test_module_router_prompt_handles_json_braces_in_template(self):
+        fake = FakeChatModel(
+            reply_text='{"module": "fraud", "confidence": 0.88, "reason": "Hợp đồng có dấu hiệu bất thường", "reply_markdown": "Bạn nên dùng **Kiểm tra hợp đồng**."}',
+            captured_messages=[],
+        )
+        service = ChatbotService(router_llm=fake)
+        # Ambiguous phrase that bypasses keyword rules and hits LLM fallback
+        reply = await service.detect_module(
+            "Bên kia bắt chuyển khoản trước mới gửi giấy tờ xác nhận",
+            allow_llm_fallback=True,
+        )
+        self.assertTrue(reply.used_llm)
+        self.assertEqual(reply.intent, "module_routing")
+        self.assertEqual(reply.suggested_modules[0].module, "fraud")
 
 
 if __name__ == "__main__":

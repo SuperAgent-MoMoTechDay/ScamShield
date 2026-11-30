@@ -6,6 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import SystemMessage
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables import Runnable
@@ -20,16 +21,26 @@ def load_prompt_text(filename: str) -> str:
     return path.read_text(encoding="utf-8").strip()
 
 
+def _escape_template_braces(text: str) -> str:
+    return text.replace("{", "{{").replace("}", "}}")
+
+
 def build_report_qa_prompt() -> ChatPromptTemplate:
-    """ChatPromptTemplate for Function 2: grounded Report Q&A with 10-message history."""
-    system_prompt = load_prompt_text("report_qa_system.md")
+    """ChatPromptTemplate for Function 2: grounded Report Q&A with 10-message history.
+
+    Merges instructions and `{report_context}` into a single system message so
+    OpenAI-compatible proxies that only honor the first system message always
+    receive the full imported report context.
+    """
+    system_prompt = _escape_template_braces(load_prompt_text("report_qa_system.md"))
+    combined_system = (
+        f"{system_prompt}\n\n"
+        "### BỐI CẢNH BÁO CÁO ĐÃ NHẬP (CHỈ DÙNG DỮ LIỆU DƯỚI ĐÂY)\n"
+        "{report_context}"
+    )
     return ChatPromptTemplate.from_messages(
         [
-            ("system", system_prompt),
-            (
-                "system",
-                "### BỐI CẢNH BÁO CÁO ĐÃ NHẬP (CHỈ DÙNG DỮ LIỆU DƯỚI ĐÂY)\n{report_context}",
-            ),
+            ("system", combined_system),
             MessagesPlaceholder(variable_name="history"),
             ("human", "{question}"),
         ]
@@ -46,7 +57,7 @@ def build_module_router_prompt() -> ChatPromptTemplate:
     system_prompt = load_prompt_text("module_router_system.md")
     return ChatPromptTemplate.from_messages(
         [
-            ("system", system_prompt),
+            SystemMessage(content=system_prompt),
             MessagesPlaceholder(variable_name="history"),
             ("human", "{question}"),
         ]
@@ -63,7 +74,7 @@ def build_general_assistant_prompt() -> ChatPromptTemplate:
     system_prompt = load_prompt_text("general_assistant_system.md")
     return ChatPromptTemplate.from_messages(
         [
-            ("system", system_prompt),
+            SystemMessage(content=system_prompt),
             MessagesPlaceholder(variable_name="history"),
             ("human", "{question}"),
         ]

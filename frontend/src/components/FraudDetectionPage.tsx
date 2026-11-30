@@ -25,6 +25,7 @@ import {
 import {
   buildChatbotReportUrl,
   savePendingChatbotReport,
+  type ActivePageReport,
 } from "../api/chatbot";
 import {
   FraudApiError,
@@ -83,6 +84,8 @@ interface FraudDetectionPageProps {
   onOpenCashflow: () => void;
   onSessionUpdate: (nextSession: AuthSession, notice?: string) => void;
   onLogout: () => void;
+  onActiveReportChange?: (report: ActivePageReport | null) => void;
+  onOpenChatbot?: (report?: ActivePageReport | null) => void;
 }
 
 type InputMode = "file" | "text";
@@ -859,6 +862,8 @@ export function FraudDetectionPage({
   onOpenCashflow,
   onSessionUpdate,
   onLogout,
+  onActiveReportChange,
+  onOpenChatbot,
 }: FraudDetectionPageProps) {
   const initialDraft = useMemo(() => loadDraft(), []);
 
@@ -2215,6 +2220,28 @@ export function FraudDetectionPage({
     return steps;
   }, [includeWeb, inputMode]);
 
+  const currentChatbotReport = useMemo<ActivePageReport | null>(() => {
+    if (!report) return null;
+    const title = activeConversation?.title || "Báo cáo Kiểm tra hợp đồng";
+    return {
+      module: "fraud",
+      title,
+      conversationId: activeConversationId,
+      analysisId: activeAnalysisId,
+      report: report as unknown as Record<string, unknown>,
+    };
+  }, [activeAnalysisId, activeConversation?.title, activeConversationId, report]);
+
+  useEffect(() => {
+    onActiveReportChange?.(currentChatbotReport);
+  }, [currentChatbotReport, onActiveReportChange]);
+
+  useEffect(() => {
+    return () => {
+      onActiveReportChange?.(null);
+    };
+  }, [onActiveReportChange]);
+
   return (
     <WorkspaceShell
       activeNav="contracts"
@@ -2246,22 +2273,18 @@ export function FraudDetectionPage({
             type="button"
             className="ws-btn ws-btn-secondary ws-btn-sm"
             onClick={() => {
-              if (report) {
-                const title =
-                  activeConversation?.title || "Báo cáo Kiểm tra hợp đồng";
-                savePendingChatbotReport({
-                  module: "fraud",
-                  title,
-                  conversationId: activeConversationId,
-                  analysisId: activeAnalysisId,
-                  report: report as unknown as Record<string, unknown>,
-                });
+              if (onOpenChatbot) {
+                onOpenChatbot(currentChatbotReport);
+                return;
+              }
+              if (currentChatbotReport) {
+                savePendingChatbotReport(currentChatbotReport);
                 onNavigate(
                   buildChatbotReportUrl({
                     module: "fraud",
-                    conversationId: activeConversationId,
-                    analysisId: activeAnalysisId,
-                    title,
+                    conversationId: currentChatbotReport.conversationId,
+                    analysisId: currentChatbotReport.analysisId,
+                    title: currentChatbotReport.title,
                   })
                 );
               } else {

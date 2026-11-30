@@ -3,12 +3,17 @@ import { Info, Lightbulb, Warning } from "@phosphor-icons/react";
 
 interface RichMarkdownProps {
   content: string;
+  onNavigate?: (path: string) => void;
 }
 
 const INLINE_TOKEN_RE =
-  /(\*\*[^*]+?\*\*|<u>[^<]+?<\/u>|==[^=]+?==|`[^`]+?`|\*[^*\n]+?\*)/g;
+  /(\[[^\]]+?\]\(\/[a-zA-Z0-9/_-]+\)|\*\*[^*]+?\*\*|<u>[^<]+?<\/u>|==[^=]+?==|`[^`]+?`|\*[^*\n]+?\*)/g;
 
-function renderInline(text: string, keyPrefix: string): ReactNode[] {
+function renderInline(
+  text: string,
+  keyPrefix: string,
+  onNavigate?: (path: string) => void
+): ReactNode[] {
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -22,7 +27,29 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
     const token = match[0];
     const key = `${keyPrefix}-t-${tokenIdx++}`;
 
-    if (token.startsWith("**") && token.endsWith("**")) {
+    if (token.startsWith("[") && token.endsWith(")")) {
+      const linkMatch = token.match(/^\[([^\]]+)\]\((\/[a-zA-Z0-9/_-]+)\)$/);
+      if (linkMatch) {
+        const [, label, route] = linkMatch;
+        nodes.push(
+          <a
+            key={key}
+            href={route}
+            className="cb-md-link"
+            onClick={(e) => {
+              if (onNavigate) {
+                e.preventDefault();
+                onNavigate(route);
+              }
+            }}
+          >
+            {label}
+          </a>
+        );
+      } else {
+        nodes.push(token);
+      }
+    } else if (token.startsWith("**") && token.endsWith("**")) {
       nodes.push(<strong key={key}>{token.slice(2, -2)}</strong>);
     } else if (token.startsWith("<u>") && token.endsWith("</u>")) {
       nodes.push(
@@ -163,7 +190,7 @@ function parseBlocks(markdown: string): ParsedBlock[] {
   return blocks;
 }
 
-export function RichMarkdown({ content }: RichMarkdownProps) {
+export function RichMarkdown({ content, onNavigate }: RichMarkdownProps) {
   const blocks = parseBlocks(content);
 
   return (
@@ -174,7 +201,7 @@ export function RichMarkdown({ content }: RichMarkdownProps) {
         if (block.type === "heading") {
           return (
             <h4 key={key} className="cb-md-heading">
-              {renderInline(block.lines[0], key)}
+              {renderInline(block.lines[0], key, onNavigate)}
             </h4>
           );
         }
@@ -184,7 +211,7 @@ export function RichMarkdown({ content }: RichMarkdownProps) {
             <ul key={key} className="cb-md-list">
               {block.lines.map((item, itemIdx) => (
                 <li key={`${key}-li-${itemIdx}`}>
-                  {renderInline(item, `${key}-li-${itemIdx}`)}
+                  {renderInline(item, `${key}-li-${itemIdx}`, onNavigate)}
                 </li>
               ))}
             </ul>
@@ -196,7 +223,7 @@ export function RichMarkdown({ content }: RichMarkdownProps) {
             <ol key={key} className="cb-md-list cb-md-list-ordered">
               {block.lines.map((item, itemIdx) => (
                 <li key={`${key}-ol-${itemIdx}`}>
-                  {renderInline(item, `${key}-ol-${itemIdx}`)}
+                  {renderInline(item, `${key}-ol-${itemIdx}`, onNavigate)}
                 </li>
               ))}
             </ol>
@@ -215,7 +242,7 @@ export function RichMarkdown({ content }: RichMarkdownProps) {
               <div className="cb-callout-content">
                 {block.lines.map((line, lineIdx) => (
                   <p key={`${key}-c-${lineIdx}`}>
-                    {renderInline(line, `${key}-c-${lineIdx}`)}
+                    {renderInline(line, `${key}-c-${lineIdx}`, onNavigate)}
                   </p>
                 ))}
               </div>
@@ -228,7 +255,7 @@ export function RichMarkdown({ content }: RichMarkdownProps) {
             {block.lines.map((line, lineIdx) => (
               <Fragment key={`${key}-p-${lineIdx}`}>
                 {lineIdx > 0 && <br />}
-                {renderInline(line, `${key}-p-${lineIdx}`)}
+                {renderInline(line, `${key}-p-${lineIdx}`, onNavigate)}
               </Fragment>
             ))}
           </p>
