@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   CaretDown,
+  ChatCircleDots,
   ClockCounterClockwise,
   Lightbulb,
   Printer,
@@ -16,6 +17,10 @@ import {
 } from "@phosphor-icons/react";
 import type { AuthSession } from "../api/auth";
 import { executeWithTokenRefresh } from "../api/cashflow";
+import {
+  buildChatbotReportUrl,
+  savePendingChatbotReport,
+} from "../api/chatbot";
 import {
   MIN_VENTURE_IDEA_LENGTH,
   VentureApiError,
@@ -1360,6 +1365,38 @@ export function VentureAdvisorPage({
                 ? ` (${conversations.length})`
                 : ""}
             </span>
+          </button>
+          <button
+            type="button"
+            className="ws-btn ws-btn-secondary ws-btn-sm"
+            onClick={() => {
+              if (report) {
+                const title =
+                  activeConversation?.title ||
+                  report.ml_classification?.sub_category_label ||
+                  "Báo cáo Tư vấn khởi nghiệp";
+                savePendingChatbotReport({
+                  module: "venture",
+                  title,
+                  conversationId: activeConversationId,
+                  analysisId: activeAnalysisId,
+                  report: report as unknown as Record<string, unknown>,
+                });
+                onNavigate(
+                  buildChatbotReportUrl({
+                    module: "venture",
+                    conversationId: activeConversationId,
+                    analysisId: activeAnalysisId,
+                    title,
+                  })
+                );
+              } else {
+                onNavigate("/chatbot");
+              }
+            }}
+          >
+            <ChatCircleDots size={15} weight="regular" aria-hidden="true" />
+            <span>Hỏi AI</span>
           </button>
           {report && (
             <>

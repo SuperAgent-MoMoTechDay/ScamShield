@@ -3,6 +3,7 @@ import {
   ArrowRight,
   ArrowsClockwise,
   Buildings,
+  ChatCircleDots,
   CheckCircle,
   FileMagnifyingGlass,
   Lightbulb,
@@ -390,14 +391,24 @@ export function DashboardPage({
       onLogout={onLogout}
       loadedCasesForSearch={commandCases}
       topbarActions={
-        <button
-          type="button"
-          className="ws-btn ws-btn-primary"
-          onClick={() => setCreateDialogOpen(true)}
-        >
-          <Plus size={16} weight="bold" aria-hidden="true" />
-          <span>Tạo hồ sơ</span>
-        </button>
+        <>
+          <button
+            type="button"
+            className="ws-btn ws-btn-secondary"
+            onClick={() => onNavigate("/chatbot")}
+          >
+            <ChatCircleDots size={16} weight="regular" aria-hidden="true" />
+            <span>Hỏi AI</span>
+          </button>
+          <button
+            type="button"
+            className="ws-btn ws-btn-primary"
+            onClick={() => setCreateDialogOpen(true)}
+          >
+            <Plus size={16} weight="bold" aria-hidden="true" />
+            <span>Tạo hồ sơ</span>
+          </button>
+        </>
       }
     >
       <div className="ws-dash-grid">

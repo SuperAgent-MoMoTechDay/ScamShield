@@ -11,6 +11,7 @@ import {
 import {
   Buildings,
   CaretDown,
+  ChatCircleDots,
   ClockCounterClockwise,
   DownloadSimple,
   Printer,
@@ -19,6 +20,10 @@ import {
 } from "@phosphor-icons/react";
 import { AuthApiError, type AuthSession } from "../api/auth";
 import { executeWithTokenRefresh } from "../api/cashflow";
+import {
+  buildChatbotReportUrl,
+  savePendingChatbotReport,
+} from "../api/chatbot";
 import {
   analyzeRealEstate,
   buildRealEstateConversationTitle,
@@ -1282,6 +1287,38 @@ export function RealEstatePage({
                 ? ` (${conversations.length})`
                 : ""}
             </span>
+          </button>
+          <button
+            type="button"
+            className="ws-btn ws-btn-secondary ws-btn-sm"
+            onClick={() => {
+              if (report) {
+                const title =
+                  activeConversation?.title ||
+                  report.document?.property_info?.address ||
+                  "Báo cáo Thẩm định BĐS";
+                savePendingChatbotReport({
+                  module: "real-estate",
+                  title,
+                  conversationId: activeConversationId,
+                  analysisId: activeAnalysisId,
+                  report: report as unknown as Record<string, unknown>,
+                });
+                onNavigate(
+                  buildChatbotReportUrl({
+                    module: "real-estate",
+                    conversationId: activeConversationId,
+                    analysisId: activeAnalysisId,
+                    title,
+                  })
+                );
+              } else {
+                onNavigate("/chatbot");
+              }
+            }}
+          >
+            <ChatCircleDots size={15} weight="regular" aria-hidden="true" />
+            <span>Hỏi AI</span>
           </button>
           {report && (
             <>

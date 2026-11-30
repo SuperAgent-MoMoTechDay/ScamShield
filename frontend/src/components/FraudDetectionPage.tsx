@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   CaretDown,
+  ChatCircleDots,
   ClockCounterClockwise,
   FileMagnifyingGlass,
   Printer,
@@ -21,6 +22,10 @@ import {
   refreshAuthSession,
   type AuthSession,
 } from "../api/auth";
+import {
+  buildChatbotReportUrl,
+  savePendingChatbotReport,
+} from "../api/chatbot";
 import {
   FraudApiError,
   MAX_FRAUD_BYTES,
@@ -2236,6 +2241,36 @@ export function FraudDetectionPage({
                 ? ` (${conversations.length})`
                 : ""}
             </span>
+          </button>
+          <button
+            type="button"
+            className="ws-btn ws-btn-secondary ws-btn-sm"
+            onClick={() => {
+              if (report) {
+                const title =
+                  activeConversation?.title || "Báo cáo Kiểm tra hợp đồng";
+                savePendingChatbotReport({
+                  module: "fraud",
+                  title,
+                  conversationId: activeConversationId,
+                  analysisId: activeAnalysisId,
+                  report: report as unknown as Record<string, unknown>,
+                });
+                onNavigate(
+                  buildChatbotReportUrl({
+                    module: "fraud",
+                    conversationId: activeConversationId,
+                    analysisId: activeAnalysisId,
+                    title,
+                  })
+                );
+              } else {
+                onNavigate("/chatbot");
+              }
+            }}
+          >
+            <ChatCircleDots size={15} weight="regular" aria-hidden="true" />
+            <span>Hỏi AI</span>
           </button>
           {report && (
             <>

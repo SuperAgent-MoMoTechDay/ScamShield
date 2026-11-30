@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   Buildings,
+  ChatCircleDots,
   Command,
   FileMagnifyingGlass,
   House,
@@ -42,7 +43,7 @@ export type WorkspaceNavId =
   | "ai-chat";
 
 interface SidebarNavItem {
-  id: Exclude<WorkspaceNavId, "stocks" | "ai-chat">;
+  id: Exclude<WorkspaceNavId, "stocks">;
   label: string;
   icon: typeof SquaresFour;
 }
@@ -65,6 +66,7 @@ interface CommandEntry {
 
 export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
   { id: "overview", label: "Tổng quan", icon: SquaresFour },
+  { id: "ai-chat", label: "Trò chuyện AI", icon: ChatCircleDots },
   { id: "contracts", label: "Kiểm tra hợp đồng", icon: FileMagnifyingGlass },
   { id: "real-estate", label: "Thẩm định BĐS", icon: Buildings },
   { id: "venture", label: "Tư vấn khởi nghiệp", icon: Lightbulb },
@@ -152,6 +154,8 @@ export function WorkspaceShell({
 
       if (id === "overview") {
         onNavigate("/dashboard");
+      } else if (id === "ai-chat") {
+        onNavigate("/chatbot");
       } else if (id === "contracts") {
         onNavigate("/fraud-detection");
       } else if (id === "real-estate") {
@@ -174,6 +178,14 @@ export function WorkspaceShell({
         group: "Điều hướng",
         icon: SquaresFour,
         onSelect: () => handleModuleSelect("overview"),
+      },
+      {
+        id: "cmd-ai-chat",
+        label: "Trò chuyện AI",
+        hint: "Gợi ý đúng phân hệ kiểm tra hoặc hỏi đáp chi tiết về báo cáo",
+        group: "Điều hướng",
+        icon: ChatCircleDots,
+        onSelect: () => handleModuleSelect("ai-chat"),
       },
       {
         id: "cmd-contracts",
