@@ -75,7 +75,7 @@ def stress_test_student_cashflow(
             "minimum_reserve_months": minimum_reserve_months,
             "status": "cashflow_not_provided",
             "note": (
-                f"Chưa có hồ sơ PersonalCashflow; tạm quy đổi vốn đầu tư tương đương {capital_in_living_months:.1f} tháng "
+                f"Chưa có thông tin thu nhập và chi tiêu cá nhân; tạm quy đổi vốn đầu tư tương đương {capital_in_living_months:.1f} tháng "
                 f"sinh hoạt cơ bản sinh viên (3,5 triệu ₫/tháng)."
             ),
         }
@@ -386,7 +386,7 @@ def evaluate_venture_rules(
                     rule_id="OTH-CASH02",
                     severity="medium",
                     title=f"Số vốn bỏ ra tương đương {living_months:.1f} tháng sinh hoạt sinh viên (chưa khai báo dòng tiền)",
-                    detail="Hãy cập nhật hồ sơ PersonalCashflow để hệ thống kiểm tra chính xác quỹ dự phòng tiền trọ & học phí còn lại sau đầu tư.",
+                    detail="Hãy cập nhật thông tin thu nhập và chi tiêu cá nhân để hệ thống kiểm tra chính xác quỹ dự phòng tiền trọ & học phí còn lại sau đầu tư.",
                     evidence_fields=["capital_vnd", "capital_equivalent_living_months"],
                 )
             )

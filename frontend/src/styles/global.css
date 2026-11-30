@@ -262,24 +262,22 @@ h4 {
 }
 
 .wordmark-logo {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background-color: #ffffff;
-  padding: 2px;
+  width: 36px;
+  height: 36px;
+  border-radius: 0;
+  background-color: transparent;
+  padding: 0;
   object-fit: contain;
   flex-shrink: 0;
   display: block;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  box-shadow: none;
 }
 
 .site-header.is-scrolled .wordmark-logo,
 .site-header.is-menu-open .wordmark-logo,
 .mobile-drawer .wordmark-logo {
-  box-shadow: none;
-  padding: 0;
-  border-radius: 6px;
-  mix-blend-mode: multiply;
+  mix-blend-mode: normal;
+  background-color: transparent;
 }
 
 .wordmark:hover {

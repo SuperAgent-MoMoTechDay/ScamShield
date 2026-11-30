@@ -1,9 +1,7 @@
 import {
   ArrowRight,
-  CheckSquare,
   Info,
   Sparkle,
-  Square,
   Wallet,
   WarningCircle,
   WarningOctagon,
@@ -13,6 +11,7 @@ import type {
   VentureReport,
   VentureVerdict,
 } from "../../api/venture";
+import { readableVentureText } from "../../utils/ventureLanguage";
 import { formatVnd } from "../../data/content";
 import { formatDecimalVi } from "../../utils/formatters";
 import { ReportSummary } from "../reports/ReportSummary";
@@ -33,8 +32,6 @@ interface VentureReportViewProps {
   memoError: string | null;
   memoCached: boolean;
   onGenerateMemo: () => void;
-  checkedSteps: Record<string, boolean>;
-  onToggleStep: (step: string) => void;
   onOpenCashflow: () => void;
   onNavigate: (path: string) => void;
 }
@@ -45,10 +42,10 @@ const VERDICT_META: Record<
 > = {
   SCAM_BLOCK: {
     tone: "danger",
-    badge: "Ngắt mạch dấu hiệu lừa đảo",
-    headline: "Phát hiện dấu hiệu bẫy tài chính — đã ngắt mạch mô phỏng",
+    badge: "Có dấu hiệu lừa đảo",
+    headline: "Cần dừng chuyển tiền và kiểm tra lại đối tác",
     summary:
-      "Hệ thống khóa ngân sách thử nghiệm về 0 ₫ và không dựng kịch bản lợi nhuận. Không chuyển tiền đặt cọc hay nạp tiền theo yêu cầu đối tác.",
+      "Hệ thống khóa ngân sách thử nghiệm về 0 ₫ và không dựng lần tính thử lợi nhuận. Không chuyển tiền đặt cọc hay nạp tiền theo yêu cầu đối tác.",
   },
   HIGH_RISK_AVOID: {
     tone: "danger",
@@ -67,7 +64,7 @@ const VERDICT_META: Record<
   VIABLE_WITH_GUARDRAILS: {
     tone: "positive",
     badge: "Khả thi có điều kiện",
-    headline: "Cấu trúc kinh tế cân bằng trong bộ giả định đang dùng",
+    headline: "Phương án có thể thực hiện nếu số liệu đúng như dự kiến",
     summary:
       "Kết quả mô phỏng khả quan theo giả định đầu vào. Vẫn nên giữ trần vốn thử nghiệm và mốc dừng lỗ rõ ràng.",
   },
@@ -112,8 +109,6 @@ export function VentureReportView({
   memoError,
   memoCached,
   onGenerateMemo,
-  checkedSteps,
-  onToggleStep,
   onOpenCashflow,
   onNavigate,
 }: VentureReportViewProps) {
@@ -131,13 +126,13 @@ export function VentureReportView({
   const mc = report.polymorphic_simulation?.monte_carlo_summary ?? null;
   const unitEconEntries = Object.entries(
     report.polymorphic_simulation?.deterministic_unit_economics ?? {}
-  );
+  ).filter(([key]) => unitEconLabels[key]);
   const breakingEntries = Object.entries(
     report.polymorphic_simulation?.breaking_points ?? {}
-  );
+  ).filter(([key]) => breakingPointLabels[key]);
   const resolvedParams = Object.entries(
     report.market_intelligence?.resolved_parameters ?? {}
-  );
+  ).filter(([key]) => unitEconLabels[key]);
   const assumedParamSet = new Set(
     report.market_intelligence?.assumed_parameters ?? []
   );
@@ -151,11 +146,17 @@ export function VentureReportView({
 
   const playbook = report.validation_playbook;
   const fieldCheckSteps = playbook?.field_check_steps ?? [];
-  const completedSteps = fieldCheckSteps.filter((s) => checkedSteps[s]).length;
   const cfStress = report.cashflow_stress_test;
 
   return (
     <div className="wa-report">
+      <nav className="va-report-nav" aria-label="Các phần kết quả">
+        <a href="#va-assumptions-heading">Thông tin đã dùng</a>
+        {!isScamBlock && <a href="#va-sim-heading">Ước tính lãi / lỗ</a>}
+        <a href="#va-playbook-heading">Việc cần làm</a>
+        <a href="#va-cashflow-heading">Tiền sinh hoạt</a>
+        <a href="#va-memo-heading">Điểm yếu cần xem</a>
+      </nav>
       {/* Dirty Assumption Warning Banner */}
       {isDirtyAfterReport && (
         <div className="ws-callout is-warning" role="status">
@@ -187,7 +188,7 @@ export function VentureReportView({
         summary={verdictMeta.summary}
         score={report.risk_score}
         scoreLabel="Điểm rủi ro"
-        scoreScaleHint="Theo bộ quy tắc & mô phỏng hiện hành"
+        scoreScaleHint="Ước tính từ số liệu và các cảnh báo"
         metaBadges={[
           { label: archetypeLabel, tone: "neutral" },
           ...(report.ml_classification?.sub_category_label
@@ -196,7 +197,7 @@ export function VentureReportView({
         ]}
         stats={[
           {
-            label: "Quy tắc cảnh báo",
+            label: "Cảnh báo",
             value: String(report.triggered_rules.length),
           },
           {
@@ -213,7 +214,7 @@ export function VentureReportView({
       {isScamBlock && (
         <section className="wa-section" aria-labelledby="va-scam-heading">
           <h2 id="va-scam-heading" className="ws-section-heading">
-            Lý do ngắt mạch và dấu hiệu cần xác minh
+            Dấu hiệu lừa đảo cần kiểm tra
           </h2>
           <div className="ws-surface ws-surface-pad" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             <div className="ws-callout is-danger">
@@ -263,10 +264,10 @@ export function VentureReportView({
       <section className="wa-section" aria-labelledby="va-assumptions-heading">
         <div>
           <h2 id="va-assumptions-heading" className="ws-section-heading">
-            Giả định đang dùng trong báo cáo này
+            Thông tin dùng để tính kết quả
           </h2>
           <p className="ws-section-sub">
-            Phân tách dữ liệu bạn trực tiếp nhập với tham số nội suy từ chuẩn ngành tham khảo.
+            Xem lại số liệu bạn đã nhập và những số liệu hệ thống ước tính.
           </p>
         </div>
 
@@ -291,15 +292,13 @@ export function VentureReportView({
               </dd>
             </div>
             <div className="wa-dl-row">
-              <dt>Nhóm mô hình nhận diện</dt>
+              <dt>Loại hình kinh doanh</dt>
               <dd>{archetypeLabel}</dd>
             </div>
             <div className="wa-dl-row">
-              <dt>Ngách đối chiếu</dt>
+              <dt>Nhóm kinh doanh tham khảo</dt>
               <dd>
-                {report.market_intelligence?.data_tier_used
-                  ? `${report.ml_classification?.sub_category_label ?? "Chưa xác định"} (${report.market_intelligence.data_tier_used})`
-                  : report.ml_classification?.sub_category_label ?? "Chưa xác định"}
+                {report.ml_classification?.sub_category_label ?? "Chưa xác định"}
               </dd>
             </div>
           </dl>
@@ -307,14 +306,14 @@ export function VentureReportView({
           {resolvedParams.length > 0 && (
             <div style={{ borderTop: "1px solid var(--ws-line)" }}>
               <div className="ws-surface-head">
-                <h3 className="ws-section-title">Tham số sử dụng cho tính toán</h3>
-                <StatusBadge tone="neutral">Kết hợp nhập tay &amp; chuẩn ngành</StatusBadge>
+                <h3 className="ws-section-title">Số liệu dùng để tính</h3>
+                <StatusBadge tone="neutral">Bạn nhập và số liệu tham khảo</StatusBadge>
               </div>
               <div className="wa-table-scroll" style={{ border: 0, borderRadius: 0 }}>
                 <table className="wa-table">
                   <thead>
                     <tr>
-                      <th>Tham số</th>
+                      <th>Số liệu</th>
                       <th>Nguồn</th>
                       <th className="is-num">Giá trị</th>
                     </tr>
@@ -353,16 +352,15 @@ export function VentureReportView({
           <div className="wa-section-head">
             <div>
               <h2 id="va-sim-heading" className="ws-section-heading">
-                Kết quả mô phỏng và điểm gãy
+                Có thể lãi hoặc lỗ bao nhiêu?
               </h2>
               <p className="ws-section-sub">
-                Kết quả theo giả định đang dùng. Chỉ hiển thị các thống kê tổng hợp
-                mà máy chủ trả về, không dựng thêm biểu đồ giả định.
+                Ước tính theo thông tin đã nhập. Thực tế có thể thay đổi khi giá bán, chi phí hoặc lượng khách thay đổi.
               </p>
             </div>
             {mc && (
               <StatusBadge tone="neutral">
-                {mc.n_simulations.toLocaleString("vi-VN")} kịch bản ·{" "}
+                {mc.n_simulations.toLocaleString("vi-VN")} lần tính thử ·{" "}
                 {mc.horizon_months} tháng
               </StatusBadge>
             )}
@@ -394,11 +392,11 @@ export function VentureReportView({
                   >
                     {formatDecimalVi(mc.prob_loss_pct)}%
                   </strong>
-                  <small>Tỷ lệ kịch bản có lãi ròng âm</small>
+                  <small>Tỷ lệ lần tính thử có lãi ròng âm</small>
                 </div>
 
                 <div className="wa-metric-cell">
-                  <span>Lãi/lỗ trung vị (P50)</span>
+                  <span>Lãi / lỗ ở kết quả tính thử</span>
                   <strong
                     className={
                       mc.p50_net_profit_vnd >= 0 ? "is-positive" : "is-danger"
@@ -406,21 +404,21 @@ export function VentureReportView({
                   >
                     {formatVnd(mc.p50_net_profit_vnd)}
                   </strong>
-                  <small>Khoảng P05 → P90 xem bảng dưới</small>
+                  <small>Xem trường hợp bất lợi và thuận lợi ở bảng dưới</small>
                 </div>
 
                 <div className="wa-metric-cell">
-                  <span>Mức lỗ rủi ro VaR 95%</span>
+                  <span>Mức lỗ ở ngưỡng 95% lần tính thử</span>
                   <strong className="is-danger">
                     {formatVnd(mc.mc_var_95_loss_vnd)}
                   </strong>
-                  <small>CVaR 95%: {formatVnd(mc.mc_cvar_95_loss_vnd)}</small>
+                  <small>Lỗ trung bình trong 5% lần tính thử xấu nhất {formatVnd(mc.mc_cvar_95_loss_vnd)}</small>
                 </div>
 
                 <div className="wa-metric-cell">
-                  <span>Thu nhập quy đổi theo giờ (P50)</span>
+                  <span>Thu nhập mỗi giờ ở kết quả tính thử</span>
                   <strong>{formatVnd(mc.effective_hourly_wage_p50_vnd)} / giờ</strong>
-                  <small>Vốn bị khóa: {formatVnd(mc.locked_capital_vnd)}</small>
+                  <small>Vốn đã dành cho kinh doanh {formatVnd(mc.locked_capital_vnd)}</small>
                 </div>
               </div>
 
@@ -429,7 +427,7 @@ export function VentureReportView({
                 <table className="wa-table">
                   <thead>
                     <tr>
-                      <th>Kịch bản phân vị</th>
+                      <th>Trường hợp</th>
                       <th>Diễn giải</th>
                       <th className="is-num">Lãi / lỗ ròng ({mc.horizon_months} tháng)</th>
                     </tr>
@@ -437,23 +435,23 @@ export function VentureReportView({
                   <tbody>
                     <tr>
                       <td>
-                        <strong>P05 (Bất lợi)</strong>
+                        <strong>Bất lợi</strong>
                       </td>
-                      <td>Chỉ 5% kịch bản thấp hơn mức này</td>
+                      <td>Chỉ 5% lần tính thử thấp hơn mức này</td>
                       <td className="is-num">{formatVnd(mc.p05_net_profit_vnd)}</td>
                     </tr>
                     <tr>
                       <td>
-                        <strong>P50 (Trung vị)</strong>
+                        <strong>Ở giữa</strong>
                       </td>
-                      <td>Mức giữa của {mc.n_simulations.toLocaleString("vi-VN")} kịch bản</td>
+                      <td>Mức giữa của {mc.n_simulations.toLocaleString("vi-VN")} lần tính thử</td>
                       <td className="is-num">{formatVnd(mc.p50_net_profit_vnd)}</td>
                     </tr>
                     <tr>
                       <td>
-                        <strong>P90 (Thuận lợi)</strong>
+                        <strong>Thuận lợi</strong>
                       </td>
-                      <td>Top 10% kịch bản tốt nhất theo giả định</td>
+                      <td>Chỉ 10% lần tính thử cho kết quả cao hơn mức này</td>
                       <td className="is-num">{formatVnd(mc.p90_net_profit_vnd)}</td>
                     </tr>
                   </tbody>
@@ -465,7 +463,7 @@ export function VentureReportView({
                   <table className="wa-table">
                     <thead>
                       <tr>
-                        <th>Điểm gãy hòa vốn / ngưỡng chịu đựng</th>
+                        <th>Mức bán hoặc chi phí cần chú ý</th>
                         <th className="is-num">Ngưỡng tính toán</th>
                       </tr>
                     </thead>
@@ -493,7 +491,7 @@ export function VentureReportView({
                   <table className="wa-table">
                     <thead>
                       <tr>
-                        <th>Chỉ tiêu kinh tế đơn vị</th>
+                        <th>Chi phí và lợi nhuận từng sản phẩm</th>
                         <th className="is-num">Giá trị ước tính</th>
                       </tr>
                     </thead>
@@ -525,10 +523,10 @@ export function VentureReportView({
         <section className="wa-section" aria-labelledby="va-oppcost-heading">
           <div>
             <h2 id="va-oppcost-heading" className="ws-section-heading">
-              So sánh chi phí cơ hội
+              So với những cách dùng vốn khác
             </h2>
             <p className="ws-section-sub">
-              Đối chiếu lợi nhuận tháng kỳ vọng, rủi ro lỗ VaR 95% và thời gian bỏ ra với các lựa chọn thay thế.
+              So sánh thu nhập dự kiến, mức lỗ và thời gian cần dành cho mỗi lựa chọn.
             </p>
           </div>
 
@@ -538,15 +536,15 @@ export function VentureReportView({
                 <tr>
                   <th>Phương án so sánh</th>
                   <th className="is-num">Thu nhập / lãi dự kiến mỗi tháng</th>
-                  <th className="is-num">Rủi ro lỗ VaR 95%</th>
+                  <th className="is-num">Mức lỗ ở ngưỡng 95% lần tính thử</th>
                   <th className="is-num">Thời gian / tháng</th>
                 </tr>
               </thead>
               <tbody>
                 {report.opportunity_cost_comparison.map((row, idx) => (
-                  <tr key={`${row.option}-${idx}`}>
+                  <tr key={`${readableVentureText(row.option)}-${idx}`}>
                     <td>
-                      <strong>{row.option}</strong>
+                      <strong>{readableVentureText(row.option)}</strong>
                     </td>
                     <td className="is-num">{formatVnd(row.monthly_return_vnd)}</td>
                     <td className="is-num">{formatVnd(row.var_95_loss_vnd)}</td>
@@ -566,10 +564,10 @@ export function VentureReportView({
         <div className="wa-section-head">
           <div>
             <h2 id="va-memo-heading" className="ws-section-heading">
-              Phản biện phương án (Devil&apos;s Advocate)
+              Trước khi bắt đầu
             </h2>
             <p className="ws-section-sub">
-              Khối nhận xét độc lập dựa trên số liệu đã tính; lỗi tạo bản phản biện không ảnh hưởng kết quả định lượng.
+              Xem những điều có thể khiến kế hoạch thất bại và cách kiểm tra trước khi bắt đầu.
             </p>
           </div>
           {!report.ai_memo && !memoBusy && (
@@ -618,60 +616,72 @@ export function VentureReportView({
                   return <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>;
                 })()}
                 {memoCached && (
-                  <StatusBadge tone="neutral">Bản đã lưu bộ nhớ đệm</StatusBadge>
+                  <StatusBadge tone="neutral">Nhận xét đã lưu</StatusBadge>
                 )}
               </div>
 
-              <h3 className="ws-section-title">{report.ai_memo.headline}</h3>
-
+              <h3 className="ws-section-title">{verdictMeta.badge}</h3>
+              {mc && (
+                <div className="va-plain-results">
+                  <div>
+                    <h4>Có thể lãi bao nhiêu?</h4>
+                    <p>Sau {mc.horizon_months} tháng, mức lãi hoặc lỗ ở giữa các kết quả tính thử là <strong>{formatVnd(mc.p50_net_profit_vnd)}</strong>.</p>
+                    <p>Nếu việc bán hàng kém thuận lợi, con số này có thể chỉ còn <strong>{formatVnd(mc.p05_net_profit_vnd)}</strong>, hoặc thấp hơn.</p>
+                  </div>
+                  <div>
+                    <h4>Có thể bị lỗ không?</h4>
+                    <p>Có khoảng <strong>{formatDecimalVi(mc.prob_loss_pct)}%</strong> kết quả tính thử bị lỗ. Đây là ước tính từ số liệu đã nhập.</p>
+                    <p>Nếu dừng kinh doanh, bạn còn có thể mất tiền đặt cọc, hàng tồn hoặc tiền mua thiết bị.</p>
+                  </div>
+                </div>
+              )}
               {report.ai_memo.devil_advocate_critique.length > 0 && (
-                <div>
-                  <span className="ws-label" style={{ display: "block", marginBottom: "6px" }}>
-                    Điểm yếu và rủi ro cần phản biện
-                  </span>
-                  <ul className="wa-rail-list" style={{ fontSize: "14px", color: "var(--ws-ink)" }}>
+                <details className="va-memo-details">
+                  <summary>Xem nhận xét chi tiết</summary>
+                  <ul className="wa-rail-list">
                     {report.ai_memo.devil_advocate_critique.map((item, idx) => (
-                      <li key={idx}>{item}</li>
+                      <li key={idx}>{readableVentureText(item)}</li>
                     ))}
                   </ul>
-                </div>
+                </details>
               )}
 
               {report.ai_memo.survival_conditions.length > 0 && (
                 <div>
                   <span className="ws-label" style={{ display: "block", marginBottom: "6px" }}>
-                    Điều kiện cần đạt để tiếp tục
+                    Cần làm gì trước khi bỏ tiền?
                   </span>
                   <ul className="wa-rail-list" style={{ fontSize: "14px", color: "var(--ws-ink)" }}>
                     {report.ai_memo.survival_conditions.map((item, idx) => (
-                      <li key={idx}>{item}</li>
+                      <li key={idx}>{readableVentureText(item)}</li>
                     ))}
                   </ul>
                 </div>
               )}
 
-              {report.ai_memo.cashflow_verdict_note && (
-                <div className="ws-callout">
-                  <Info size={17} weight="fill" aria-hidden="true" />
-                  <span>{report.ai_memo.cashflow_verdict_note}</span>
+              <div className="ws-callout">
+                <Info size={17} weight="fill" aria-hidden="true" />
+                <div className="ws-callout-body">
+                  <strong>Giữ riêng tiền sinh hoạt trước khi bắt đầu</strong>
+                  <span>{typeof cfStress?.post_invest_runway_months === "number"
+                    ? `Sau khi bỏ vốn, tiền còn lại đủ chi tiêu khoảng ${formatDecimalVi(cfStress.post_invest_runway_months)} tháng.`
+                    : "Chưa đủ thông tin để biết tiền sinh hoạt còn đủ dùng bao lâu. Hãy kiểm tra tiền ăn, tiền trọ và các khoản cần trả trước khi bỏ vốn."}</span>
                 </div>
-              )}
+              </div>
 
               {report.ai_memo.next_48h_action && (
                 <div className="ws-callout is-accent">
                   <Info size={17} weight="fill" aria-hidden="true" />
                   <div className="ws-callout-body">
-                    <strong>Hành động kiểm chứng đề xuất trong 48 giờ tới</strong>
-                    <span>{report.ai_memo.next_48h_action}</span>
+                    <strong>Việc nên làm trong 2 ngày tới</strong>
+                    <span>{readableVentureText(report.ai_memo.next_48h_action)}</span>
                   </div>
                 </div>
               )}
 
-              {report.ai_memo.disclaimer && (
-                <p className="ws-field-hint" style={{ margin: 0 }}>
-                  {report.ai_memo.disclaimer}
-                </p>
-              )}
+              <p className="ws-field-hint" style={{ margin: 0 }}>
+                Các con số là ước tính từ thông tin đã nhập. Thu nhập thực tế có thể thay đổi theo lượng khách và chi phí.
+              </p>
             </div>
           ) : (
             <p className="ws-section-sub" style={{ margin: 0 }}>
@@ -687,24 +697,20 @@ export function VentureReportView({
         <div className="wa-section-head">
           <div>
             <h2 id="va-playbook-heading" className="ws-section-heading">
-              Quy tắc rủi ro và kế hoạch kiểm chứng
+              Việc cần làm trước khi bỏ tiền
             </h2>
             <p className="ws-section-sub">
-              Chỉ hiển thị các cảnh báo và bước kiểm chứng trả về từ kết quả phân tích.
+              Xem các cảnh báo, số tiền nên dành để thử và những việc cần kiểm tra trước.
             </p>
           </div>
-          {fieldCheckSteps.length > 0 && (
-            <span className="ws-field-hint ws-num">
-              Đã đánh dấu {completedSteps} / {fieldCheckSteps.length} bước
-            </span>
-          )}
+
         </div>
 
         {report.triggered_rules.length > 0 && (
           <div className="ws-surface">
             <div className="ws-surface-head">
               <h3 className="ws-section-title">
-                Quy tắc rủi ro kích hoạt ({report.triggered_rules.length})
+                Cảnh báo cần chú ý ({report.triggered_rules.length})
               </h3>
             </div>
             <ul className="wa-finding-list">
@@ -718,13 +724,13 @@ export function VentureReportView({
                     <div className="wa-message-item">
                       <div className="wa-finding-meta">
                         <StatusBadge tone={sev.tone}>{sev.label}</StatusBadge>
-                        <span className="ws-field-hint">{rule.rule_id}</span>
+
                       </div>
-                      <span className="wa-finding-title">{rule.title}</span>
-                      <p className="wa-finding-detail">{rule.detail}</p>
+                      <span className="wa-finding-title">{readableVentureText(rule.title)}</span>
+                      <p className="wa-finding-detail">{readableVentureText(rule.detail)}</p>
                       {rule.verification_item && (
                         <span className="ws-field-hint">
-                          Cần kiểm tra: {rule.verification_item}
+                          Cần kiểm tra: {readableVentureText(rule.verification_item)}
                         </span>
                       )}
                     </div>
@@ -760,7 +766,7 @@ export function VentureReportView({
             {playbook?.kill_criteria && (
               <div className="wa-dl-row" style={{ gridColumn: "1 / -1", borderRight: 0 }}>
                 <dt>Ngưỡng dừng lỗ / dừng thử nghiệm</dt>
-                <dd>{playbook.kill_criteria}</dd>
+                <dd>{readableVentureText(playbook.kill_criteria)}</dd>
               </div>
             )}
           </dl>
@@ -773,39 +779,21 @@ export function VentureReportView({
                 </span>
                 <ul className="wa-rail-list" style={{ fontSize: "14px", color: "var(--ws-ink)" }}>
                   {playbook.hidden_cost_warnings.map((w, i) => (
-                    <li key={i}>{w}</li>
+                    <li key={i}>{readableVentureText(w)}</li>
                   ))}
                 </ul>
               </div>
             )}
 
           {fieldCheckSteps.length > 0 && (
-            <ul
-              className="wa-checklist"
-              style={{ borderTop: "1px solid var(--ws-line)" }}
-            >
-              {fieldCheckSteps.map((step) => {
-                const checked = Boolean(checkedSteps[step]);
-                return (
-                  <li key={step} className="wa-checklist-item">
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={checked}
-                      className={`wa-checklist-btn ${checked ? "is-checked" : ""}`}
-                      onClick={() => onToggleStep(step)}
-                    >
-                      {checked ? (
-                        <CheckSquare size={19} weight="fill" aria-hidden="true" />
-                      ) : (
-                        <Square size={19} weight="regular" aria-hidden="true" />
-                      )}
-                      <span>{step}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="ws-surface-pad">
+              <h4 className="ws-label">Gợi ý bước tiếp theo</h4>
+              <ol className="wa-rail-list">
+                {fieldCheckSteps.map((step, index) => (
+                  <li key={index}>{readableVentureText(step)}</li>
+                ))}
+              </ol>
+            </div>
           )}
         </div>
       </section>
@@ -834,7 +822,7 @@ export function VentureReportView({
           {!cfStress || !cfStress.cashflow_provided ? (
             <div className="ws-surface-pad">
               <p className="ws-section-sub" style={{ margin: 0 }}>
-                {cfStress?.note ||
+                {readableVentureText(cfStress?.note) ||
                   "Chưa có dữ liệu dòng tiền cá nhân trong lượt phân tích này. Nhập 6 chỉ số dòng tiền để kiểm tra sức chịu tải khi lỗ vốn."}
               </p>
             </div>
@@ -842,7 +830,7 @@ export function VentureReportView({
             <>
               <dl className="wa-dl-grid">
                 <div className="wa-dl-row">
-                  <dt>Thanh khoản trước khi đầu tư</dt>
+                  <dt>Tiền có thể sử dụng trước khi bỏ vốn</dt>
                   <dd className="ws-num">
                     {typeof cfStress.liquidity_before_invest_vnd === "number"
                       ? formatVnd(cfStress.liquidity_before_invest_vnd)
@@ -850,7 +838,7 @@ export function VentureReportView({
                   </dd>
                 </div>
                 <div className="wa-dl-row">
-                  <dt>Thanh khoản còn lại sau khi bỏ vốn</dt>
+                  <dt>Tiền còn có thể sử dụng sau khi bỏ vốn</dt>
                   <dd className="ws-num">
                     {typeof cfStress.remaining_liquidity_after_invest_vnd ===
                     "number"
@@ -867,7 +855,7 @@ export function VentureReportView({
                   </dd>
                 </div>
                 <div className="wa-dl-row">
-                  <dt>Dự phòng ở kịch bản xấu (VaR 95%)</dt>
+                  <dt>Tiền sinh hoạt còn đủ ở mức lỗ ngưỡng 95%</dt>
                   <dd
                     className={
                       typeof cfStress.worst_case_runway_months_at_var95 ===
@@ -893,7 +881,7 @@ export function VentureReportView({
                   style={{ borderTop: "1px solid var(--ws-line)" }}
                 >
                   <p className="ws-section-sub" style={{ margin: 0 }}>
-                    {cfStress.note}
+                    {readableVentureText(cfStress.note)}
                   </p>
                 </div>
               )}

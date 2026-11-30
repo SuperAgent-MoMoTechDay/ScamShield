@@ -90,6 +90,20 @@ class LoginRequest(BaseModel):
         return stripped
 
 
+class PasswordResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=3, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        stripped = value.strip()
+        local, separator, domain = stripped.partition("@")
+        if not separator or not local or not domain or "@" in domain or any(char.isspace() for char in stripped):
+            raise ValueError("Invalid email address")
+        return stripped
+
+
 class RefreshTokenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

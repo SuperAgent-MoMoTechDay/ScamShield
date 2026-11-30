@@ -65,7 +65,7 @@ VALID_VERDICTS = (
 VALID_MEMO_STANCES = ("AVOID_SCAM", "AVOID", "CAUTIOUS", "CONSTRUCTIVE")
 
 STANDARD_VENTURE_DISCLAIMER_VI = (
-    "Kết quả được tổng hợp từ mô phỏng Monte Carlo trên chuẩn ngành 2025–2026 và hồ sơ dòng tiền cá nhân "
+    "Kết quả được ước tính từ nhiều tình huống kinh doanh, số liệu tham khảo và thông tin thu nhập, chi tiêu đã cung cấp "
     "nhằm quản trị rủi ro cho sinh viên, không phải cam kết lợi nhuận hay tư vấn pháp lý chính thức."
 )
 
@@ -73,6 +73,15 @@ DEVIL_ADVOCATE_MEMO_PROMPT = """Bạn là Chuyên gia Phản Biện Rủi Ro ("L
 Nhiệm vụ: Đọc JSON kết quả đã được Python/NumPy tính toán sẵn (Monte Carlo, Điểm Gãy Breaking Points, Cashflow Stress-Test, Luật cảnh báo OTH-*) và viết bản phản biện sắc bén, thẳng thắn, thực chiến bằng tiếng Việt.
 
 QUY TẮC BẮT BUỘC:
+- Người đọc chưa học tài chính. Viết như đang giải thích cho một người mới bắt đầu bán hàng. Mỗi câu tối đa 20 từ, mỗi ý tối đa 2 câu.
+- Không dùng từ kịch bản, chen chúc, biên, ngách, vốn khóa, cashflow. Dùng cách nói bán chậm, nhiều quán cạnh tranh, tiền mua hàng hoặc thiết bị, thu nhập và chi tiêu.
+- Phần nhận xét chính tập trung việc có thể bán được không, chi phí nào dễ bỏ sót và cần làm gì trước khi chi tiền. Tránh nhồi nhiều con số vào một câu.
+- Không đưa phân vị, ngưỡng 95%, mức lỗ trung bình 5% hay điểm cạnh tranh dạng 81/100 vào nhận xét chính. Các số liệu thống kê đã có ở bảng chi tiết.
+- Nếu thiếu thu nhập và chi tiêu, nói rõ chưa kiểm tra được tiền sinh hoạt còn lại. Không khẳng định người dùng chắc chắn có đủ tiền dự phòng.
+- Trong các giá trị văn bản trả cho người dùng, tuyệt đối không dùng PersonalCashflow, CVaR, VaR, P05, P50, P90, Monte Carlo, tên trường JSON hay mã trạng thái nội bộ.
+- Diễn giải tương ứng bằng thông tin thu nhập và chi tiêu, mức lỗ trung bình trong 5% tình huống xấu nhất, mức lỗ tại ngưỡng 95% tình huống, trường hợp bất lợi, trường hợp ở giữa, trường hợp thuận lợi và mô phỏng nhiều tình huống.
+- Viết rõ tiền còn lại sau giá vốn, tiền dành cho kinh doanh, mức độ cạnh tranh. Tránh cách nói biên gộp, vốn khóa, điểm chen chúc.
+- Giữ nguyên các con số và ý nghĩa thống kê. Không gọi mức lỗ tại ngưỡng 95% là mức lỗ tối đa. Các khóa JSON và mã stance_badge vẫn tuân theo cấu trúc bên dưới.
 1. CHỈ sử dụng các con số, Điểm Gãy, cảnh báo và trích dẫn có sẵn trong JSON đầu vào. TUYỆT ĐỐI KHÔNG tự tính lại, KHÔNG bịa số liệu mới, KHÔNG chiều lòng người dùng (chống Sycophancy Bias).
 2. Nếu `verdict == "SCAM_BLOCK"`: `stance_badge` BẮT BUỘC là `"AVOID_SCAM"`, tập trung vạch trần cơ chế bẫy lừa đảo từ `forensic_analysis` và khẳng định ngân sách thử nghiệm = 0 ₫.
 3. Nếu `verdict == "HIGH_RISK_AVOID"`: `stance_badge` KHÔNG được là `"CONSTRUCTIVE"`.
@@ -80,7 +89,7 @@ QUY TẮC BẮT BUỘC:
    - `headline`: 1 câu ngắn tối đa 25 từ.
    - `devil_advocate_critique`: đúng 3 luận điểm phản biện đắt giá nhất (mỗi ý tối đa 32 từ).
    - `survival_conditions`: đúng 3 điều kiện bắt buộc phải đạt được trước khi bỏ tiền (mỗi ý tối đa 30 từ).
-   - `cashflow_verdict_note`: 1–2 câu gắn với quỹ dự phòng sinh hoạt & mức lỗ VaR 95%.
+   - `cashflow_verdict_note`: 1–2 câu về việc giữ riêng tiền ăn, tiền trọ và các khoản cần trả. Không nhắc thống kê xác suất.
    - `next_48h_action`: 1 hành động cụ thể nhất sinh viên cần làm ngay trong 48 giờ tới (0 ₫ rủi ro).
 
 CHỈ TRẢ VỀ DUY NHẤT 1 JSON OBJECT (không markdown, không văn bản ngoài JSON):
@@ -309,7 +318,7 @@ def _build_deterministic_fallback_memo(analysis: Dict[str, Any]) -> Dict[str, An
         trap = forensic.get("trap_mechanism_explanation") or cls.get("scam_scheme_label") or "Mô hình có dấu hiệu lừa đảo tài chính."
         quotes = forensic.get("evidence_quotes") or []
         critique = [
-            f"Hệ thống kích hoạt ngắt mạch SCAM_BLOCK với xác suất rủi ro lừa đảo {float(cls.get('scam_probability', 0.95)) * 100:.0f}%.",
+            f"Hệ thống phát hiện dấu hiệu lừa đảo với mức rủi ro ước tính {float(cls.get('scam_probability', 0.95)) * 100:.0f}%.",
             str(trap),
             (
                 f"Bằng chứng câu chữ trực tiếp: {'; '.join(quotes[:2])}."
@@ -339,7 +348,7 @@ def _build_deterministic_fallback_memo(analysis: Dict[str, Any]) -> Dict[str, An
     horizon = int(mc.get("horizon_months", 3))
 
     critique: List[str] = [
-        f"Qua 2.000 kịch bản Monte Carlo ({horizon} tháng), xác suất lỗ vốn là {prob_loss:.1f}%, lợi nhuận trung vị {_fmt_vnd(p50)} và mức lỗ VaR 95% lên tới {_fmt_vnd(var95)}."
+        f"Qua 2.000 tình huống kinh doanh ({horizon} tháng), xác suất lỗ vốn là {prob_loss:.1f}%, lợi nhuận ở trường hợp giữa {_fmt_vnd(p50)} và mức lỗ tại ngưỡng 95% tình huống là {_fmt_vnd(var95)}."
     ]
     for r in rules[:2]:
         title = str(r.get("title") or "").strip()
@@ -360,17 +369,17 @@ def _build_deterministic_fallback_memo(analysis: Dict[str, Any]) -> Dict[str, An
     if runway is not None:
         cf_note = (
             f"Sau khi trích vốn, quỹ dự phòng sinh hoạt còn {float(runway):.2f} tháng "
-            f"(trạng thái: {cf.get('status')}); mức lỗ xấu nhất VaR 95% là {_fmt_vnd(var95)}."
+            f"và mức lỗ tại ngưỡng 95% tình huống là {_fmt_vnd(var95)}."
         )
     else:
         cf_note = (
-            f"Chưa khai báo PersonalCashflow; mức lỗ kịch bản xấu VaR 95% ước tính {_fmt_vnd(var95)} — "
+            f"Chưa có thông tin thu nhập và chi tiêu cá nhân; mức lỗ tại ngưỡng 95% tình huống ước tính {_fmt_vnd(var95)} — "
             "hãy đảm bảo luôn giữ tối thiểu 2 tháng tiền trọ & sinh hoạt riêng biệt."
         )
 
     return {
         "stance_badge": stance,
-        "headline": f"Đánh giá {verdict}: Xác suất lỗ {prob_loss:.1f}%, giới hạn test tối đa {_fmt_vnd(float(playbook.get('max_test_budget_vnd', 0)))}",
+        "headline": f"Xác suất lỗ {prob_loss:.1f}%, giới hạn test tối đa {_fmt_vnd(float(playbook.get('max_test_budget_vnd', 0)))}",
         "devil_advocate_critique": critique[:3],
         "survival_conditions": survival[:3],
         "cashflow_verdict_note": cf_note,

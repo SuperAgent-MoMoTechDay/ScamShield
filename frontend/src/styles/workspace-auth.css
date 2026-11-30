@@ -1,165 +1,236 @@
-/* ==========================================================================
-   ScamShield Auth View (Pure White Minimalist, scoped under .workspace-theme)
-   Standalone 420px form directly on white canvas — no floating outer card box,
-   lightweight underline mode tabs, clear accessible inputs and focus rings.
-   ========================================================================== */
-
+/* AI Legal form layout and card transition, using ScamShield colors. */
+html.auth-screen-open,
+html.auth-screen-open body {
+  overflow: hidden;
+}
 .workspace-theme.wauth-page {
-  min-height: 100dvh;
-  background-color: var(--ws-canvas);
-  color: var(--ws-ink);
+  --auth-surface: #0b2234;
+  --auth-text: #f4f8fb;
+  --auth-muted: #9cb8c9;
+  --auth-accent: #43D9D0;
+  position: relative;
+  isolation: isolate;
+  height: 100dvh;
+  overflow: auto;
+  scrollbar-width: none;
   display: flex;
   flex-direction: column;
+  color: var(--auth-text);
+  font-family: var(--ws-font);
+  background:
+    radial-gradient(
+      46% 52% at 96% 96%,
+      rgba(96, 165, 250, 0.28) 0%,
+      rgba(96, 165, 250, 0) 72%
+    ),
+    radial-gradient(
+      82% 110% at 86% 38%,
+      #14B8A6 0%,
+      #096B72 28%,
+      #174560 54%,
+      #102F46 78%,
+      #081C2C 100%
+    ),
+    #102F46;
 }
-
+.workspace-theme.wauth-page::-webkit-scrollbar { display: none; }
 .workspace-theme .wauth-topbar {
-  height: var(--ws-topbar-h);
-  padding: 0 var(--ws-gutter);
+  width: min(1280px, 100%);
+  margin-inline: auto;
+  min-height: 76px;
+  padding: 12px 32px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ws-sp-4);
-  background-color: var(--ws-canvas);
-}
-
-.workspace-theme .wauth-main {
-  flex: 1;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: var(--ws-sp-12) var(--ws-gutter) var(--ws-sp-12);
-}
-
-.workspace-theme .wauth-card {
-  width: 100%;
-  max-width: 420px;
-  background-color: transparent;
-  border: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ws-sp-6);
-}
-
-.workspace-theme .wauth-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ws-sp-2);
-}
-
-.workspace-theme .wauth-title {
-  margin: 0;
-  font-size: var(--ws-h1-size);
-  line-height: var(--ws-h1-line);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: var(--ws-ink);
-}
-
-.workspace-theme .wauth-sub {
-  margin: 0;
-  font-size: 14px;
-  line-height: 21px;
-  color: var(--ws-muted);
-}
-
-/* Lightweight underline tabs (eliminates heavy segmented box) */
-.workspace-theme .wauth-tabs {
-  display: flex;
-  align-items: center;
   gap: 24px;
-  border-bottom: 1px solid var(--ws-line);
+  box-sizing: border-box;
 }
-
-.workspace-theme .wauth-tab {
-  appearance: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  padding: 10px 0;
-  margin-bottom: -1px;
-  font-family: var(--ws-font);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 20px;
-  color: var(--ws-muted);
-  cursor: pointer;
-  transition:
-    color var(--ws-dur-fast) var(--ws-ease),
-    border-color var(--ws-dur-fast) var(--ws-ease);
-}
-
-.workspace-theme .wauth-tab:hover {
-  color: var(--ws-ink);
-}
-
-.workspace-theme .wauth-tab.is-active {
-  color: var(--ws-ink);
-  font-weight: 600;
-  border-bottom-color: var(--ws-ink);
-}
-
-.workspace-theme .wauth-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ws-sp-4);
-}
-
-.workspace-theme .wauth-password-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.workspace-theme .wauth-password-wrap .ws-input {
-  padding-right: 46px;
-}
-
-.workspace-theme .wauth-password-toggle {
-  position: absolute;
-  right: 4px;
-  width: 34px;
-  height: 34px;
-  border: 0;
-  background: transparent;
-  border-radius: var(--ws-radius-control);
-  color: var(--ws-muted);
+.workspace-theme .wauth-topbar .ws-brand-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 0;
   cursor: pointer;
+  color: inherit;
 }
-
-.workspace-theme .wauth-password-toggle:hover {
-  background-color: var(--ws-surface-hover);
-  color: var(--ws-ink);
+.workspace-theme .wauth-topbar .ws-brand-logo {
+  mix-blend-mode: normal;
+  background: transparent;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
 }
-
-.workspace-theme .wauth-cashflow-disclosure {
-  border-top: 1px solid var(--ws-line);
-  border-bottom: 1px solid var(--ws-line);
-  padding: 10px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.workspace-theme .wauth-topbar .ws-brand-wordmark { color: var(--auth-text); }
+.workspace-theme .wauth-topbar .ws-brand-wordmark span { color: var(--auth-accent); }
+.workspace-theme .wauth-nav { display: flex; align-items: center; gap: 28px; }
+.workspace-theme .wauth-nav button {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--auth-muted);
+  cursor: pointer;
+  font: 600 13px/1.5 var(--ws-font);
 }
-
-.workspace-theme .wauth-cashflow-grid {
+.workspace-theme .wauth-home { display: flex; align-items: center; gap: 8px; }
+.workspace-theme .wauth-nav-modes {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  padding: 4px;
+  border: 1px solid #ffffff20;
+  border-radius: 999px;
+}
+.workspace-theme .wauth-nav-modes button { padding: 10px 20px; text-transform: uppercase; letter-spacing: .04em; }
+.workspace-theme .wauth-nav-modes button[aria-current] { color: #ffffff; }
+.workspace-theme .wauth-nav-indicator {
+  position: absolute;
+  z-index: -1;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: calc((100% - 8px) / 2);
+  background: #087C83;
+  border-radius: 999px;
+  transition: transform 450ms cubic-bezier(.65, 0, .35, 1);
+}
+.workspace-theme .is-register .wauth-nav-indicator { transform: translateX(100%); }
+.workspace-theme .wauth-main {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 44px 40px;
+  overflow-x: clip;
+}
+.workspace-theme .wauth-deck {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  justify-content: center;
+  isolation: isolate;
+}
+.workspace-theme .wauth-slot { width: 100%; transform-origin: center; }
+.workspace-theme .wauth-slot.is-login-slot { max-width: 480px; }
+.workspace-theme .wauth-slot.is-register-slot { max-width: 560px; }
+.workspace-theme .wauth-slot.is-front { position: relative; z-index: 2; }
+.workspace-theme .wauth-slot.is-back {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  z-index: 1;
+  opacity: .55;
+  cursor: pointer;
+}
+.workspace-theme .wauth-slot.is-back:hover { opacity: .8; }
+.workspace-theme .wauth-card {
+  border: 1px solid #ffffff20;
+  border-radius: 24px;
+  background: var(--auth-surface);
+  box-shadow: 0 28px 80px #00000060;
+  overflow: hidden;
+}
+.workspace-theme .wauth-accent-band { height: 16px; border-bottom: 1px solid rgba(67, 217, 208, 0.25); background: #102F46; }
+.workspace-theme .wauth-content { padding: 28px 48px 36px; }
+.workspace-theme .wauth-eyebrow { color: var(--auth-accent); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 12px; }
+.workspace-theme .wauth-content h1 { font-size: 30px; font-weight: 400; line-height: 1.3; letter-spacing: -.03em; margin: 0; }
+.workspace-theme .wauth-sub { color: var(--auth-muted); font-size: 13.5px; line-height: 1.6; margin: 8px 0 0; }
+.workspace-theme .wauth-form { margin-top: 28px; display: grid; gap: 24px; }
+.workspace-theme .wauth-register-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.workspace-theme .wauth-field { min-width: 0; }
+.workspace-theme .wauth-register-form .wauth-field-name,
+.workspace-theme .wauth-register-form .wauth-field-email { grid-column: 1 / -1; }
+.workspace-theme .wauth-input-wrap { position: relative; }
+.workspace-theme .wauth-input-wrap input {
+  width: 100%;
+  min-width: 0;
+  height: 56px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid #ffffff30;
+  background: var(--auth-surface);
+  color: white;
+  font: 400 15px/1.5 var(--ws-font);
+}
+.workspace-theme .wauth-field-password input,
+.workspace-theme .wauth-field-confirmPassword input { padding-right: 46px; }
+.workspace-theme .wauth-input-wrap input::placeholder { color: #93a2bc; }
+.workspace-theme .wauth-input-wrap label { position: absolute; top: -9px; left: 12px; padding: 0 6px; background: var(--auth-surface); color: #c6d3e8; font-size: 12px; font-weight: 600; line-height: 18px; pointer-events: none; }
+.workspace-theme .wauth-input-wrap label span { color: var(--auth-accent); }
+.workspace-theme .wauth-input-wrap input:focus { outline: 3px solid rgba(67, 217, 208, 0.2); border-color: #43D9D0; }
+.workspace-theme .wauth-input-wrap:focus-within label { color: #43D9D0; }
+.workspace-theme .wauth-input-wrap input[aria-invalid="true"] { border-color: #ffa9a9; }
+.workspace-theme .wauth-password-toggle { position: absolute; inset: 0 0 0 auto; width: 44px; display: flex; align-items: center; justify-content: center; color: var(--auth-muted); background: none; border: 0; cursor: pointer; }
+.workspace-theme .wauth-field-error { display: block; margin-top: 8px; color: #ffb4b4; font-size: 12px; line-height: 1.5; }
+.workspace-theme .wauth-terms,
+.workspace-theme .wauth-alert,
+.workspace-theme .wauth-form-actions { grid-column: 1 / -1; }
+.workspace-theme .wauth-terms-row { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 5px; color: #c6d3e8; font-size: 13.5px; line-height: 1.7; }
+.workspace-theme .wauth-terms-row input { margin: 0 4px 0 0; align-self: center; width: 18px; height: 18px; accent-color: #14B8A6; cursor: pointer; }
+.workspace-theme .wauth-terms-row button,
+.workspace-theme .wauth-text-link,
+.workspace-theme .wauth-switch-copy button { padding: 0; color: var(--auth-accent); font: inherit; font-weight: 600; background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.workspace-theme .wauth-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 4px; }
+.workspace-theme .wauth-form-actions .wauth-text-link { font-size: 13px; line-height: 1.7; text-align: left; flex: 1; }
+.workspace-theme .wauth-submit { min-width: 46%; min-height: 48px; padding: 12px 24px; border: 0; border-radius: 999px; background: #087C83; color: #ffffff; font: 600 14px/1.5 var(--ws-font); text-transform: uppercase; letter-spacing: .04em; cursor: pointer; }
+.workspace-theme .wauth-login-form .wauth-submit { margin-left: auto; }
+.workspace-theme .wauth-submit:hover { background: #06666D; }
+.workspace-theme .wauth-page button:disabled { opacity: .65; cursor: wait; }
+.workspace-theme .wauth-switch-copy { text-align: center; color: #c6d3e8; font-size: 14px; line-height: 1.7; margin: 28px 0 0; }
+.workspace-theme .wauth-switch-copy button { color: white; text-decoration: none; }
+.workspace-theme .wauth-alert { display: flex; align-items: flex-start; gap: 8px; background: #512e3b; border: 1px solid #b96f7f; padding: 12px; border-radius: 10px; color: #ffe1e5; font-size: 13px; line-height: 1.6; }
+.workspace-theme .wauth-alert svg { flex-shrink: 0; }
+.workspace-theme .wauth-page :is(button, input):focus-visible { outline: 2px solid #43D9D0; outline-offset: 4px; }
+.workspace-theme .wauth-terms-dialog { width: min(560px, calc(100vw - 32px)); max-height: min(720px, calc(100vh - 48px)); overflow: hidden; padding: 28px; background: #0b2234; border: 1px solid #1e4b68; border-radius: 16px; color: white; line-height: 1.7; }
+.workspace-theme .wauth-terms-content { max-height: min(560px, calc(100vh - 190px)); overflow-y: auto; padding-right: 10px; color: #c6d8e4; font-size: 14px; }
+.workspace-theme .wauth-terms-content h3 { margin: 18px 0 6px; color: #fff; font-size: 15px; line-height: 1.4; }
+.workspace-theme .wauth-terms-content p { margin: 0 0 10px; }
+.workspace-theme .wauth-terms-note { margin-top: 18px !important; color: #43D9D0; font-weight: 600; }
+@media (max-height: 800px) {
+  .workspace-theme .wauth-topbar { min-height: 64px; }
+  .workspace-theme .wauth-main { padding-block: 12px 20px; }
+  .workspace-theme .wauth-content { padding: 20px 40px 24px; }
+  .workspace-theme .wauth-form { margin-top: 24px; gap: 20px; }
+  .workspace-theme .wauth-input-wrap input { height: 48px; }
+  .workspace-theme .wauth-content h1 { font-size: 26px; }
+}
+@media (max-width: 640px) {
+  .workspace-theme .wauth-topbar { padding: 12px 16px; gap: 12px; min-height: 64px; }
+  .workspace-theme .wauth-home { display: none; }
+  .workspace-theme .wauth-nav-modes button { font-size: 11px; padding: 9px 12px; }
+  .workspace-theme .wauth-topbar .ws-brand-wordmark { font-size: 14px; }
+  .workspace-theme .wauth-topbar .ws-brand-logo { width: 28px; height: 28px; }
+  .workspace-theme .wauth-main { padding: 16px 26px 24px; }
+  .workspace-theme .wauth-content { padding: 24px; }
+  .workspace-theme .wauth-register-form { grid-template-columns: minmax(0, 1fr); }
+  .workspace-theme .wauth-form { gap: 24px; }
+  .workspace-theme .wauth-input-wrap input { font-size: 16px; height: 50px; }
+  .workspace-theme .wauth-form-actions { gap: 16px; }
+  .workspace-theme .wauth-submit { padding-inline: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-theme .wauth-nav-indicator { transition: none; }
 }
 
-@media (max-width: 767px) {
-  .workspace-theme .wauth-topbar {
-    border-bottom: 1px solid var(--ws-line);
-  }
-
-  .workspace-theme .wauth-main {
-    padding: var(--ws-sp-6) var(--ws-sp-4);
-  }
-
-  .workspace-theme .wauth-cashflow-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* Edge detail fades behind the form and near the header. */
+.workspace-theme .wauth-network {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, transparent, black 18%, black 90%, transparent),
+    linear-gradient(to right, black, black 18%, transparent 42%, transparent 58%, black 82%, black);
+  mask-composite: intersect;
+}
+@media (max-width: 640px) {
+  .workspace-theme .wauth-network { opacity: .7; }
 }

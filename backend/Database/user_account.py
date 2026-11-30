@@ -178,6 +178,23 @@ class UserAccount:
             )
         return self._session(auth, self._parse_account(document))
 
+    async def send_password_reset_email(self, email: str) -> None:
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            try:
+                await self._request(
+                    client,
+                    "POST",
+                    "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode",
+                    params={"key": self.api_key},
+                    headers={"X-Firebase-Locale": "vi"},
+                    json={"requestType": "PASSWORD_RESET", "email": email.strip()},
+                )
+            except FirebaseError as exc:
+                # The public response must not reveal whether an email is registered.
+                code = str(exc).split(":")[-1].strip().split(" ")[0]
+                if code != "EMAIL_NOT_FOUND":
+                    raise
+
     async def refresh_token(self, refresh_token: str) -> dict:
         token = refresh_token.strip()
         if not token:
