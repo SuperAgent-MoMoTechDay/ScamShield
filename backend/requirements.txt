@@ -16,3 +16,4 @@ pyarrow
 opencv-python-headless
 onnxruntime
 paddleocr
+langchain-core
