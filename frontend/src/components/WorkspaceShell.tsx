@@ -218,7 +218,7 @@ export function WorkspaceShell({
       {
         id: "cmd-gold",
         label: "Thị trường vàng",
-        hint: "Bảng giá, bản tin và phân tích tệp lịch sử giá",
+        hint: "Giá mua, bán và xu hướng theo tháng hoặc năm",
         group: "Điều hướng",
         icon: Coins,
         onSelect: () => handleModuleSelect("gold"),

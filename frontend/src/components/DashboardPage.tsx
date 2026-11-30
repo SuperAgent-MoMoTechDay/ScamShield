@@ -413,7 +413,7 @@ export function DashboardPage({
             <ul className="ws-dash-task-list">
               {[
                 { path: "/stock", title: "Phân tích cổ phiếu", description: "Chọn trong 50 mã để xem biểu đồ, đánh giá doanh nghiệp và bản tin.", icon: ChartLineUp },
-                { path: "/gold", title: "Thị trường vàng", description: "So sánh giá mua, bán và phân tích rủi ro từ lịch sử giá.", icon: Coins },
+                { path: "/gold", title: "Thị trường vàng", description: "So sánh giá mua, bán và xem vàng tăng giảm trong từng khoảng thời gian.", icon: Coins },
               ].map(({ path, title, description, icon: Icon }) => (
                 <li key={path} className="ws-dash-task-row">
                   <button type="button" className="ws-dash-task-btn" onClick={() => onNavigate(path)}>

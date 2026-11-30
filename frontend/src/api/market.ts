@@ -48,6 +48,20 @@ export interface GoldFeed {
   weight_unit: string;
 }
 
+export interface GoldHistory {
+  name: string;
+  source: string;
+  source_url: string;
+  points: { date: string; buy: number; sell: number; quoted_at: string }[];
+  requested_start: string;
+  requested_end: string;
+  missing_days: number;
+  failed_days: number;
+}
+
+export function getGoldHistory(product: string, days: number, signal: AbortSignal) {
+  return marketRequest<GoldHistory>(`/api/gold/history?product=${encodeURIComponent(product)}&days=${days}`, { signal });
+}
 export interface GoldAnalysis {
   summary: {
     as_of_date: string;
@@ -92,7 +106,7 @@ export function getStockUniverse(signal: AbortSignal) {
 }
 
 export function getStockChart(symbol: string, signal: AbortSignal) {
-  return marketRequest<StockChart>(`/api/stock/${encodeURIComponent(symbol)}/chart`, { signal });
+  return marketRequest<StockChart>(`/api/stock/${encodeURIComponent(symbol)}/chart?days=300`, { signal });
 }
 
 export function getStockNews(stock: StockListing, signal: AbortSignal) {

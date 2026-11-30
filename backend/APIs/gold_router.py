@@ -2,17 +2,28 @@
 
 from decimal import Decimal, DecimalException
 from io import StringIO
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from backend.gold.prices import GoldPriceFeed
 from backend.gold.quant import analyze_gold_quant_json
+from backend.gold.market import get_gold_history
 
 
 gold_router = APIRouter(prefix="/api/gold", tags=["Gold"])
 FeedLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+@gold_router.get("/history")
+async def gold_history(product: Literal["sjc", "pnj-ring"] = "sjc", days: int = 30) -> dict:
+    if days not in (30, 90, 180, 365):
+        raise HTTPException(status_code=422, detail="Chọn 1 tháng, 3 tháng, 6 tháng hoặc 1 năm.")
+    try:
+        return await get_gold_history(product, days)
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
 
 
 class GoldFeedRequest(BaseModel):

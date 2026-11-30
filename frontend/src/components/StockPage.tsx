@@ -67,21 +67,27 @@ function StockResults({ stock, report, news }: {
                 <dt>Sức khỏe doanh nghiệp</dt>
                 <dd>{marketNumber(report.result.data.fundamental_scorecard.overall_score, "/100")}</dd>
                 <span>{report.result.data.fundamental_scorecard.rating_vi}</span>
+                <p className="market-muted">Điểm tổng hợp từ báo cáo tài chính. Điểm cao hơn thể hiện nền tảng doanh nghiệp tốt hơn theo bộ tiêu chí.</p>
               </div>
               <div>
-                <dt>Biến động năm hóa</dt>
+                <dt>Mức dao động giá — quy đổi theo năm</dt>
                 <dd>{marketNumber(report.result.data.quant_metrics.annualized_volatility_pct, "%")}</dd>
+                <p className="market-muted">Tính từ những lần giá lên xuống đã xảy ra, quy đổi về một năm để so sánh. Số lớn hơn thể hiện giá dao động mạnh hơn.</p>
               </div>
               <div>
                 <dt>Mức giảm lớn nhất từ đỉnh trong 1 năm</dt>
-                <dd>{marketNumber(report.result.data.quant_metrics.max_drawdown_1y_pct, "%")}</dd>
+                <dd>{marketNumber(report.result.data.quant_metrics.max_drawdown_1y_pct == null ? null : Math.abs(report.result.data.quant_metrics.max_drawdown_1y_pct), "%")}</dd>
+                <p className="market-muted">Mức giảm sâu nhất từ một đỉnh giá xuống đáy sau đó trong dữ liệu một năm.</p>
               </div>
             </dl>
             <h3>Cảnh báo rủi ro</h3>
             {report.result.data.risk_flags.length > 0 ? (
               <ul className="market-risk-list">
                 {report.result.data.risk_flags.map((flag) => (
-                  <li key={flag.rule_id}><strong>{flag.title}</strong><p>{flag.detail}</p></li>
+                  <li key={flag.rule_id}>
+                    <strong>{flag.title}</strong>
+                    <details><summary>Xem số liệu dẫn đến cảnh báo</summary><p>{flag.detail}</p></details>
+                  </li>
                 ))}
               </ul>
             ) : (

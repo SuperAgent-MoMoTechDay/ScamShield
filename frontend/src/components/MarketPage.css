@@ -633,3 +633,39 @@
   .market-view-switch button { flex: 1; padding-inline: 6px; }
   .market-gold-view th, .market-gold-view td { padding-inline: 8px; }
 }
+
+.market-history-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.market-history-controls .market-product-field {
+  display: grid;
+  gap: 6px;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.market-history-controls select {
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--ws-ink);
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-control-border);
+  border-radius: 6px;
+}
+.market-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 16px 0;
+  font-size: .875rem;
+}
+.market-gold-buy { color: var(--ws-accent); }
+.market-gold-sell { color: var(--ws-warning); }
+.market-trend { font-size: .9375rem; margin: 0 0 10px; font-weight: 600; }
+.market-plot { margin-top: 16px; }
+.market-metrics .market-muted { font-size: .8125rem; line-height: 1.6; }
+.market-risk-list summary { cursor: pointer; padding-block: 8px; }

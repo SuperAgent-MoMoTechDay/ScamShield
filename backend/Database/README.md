@@ -373,5 +373,10 @@ khi một nguồn lỗi và trả mã thoát 1 để bộ lập lịch có thể
 
 Trang `/stock` dùng `GET /api/stock/{symbol}/chart` cho lịch sử giá và
 `GET /api/market/stock/{symbol}` cho bản tin Firestore. Trang `/gold` dùng
-`GET /api/market/gold` cho bản tin thị trường và `POST /api/gold/quant` cho
-tệp lịch sử giá do người dùng cung cấp.
+`GET /api/market/gold` cho bản tin thị trường và `GET /api/gold/history` cho
+biểu đồ vàng miếng SJC hoặc nhẫn trơn PNJ 9999 do PNJ công bố.
+Lịch sử trả giá cuối ngày có dữ liệu, theo VND/lượng tại TP.HCM. API
+nhận `product=sjc|pnj-ring` và `days=30|90|180|365`. Ngày thiếu báo giá
+không được tự điền. Response báo số ngày thiếu và số ngày lỗi tải.
+Kết quả nguồn được cache trong bộ nhớ một giờ.
+`POST /api/gold/quant` tiếp tục phục vụ phân tích chuỗi CSV qua API.

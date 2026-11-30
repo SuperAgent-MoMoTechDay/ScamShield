@@ -2,14 +2,18 @@ import { useState } from "react";
 import type { StockBar } from "../api/market";
 import { marketDate, marketNumber } from "./marketView";
 
-const RANGES = [20, 60, 120];
+const RANGES = [
+  { days: 30, label: "1 tháng" }, { days: 90, label: "3 tháng" },
+  { days: 180, label: "6 tháng" }, { days: 365, label: "1 năm" },
+];
 const PLOT_WIDTH = 800;
 const PLOT_HEIGHT = 220;
 
 export function StockPriceChart({ series }: { series: StockBar[] }) {
-  const [range, setRange] = useState(60);
+  const [range, setRange] = useState(30);
   const [inspection, setInspection] = useState<number | null>(null);
-  const points = series.slice(-range);
+  const cutoff = Date.parse(series[series.length - 1].date) - range * 86400000;
+  const points = series.filter((point) => Date.parse(point.date) >= cutoff);
   const low = Math.min(...points.map((point) => point.close));
   const high = Math.max(...points.map((point) => point.close));
   const padding = Math.max((high - low) * 0.12, high * 0.005, 1);
@@ -22,39 +26,46 @@ export function StockPriceChart({ series }: { series: StockBar[] }) {
   const activeIndex = inspection ?? last;
   const activeBar = points[activeIndex];
   const ticks = [max, (max + min) / 2, min];
+  const change = points[last].close - points[0].close;
+  const direction = change > 0 ? "Tăng" : change < 0 ? "Giảm" : "Không đổi";
 
   return (
     <>
       <div className="market-chart-controls">
         <dl className="market-chart-price">
-          <dt>Giá đóng cửa · {marketDate(activeBar.date)}</dt>
-          <dd>{marketNumber(activeBar.close, " ₫")}</dd>
+          <dt>Giá cuối phiên · {marketDate(activeBar.date)}</dt>
+          <dd>{marketNumber(activeBar.close, " đồng/cổ phiếu")}</dd>
         </dl>
-        <div className="market-ranges" aria-label="Số phiên trên biểu đồ" role="group">
+        <div className="market-ranges" aria-label="Thời gian xem giá cổ phiếu" role="group">
           {RANGES.map((period) => (
             <button
               type="button"
-              key={period}
-              aria-pressed={period === range}
+              key={period.days}
+              aria-pressed={period.days === range}
               onClick={() => {
-                setRange(period);
+                setRange(period.days);
                 setInspection(null);
               }}
             >
-              {period} phiên
+              {period.label}
             </button>
           ))}
         </div>
       </div>
+      <p className="market-trend">
+        {direction} {marketNumber(Math.abs(change), " đồng/cổ phiếu")} ({marketNumber(Math.abs(change / points[0].close * 100), "%")})
+        {" "}từ {marketDate(points[0].date)} đến {marketDate(points[last].date)}.
+      </p>
+      <p className="market-muted">Giá cuối mỗi phiên giao dịch · Trục giá tính bằng nghìn đồng/cổ phiếu.</p>
       <div className="market-plot">
         <div className="market-chart-axis" aria-hidden="true">
-          {ticks.map((tick) => <span key={tick}>{marketNumber(tick / 1000)}k</span>)}
+          {ticks.map((tick) => <span key={tick}>{marketNumber(tick / 1000)}</span>)}
         </div>
         <svg
           viewBox={`0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}`}
           preserveAspectRatio="none"
           role="img"
-          aria-label={`Biểu đồ giá đóng cửa theo VND từ ${marketDate(points[0].date)} đến ${marketDate(points[last].date)}`}
+          aria-label={`Biểu đồ giá cuối phiên, nghìn đồng mỗi cổ phiếu, từ ${marketDate(points[0].date)} đến ${marketDate(points[last].date)}`}
         >
           <defs>
             <linearGradient id="market-price-fill" x1="0" y1="0" x2="0" y2="1">
@@ -92,6 +103,7 @@ export function StockPriceChart({ series }: { series: StockBar[] }) {
           />
         </label>
       )}
+      <p className="market-muted">Biểu đồ dùng {points.length} phiên có dữ liệu. Các ngày nghỉ giao dịch được bỏ qua.</p>
     </>
   );
 }
