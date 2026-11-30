@@ -57,6 +57,7 @@ import {
   VentureIntakeForm,
   type VentureSampleIdea,
 } from "./venture/VentureIntakeForm";
+import "./VentureAdvisorPage.css";
 import { VentureReportView } from "./venture/VentureReportView";
 
 interface VentureAdvisorPageProps {
@@ -106,7 +107,7 @@ const SAMPLE_IDEAS: VentureSampleIdea[] = [
   },
   {
     id: "sample-scam",
-    label: "Mẫu kiểm thử bẫy CTV nạp đơn (5 triệu)",
+    label: "Ví dụ lời mời nạp tiền làm đơn hàng (5 triệu)",
     capitalVnd: 5_000_000,
     weeklyHours: 10,
     ideaText:
@@ -117,41 +118,61 @@ const SAMPLE_IDEAS: VentureSampleIdea[] = [
 
 const ARCHETYPE_LABELS: Record<string, string> = {
   INVENTORY_RESALE: "Bán lẻ có tồn kho",
-  MICRO_OFFLINE_FNB: "F&B nhỏ / Xe đẩy",
-  CREATOR_AFFILIATE: "Sáng tạo nội dung & Affiliate",
+  MICRO_OFFLINE_FNB: "Quán ăn, đồ uống / Xe đẩy",
+  CREATOR_AFFILIATE: "Làm nội dung và tiếp thị nhận hoa hồng",
   TOOL_SKILL_INVEST: "Đầu tư thiết bị & Kỹ năng",
-  PASSIVE_POOL_CRYPTO: "Kênh thụ động / Crypto",
+  PASSIVE_POOL_CRYPTO: "Góp vốn sinh lời / Tiền mã hóa",
 };
 
 const BREAKING_POINT_LABELS: Record<
   string,
   { label: string; unit: "vnd" | "pct" | "num" | "months" }
 > = {
+  min_daily_revenue_vnd: { label: "Doanh thu mỗi ngày cần đạt để đủ bù chi phí", unit: "vnd" },
+  min_monthly_orders_to_cover_deadstock: { label: "Số đơn mỗi tháng cần bán để bù chi phí hàng tồn", unit: "num" },
+  estimated_capital_recovery_months: { label: "Thời gian dự kiến thu hồi vốn", unit: "months" },
   min_viable_selling_price_vnd: { label: "Giá bán tối thiểu để hòa vốn", unit: "vnd" },
   max_tolerable_return_rate_pct: { label: "Tỷ lệ hoàn đơn tối đa chịu được", unit: "pct" },
   min_monthly_orders_to_cover_dead_stock: { label: "Số đơn tối thiểu/tháng bù hàng tồn", unit: "num" },
   daily_breakeven_cups_or_orders: { label: "Số ly / đơn hòa vốn mỗi ngày", unit: "num" },
   liquidation_loss_if_exit_2m_vnd: { label: "Mức lỗ thanh lý nếu dừng sau 2 tháng", unit: "vnd" },
   min_monthly_views_for_parttime_parity: { label: "Lượt xem/tháng tối thiểu ngang lương làm thêm", unit: "num" },
-  min_conversion_rate_pct_for_parttime_parity: { label: "Tỷ lệ chuyển đổi tối thiểu ngang lương làm thêm", unit: "pct" },
-  max_drawdown_p95_pct: { label: "Mức sụt giảm tối đa (P95)", unit: "pct" },
-  var_95_drawdown_loss_vnd: { label: "Mức lỗ sụt giảm VaR 95%", unit: "vnd" },
-  payback_jobs_count: { label: "Số job cần chốt để hoàn vốn tiền mặt", unit: "num" },
-  economic_payback_jobs_after_salvage: { label: "Số job hoàn vốn sau giá trị thanh lý", unit: "num" },
-  payback_months_p50: { label: "Số tháng hoàn vốn trung vị (P50)", unit: "months" },
-  min_monthly_jobs_for_6m_payback: { label: "Số job tối thiểu/tháng để hoàn vốn trong 6 tháng", unit: "num" },
+  min_conversion_rate_pct_for_parttime_parity: { label: "Tỷ lệ người mua tối thiểu để thu nhập bằng làm thêm", unit: "pct" },
+  max_drawdown_p95_pct: { label: "Mức giảm vốn ở ngưỡng 95% kịch bản", unit: "pct" },
+  var_95_drawdown_loss_vnd: { label: "Mức lỗ ở ngưỡng 95% kịch bản", unit: "vnd" },
+  payback_jobs_count: { label: "Số việc cần nhận để thu hồi vốn", unit: "num" },
+  economic_payback_jobs_after_salvage: { label: "Số việc cần nhận để thu hồi vốn sau khi bán thiết bị", unit: "num" },
+  payback_months_p50: { label: "Thời gian thu hồi vốn ở kịch bản giữa", unit: "months" },
+  min_monthly_jobs_for_6m_payback: { label: "Số việc tối thiểu mỗi tháng để thu hồi vốn trong 6 tháng", unit: "num" },
 };
 
 const UNIT_ECON_LABELS: Record<
   string,
   { label: string; unit: "vnd" | "pct" | "num" }
 > = {
+  gross_margin_per_unit_vnd: { label: "Chênh lệch giá bán và giá vốn mỗi sản phẩm", unit: "vnd" },
+  gross_margin_pct: { label: "Tỷ lệ tiền còn lại sau khi trừ giá vốn, chưa trừ chi phí khác", unit: "pct" },
+  at_user_price_vnd: { label: "Giá bán bạn dự kiến", unit: "vnd" },
+  naive_gross_profit_per_unit_vnd: { label: "Tiền còn lại mỗi sản phẩm trước phí bán hàng", unit: "vnd" },
+  at_market_p50_price_vnd: { label: "Giá bán ở mức giữa của thị trường", unit: "vnd" },
+  net_profit_at_market_p50_vnd: { label: "Lãi mỗi sản phẩm nếu bán theo giá giữa của thị trường", unit: "vnd" },
+  estimated_initial_batch_units: { label: "Số sản phẩm nhập ban đầu dự kiến", unit: "num" },
+  videos_per_month: { label: "Số video làm mỗi tháng", unit: "num" },
+  median_views_per_video: { label: "Lượt xem mỗi video ở mức giữa", unit: "num" },
+  avg_order_value_vnd: { label: "Số tiền trung bình mỗi đơn hàng", unit: "vnd" },
+  commission_rate_pct: { label: "Tỷ lệ hoa hồng được nhận", unit: "pct" },
+  expected_commission_per_order_vnd: { label: "Hoa hồng dự kiến mỗi đơn hàng", unit: "vnd" },
+  monthly_prop_sample_cost_vnd: { label: "Chi phí đồ quay và hàng mẫu mỗi tháng", unit: "vnd" },
+  capital_committed_vnd: { label: "Số tiền dành cho đầu tư", unit: "vnd" },
+  expected_monthly_return_pct: { label: "Tỷ lệ lãi dự kiến mỗi tháng", unit: "pct" },
+  monthly_volatility_pct: { label: "Mức dao động giá trị vốn mỗi tháng", unit: "pct" },
+  illiquidity_or_dispute_risk_pct: { label: "Khả năng khó rút vốn hoặc có tranh chấp", unit: "pct" },
   unit_cost_vnd: { label: "Giá vốn mỗi sản phẩm", unit: "vnd" },
   expected_price_vnd: { label: "Giá bán kỳ vọng", unit: "vnd" },
-  naive_gross_margin_vnd: { label: "Biên gộp danh nghĩa / sp", unit: "vnd" },
+  naive_gross_margin_vnd: { label: "Chênh lệch giá bán và giá vốn mỗi sản phẩm", unit: "vnd" },
   real_net_profit_per_unit_vnd: { label: "Lãi ròng thực tế sau phí sàn & hoàn đơn / sp", unit: "vnd" },
-  real_net_margin_pct: { label: "Biên lợi nhuận ròng thực tế", unit: "pct" },
-  net_at_market_p50_vnd: { label: "Lãi ròng nếu bán bằng giá thị trường P50", unit: "vnd" },
+  real_net_margin_pct: { label: "Tỷ lệ lợi nhuận sau chi phí", unit: "pct" },
+  net_at_market_p50_vnd: { label: "Lãi sau chi phí nếu bán theo giá giữa của thị trường", unit: "vnd" },
   monthly_fixed_rent_vnd: { label: "Chi phí mặt bằng cố định / tháng", unit: "vnd" },
   sunk_equipment_capex_vnd: { label: "Chi phí thiết bị ban đầu", unit: "vnd" },
   avg_ticket_vnd: { label: "Giá trị đơn trung bình", unit: "vnd" },
@@ -159,11 +180,11 @@ const UNIT_ECON_LABELS: Record<
   expected_daily_customers: { label: "Số khách dự kiến / ngày", unit: "num" },
   upfront_outlay_vnd: { label: "Vốn đầu tư thiết bị / khóa học ban đầu", unit: "vnd" },
   estimated_resale_salvage_vnd: { label: "Giá trị thanh lý ước tính", unit: "vnd" },
-  net_sunk_cost_vnd: { label: "Chi phí chìm ròng nếu dừng", unit: "vnd" },
-  expected_job_fee_vnd: { label: "Doanh thu dự kiến / job", unit: "vnd" },
-  variable_cost_per_job_vnd: { label: "Chi phí biến đổi / job", unit: "vnd" },
-  net_profit_per_job_vnd: { label: "Lãi ròng mỗi job", unit: "vnd" },
-  expected_jobs_per_month: { label: "Số job trung bình / tháng", unit: "num" },
+  net_sunk_cost_vnd: { label: "Chi phí không thu hồi được nếu dừng", unit: "vnd" },
+  expected_job_fee_vnd: { label: "Tiền thu dự kiến mỗi việc", unit: "vnd" },
+  variable_cost_per_job_vnd: { label: "Chi phí phát sinh mỗi việc", unit: "vnd" },
+  net_profit_per_job_vnd: { label: "Lãi sau chi phí mỗi việc", unit: "vnd" },
+  expected_jobs_per_month: { label: "Số việc dự kiến mỗi tháng", unit: "num" },
 };
 
 function formatNumberInput(value: string): string {
@@ -294,7 +315,6 @@ export function VentureAdvisorPage({
     string | null
   >(null);
   const [intakeExpanded, setIntakeExpanded] = useState(false);
-  const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
 
   // Independent AI Memo state
   const [memoBusy, setMemoBusy] = useState(false);
@@ -660,7 +680,7 @@ export function VentureAdvisorPage({
         restoreInputsFromSnapshot(cached.input_snapshot);
         if (cached.status === "completed" && cached.result) {
           setReport(cached.result);
-          setCheckedSteps({});
+
           if (options?.scrollToReport) {
             window.requestAnimationFrame(() => {
               reportTopRef.current?.scrollIntoView({
@@ -701,7 +721,7 @@ export function VentureAdvisorPage({
 
         if (data.status === "completed" && data.result) {
           setReport(data.result);
-          setCheckedSteps({});
+
           if (options?.scrollToReport) {
             window.requestAnimationFrame(() => {
               reportTopRef.current?.scrollIntoView({
@@ -782,7 +802,7 @@ export function VentureAdvisorPage({
       const inSessionReport = localReportsRef.current.get(conversation.id);
       if (!targetAnalysisId) {
         setReport(inSessionReport ?? null);
-        setCheckedSteps({});
+
       }
 
       if (targetAnalysisId) {
@@ -1166,7 +1186,7 @@ export function VentureAdvisorPage({
     setActiveAnalysis(null);
     setActiveAnalysisId(null);
     setAnalysisError(null);
-    setCheckedSteps({});
+
     setSyncState({ status: "idle" });
     setBusy(true);
 
@@ -1247,7 +1267,7 @@ export function VentureAdvisorPage({
     setLastInputSnapshot(null);
     setLastSubmittedSignature(null);
     setIntakeExpanded(false);
-    setCheckedSteps({});
+
     handleDetachConversation();
   };
 
@@ -1325,7 +1345,7 @@ export function VentureAdvisorPage({
     steps.push(
       {
         id: "va-sim",
-        label: "Chạy mô phỏng định lượng và tính điểm gãy",
+        label: "Ước tính lãi, lỗ và mức bán đủ bù chi phí",
         speech:
           "ScamShield đang tiến hành chạy 2.000 kịch bản mô phỏng rủi ro, điểm hòa vốn và chi phí cơ hội...",
         afterSeconds: checkWeb ? 12 : 7,
@@ -1373,7 +1393,7 @@ export function VentureAdvisorPage({
     <WorkspaceShell
       activeNav="venture"
       title="Tư vấn khởi nghiệp"
-      subtitle="Kiểm tra giả định vốn, thời gian, mô phỏng kịch bản và lập kế hoạch kiểm chứng trước khi xuống tiền."
+      subtitle="Xem ý tưởng có phù hợp với vốn và thời gian của bạn, rồi lên kế hoạch thử nhỏ trước khi bỏ tiền."
       breadcrumbCaseTitle={activeConversation?.title ?? null}
       session={session}
       onNavigate={onNavigate}
@@ -1445,6 +1465,7 @@ export function VentureAdvisorPage({
         </>
       }
     >
+      <div className="va-page">
       {!session && routeConversationId && (
         <div className="ws-callout is-accent" style={{ marginBottom: "16px" }}>
           <WarningCircle size={19} weight="fill" aria-hidden="true" />
@@ -1541,7 +1562,7 @@ export function VentureAdvisorPage({
             <span>
               {isDirtyAfterReport
                 ? "Có thay đổi chưa chạy lại"
-                : "Khớp với bộ giả định hiện tại"}
+                : "Kết quả theo thông tin đã nhập"}
             </span>
           </div>
           <button
@@ -1549,7 +1570,7 @@ export function VentureAdvisorPage({
             className="ws-btn ws-btn-secondary ws-btn-sm"
             onClick={() => setIntakeExpanded(true)}
           >
-            <span>Chỉnh sửa giả định</span>
+            <span>Sửa thông tin</span>
             <CaretDown size={14} weight="bold" aria-hidden="true" />
           </button>
         </div>
@@ -1634,15 +1655,12 @@ export function VentureAdvisorPage({
             memoError={memoError}
             memoCached={memoCached}
             onGenerateMemo={() => void triggerDevilAdvocateMemo(report)}
-            checkedSteps={checkedSteps}
-            onToggleStep={(step) =>
-              setCheckedSteps((prev) => ({ ...prev, [step]: !prev[step] }))
-            }
             onOpenCashflow={onOpenCashflow}
             onNavigate={onNavigate}
           />
         </div>
       )}
+      </div>
     </WorkspaceShell>
   );
 }

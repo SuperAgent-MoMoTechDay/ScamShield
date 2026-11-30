@@ -1,0 +1,26 @@
+/** Keep older saved reports readable when they contain internal finance terms. */
+export function readableVentureText(value: string | null | undefined): string {
+  return (value ?? "")
+    .replace(/cashflow cá nhân/gi, "thu nhập và chi tiêu cá nhân")
+    .replace(/kịch bản/gi, "kết quả tính thử")
+    .replace(/chen chúc/gi, "mức độ cạnh tranh")
+    .replace(/PersonalCashflow|personal_cashflow/gi, "thông tin thu nhập và chi tiêu cá nhân")
+    .replace(/(?:mô phỏng\s+)?Monte Carlo/gi, "mô phỏng nhiều tình huống")
+    .replace(/\bCVaR(?:\s*95\s*%)?/gi, "mức lỗ trung bình trong 5% tình huống xấu nhất")
+    .replace(/\bVaR(?:\s*95\s*%)?/gi, "mức lỗ tại ngưỡng 95% tình huống")
+    .replace(/\bP0?5\b/gi, "mức lãi hoặc lỗ thấp (mốc 5%)")
+    .replace(/\bP50\b/gi, "mức lãi hoặc lỗ ở giữa các kết quả tính thử")
+    .replace(/\bP90\b/gi, "mức lãi cao (mốc 90%)")
+    .replace(/\bP95\b/gi, "ngưỡng 95% tình huống")
+    .replace(/\bSCAM_BLOCK\b/g, "cảnh báo có dấu hiệu lừa đảo")
+    .replace(/\bHIGH_RISK_AVOID\b/g, "rủi ro cao, nên tránh")
+    .replace(/\bCAUTION_MICRO_TEST\b/g, "chỉ nên thử với số tiền nhỏ")
+    .replace(/\bVIABLE_WITH_GUARDRAILS\b/g, "có thể làm nếu đáp ứng các điều kiện")
+    .replace(/\bStockAdvisor\b/g, "phân tích cổ phiếu")
+    .replace(/\bGoldInfo\b/g, "thông tin thị trường vàng")
+    .replace(/biên gộp/gi, "tỷ lệ tiền còn lại sau giá vốn")
+    .replace(/vốn khóa|vốn bị khóa/gi, "tiền đã dành cho kinh doanh")
+    .replace(/điểm chen chúc/gi, "mức độ cạnh tranh")
+    .replace(/\bjob\b/gi, "việc")
+    .replace(/\btest\b/gi, "thử nghiệm");
+}

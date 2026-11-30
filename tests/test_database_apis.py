@@ -46,6 +46,21 @@ class DatabaseAPITests(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.client.aclose()
 
+    async def test_password_reset_is_public_and_validates_email(self):
+        response = await self.client.post("/api/auth/forgot-password", json={"email": " user@example.com "})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("message", response.json())
+        self.accounts.send_password_reset_email.assert_awaited_once_with("user@example.com")
+        for email in ("", "invalid", "a@@b.com", "a b@example.com"):
+            with self.subTest(email=email):
+                invalid = await self.client.post("/api/auth/forgot-password", json={"email": email})
+                self.assertEqual(invalid.status_code, 422)
+
+    async def test_password_reset_reports_rate_limit(self):
+        self.accounts.send_password_reset_email.side_effect = FirebaseError("TOO_MANY_ATTEMPTS_TRY_LATER")
+        response = await self.client.post("/api/auth/forgot-password", json={"email": "user@example.com"})
+        self.assertEqual(response.status_code, 429)
+
     async def test_health(self):
         response = await self.client.get("/health")
         self.assertEqual(response.status_code, 200)

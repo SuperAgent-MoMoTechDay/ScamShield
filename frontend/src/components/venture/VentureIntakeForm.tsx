@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react";
 import {
   MAX_VENTURE_IDEA_LENGTH,
+  MIN_VENTURE_IDEA_LENGTH,
   type VentureBenchmarkItem,
   type VentureBenchmarksResponse,
 } from "../../api/venture";
@@ -170,7 +171,8 @@ export function VentureIntakeForm({
         {/* 7 / 5 Desktop Split Grid: Idea on left, Capital/Time Assumptions on right */}
         <div className="wa-venture-grid">
           {/* Left 7 columns: Idea description + compact template menus */}
-          <div className="wa-venture-col">
+          <section className="wa-venture-col va-input-section" aria-labelledby="va-idea-heading">
+            <header className="va-section-intro"><h2 id="va-idea-heading">Ý tưởng của bạn</h2><p>Bạn muốn kinh doanh gì, bán cho ai và bán ở đâu?</p></header>
             <div className="ws-field">
               <div
                 style={{
@@ -200,12 +202,13 @@ export function VentureIntakeForm({
                     disabled={busy}
                   >
                     <BookOpenText size={15} weight="regular" aria-hidden="true" />
-                    <span>Chọn từ chuẩn ngành</span>
+                    <span>Chọn mẫu kinh doanh</span>
                   </button>
                 </div>
               </div>
 
               <textarea
+                aria-describedby="va-idea-help"
                 id="va-idea-textarea"
                 className="ws-textarea"
                 rows={7}
@@ -216,7 +219,7 @@ export function VentureIntakeForm({
                 disabled={busy}
               />
 
-              <div
+              <div id="va-idea-help"
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
@@ -225,7 +228,7 @@ export function VentureIntakeForm({
                 }}
               >
                 <span className="ws-field-hint">
-                  Ý tưởng mẫu và chuẩn ngành chỉ để điền nhanh; bạn có thể sửa từng
+                  Các mẫu giúp bạn điền nhanh. Bạn có thể sửa từng
                   số liệu theo thực tế của mình.
                 </span>
                 <span className="ws-field-hint ws-num">
@@ -243,7 +246,7 @@ export function VentureIntakeForm({
                 aria-expanded={advancedOpen}
                 onClick={onToggleAdvanced}
               >
-                <span>Giả định kinh tế chi tiết (không bắt buộc)</span>
+                <span>Thêm giá bán và chi phí (tùy chọn)</span>
                 {advancedOpen ? (
                   <CaretUp size={15} weight="bold" aria-hidden="true" />
                 ) : (
@@ -251,8 +254,8 @@ export function VentureIntakeForm({
                 )}
               </button>
               <p className="ws-field-hint" style={{ margin: "4px 0 0" }}>
-                Để trống nếu muốn hệ thống ước lượng từ mô tả và bộ chuẩn ngành;
-                nhập cụ thể để khóa giả định của bạn.
+                Để trống để hệ thống ước tính từ mô tả và số liệu tham khảo.
+                Nếu đã biết, hãy nhập số liệu thực tế của bạn.
               </p>
 
               {advancedOpen && (
@@ -291,7 +294,7 @@ export function VentureIntakeForm({
 
                   <div className="ws-field">
                     <label htmlFor="va-ov-units" className="ws-label">
-                      Sản lượng dự kiến (đơn / tháng)
+                      Số đơn dự kiến mỗi tháng
                     </label>
                     <input
                       id="va-ov-units"
@@ -371,10 +374,11 @@ export function VentureIntakeForm({
                 </div>
               )}
             </div>
-          </div>
+          </section>
 
           {/* Right 5 columns: Capital, Weekly Hours, Reserve & Options */}
-          <div className="wa-venture-col">
+          <section className="wa-venture-col va-input-section" aria-labelledby="va-resources-heading">
+            <header className="va-section-intro"><h2 id="va-resources-heading">Vốn và thời gian</h2><p>Chọn mức bạn có thể dành cho ý tưởng này.</p></header>
             <div className="ws-field">
               <label htmlFor="va-capital-input" className="ws-label">
                 Số vốn dự định bỏ ra (₫)
@@ -448,7 +452,7 @@ export function VentureIntakeForm({
                 }}
               >
                 <label htmlFor="va-reserve-range" className="ws-label">
-                  Mốc dự phòng sinh hoạt tối thiểu
+                  Tiền sinh hoạt cần giữ lại cho
                 </label>
                 <span
                   className="ws-num"
@@ -471,6 +475,10 @@ export function VentureIntakeForm({
               />
             </div>
 
+          </section>
+
+          <section className="va-input-section va-options-section" aria-labelledby="va-options-heading">
+            <header className="va-section-intro"><h2 id="va-options-heading">Kiểm tra thêm</h2><p>Chọn những thông tin bạn muốn đưa vào phân tích.</p></header>
             <div className="wa-venture-options">
               <label className="wa-option-check">
                 <input
@@ -534,9 +542,10 @@ export function VentureIntakeForm({
                 </span>
               </label>
             </div>
-          </div>
+          </section>
         </div>
 
+        {!busy && !canSubmit && <p className="ws-field-hint" role="status">{ideaText.trim().length < MIN_VENTURE_IDEA_LENGTH ? "Hãy mô tả ý tưởng ít nhất 5 ký tự để bắt đầu." : "Hãy nhập số vốn hợp lệ để bắt đầu phân tích."}</p>}
         <div className="wa-form-footer">
           {hasReport ? (
             <button
@@ -545,11 +554,11 @@ export function VentureIntakeForm({
               onClick={onCollapseIntake}
               disabled={busy}
             >
-              Ẩn khung giả định
+              Quay lại kết quả
             </button>
           ) : (
             <span className="ws-field-hint">
-              Phân tích chạy mô phỏng trên bộ giả định bạn nhập và chuẩn ngành tham khảo.
+              Kết quả sẽ cho biết rủi ro, mức vốn nên thử và việc cần kiểm tra tiếp.
             </span>
           )}
 
@@ -603,7 +612,7 @@ export function VentureIntakeForm({
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                     <strong>{sample.label}</strong>
                     {sample.isScamTest && (
-                      <StatusBadge tone="danger">Mẫu kiểm thử bẫy</StatusBadge>
+                      <StatusBadge tone="danger">Ví dụ có dấu hiệu lừa đảo</StatusBadge>
                     )}
                   </div>
                   <span>
@@ -625,9 +634,9 @@ export function VentureIntakeForm({
       >
         <div className="ws-picker-dialog-head">
           <div>
-            <h2 id="va-bench-dialog-title">Danh mục chuẩn ngành tham khảo</h2>
+            <h2 id="va-bench-dialog-title">Mẫu kinh doanh tham khảo</h2>
             <p className="ws-field-hint" style={{ margin: "2px 0 0" }}>
-              Chọn một ngách để điền nhanh vốn gợi ý và mô tả khởi điểm; bạn luôn có thể chỉnh sửa lại.
+              Chọn một loại kinh doanh để điền nhanh vốn gợi ý và mô tả khởi điểm; bạn luôn có thể chỉnh sửa lại.
             </p>
           </div>
           <button

@@ -39,6 +39,21 @@ class UserAccountTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.patcher.stop)
         self.accounts = UserAccount(api_key="test-key", project_id="test-project")
 
+    async def test_password_reset_sends_vietnamese_firebase_email(self):
+        self.responses = [(200, {"email": "user@example.com"})]
+        await self.accounts.send_password_reset_email(" user@example.com ")
+        request = self.requests[0]
+        self.assertEqual(request.url.path, "/v1/accounts:sendOobCode")
+        self.assertEqual(request.headers["X-Firebase-Locale"], "vi")
+        self.assertEqual(json.loads(request.content), {"requestType": "PASSWORD_RESET", "email": "user@example.com"})
+
+    async def test_password_reset_hides_unknown_email_but_preserves_delivery_errors(self):
+        self.responses = [(400, {"error": {"message": "EMAIL_NOT_FOUND"}})]
+        await self.accounts.send_password_reset_email("unknown@example.com")
+        self.responses = [(400, {"error": {"message": "TOO_MANY_ATTEMPTS_TRY_LATER"}})]
+        with self.assertRaises(FirebaseError):
+            await self.accounts.send_password_reset_email("user@example.com")
+
     async def test_register_null_cashflow(self):
         self.responses = [(200, AUTH), (200, {})]
         session = await self.accounts.register(" User ", " user@example.com ", "password123")

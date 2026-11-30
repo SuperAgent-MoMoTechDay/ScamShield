@@ -197,6 +197,14 @@ export async function loginAccount(payload: LoginPayload): Promise<AuthSession> 
   });
 }
 
+export async function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return requestJson<{ message: string }>("/api/auth/forgot-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email.trim() }),
+  });
+}
+
 export async function registerAccount(
   payload: RegisterPayload
 ): Promise<AuthSession> {

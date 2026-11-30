@@ -13,6 +13,7 @@ from .schemas import (
     AuthSessionResponse,
     GoldInfoResponse,
     LoginRequest,
+    PasswordResetRequest,
     PersonalCashflowPatchRequest,
     PersonalCashflowSchema,
     RefreshTokenRequest,
@@ -172,6 +173,18 @@ async def login_account(
     except FirebaseError as exc:
         raise _firebase_http_exception(exc) from None
     return AuthSessionResponse.model_validate(session)
+
+
+@auth_router.post("/forgot-password", status_code=status.HTTP_200_OK)
+async def request_password_reset(
+    payload: PasswordResetRequest,
+    accounts: UserAccount = Depends(get_user_account),
+) -> dict[str, str]:
+    try:
+        await accounts.send_password_reset_email(payload.email)
+    except FirebaseError as exc:
+        raise _firebase_http_exception(exc) from None
+    return {"message": "Nếu email này đã được đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu. Hãy kiểm tra cả thư rác."}
 
 
 @auth_router.post(
