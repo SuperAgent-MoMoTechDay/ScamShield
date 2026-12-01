@@ -60,12 +60,12 @@ export function StockSuitabilityHero({
   ];
 
   return (
-    <section
-      className={`market-panel ax-verdict-panel is-${meta.tone}`}
+    <div
+      className="ax-verdict-tab"
       aria-labelledby="stk-suitability-heading"
     >
       {/* Lead line: ONE status + ONE plain headline + ONE optional action */}
-      <header className="ax-verdict-head">
+      <header className={`ax-verdict-head ax-verdict-lead is-${meta.tone}`}>
         <div className="ax-verdict-copy">
           <div className="ax-verdict-meta">
             <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
@@ -80,9 +80,9 @@ export function StockSuitabilityHero({
               </span>
             )}
           </div>
-          <h2 id="stk-suitability-heading" className="ax-verdict-title">
+          <h3 id="stk-suitability-heading" className="ax-verdict-title">
             {cfFit.guidance || meta.headline}
-          </h2>
+          </h3>
         </div>
 
         {canApplyRec && sizing.recommended_max_for_stock_vnd !== null && (
@@ -295,6 +295,6 @@ export function StockSuitabilityHero({
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 }

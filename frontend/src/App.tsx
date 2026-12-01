@@ -419,6 +419,8 @@ export function App() {
                 onOpenAuth={openAuth}
                 onOpenCashflow={handleOpenCashflow}
                 onLogout={handleLogout}
+                onActiveReportChange={setActivePageReport}
+                onOpenChatbot={handleOpenChatbotPopup}
               />
             )}
           </Suspense>

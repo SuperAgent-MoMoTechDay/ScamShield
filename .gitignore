@@ -80,3 +80,4 @@ frontend/dist/
 real-estate-realistic-dataset/*
 .taste-skill/*
 BCTC/
+backend/gold/data/pnj_history_cache.json

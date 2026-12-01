@@ -423,6 +423,214 @@ export interface GoldAnalysis {
   cash_stress?: { immediate_exit_loss: number };
 }
 
+export interface GoldGarchForecastPoint {
+  step: number;
+  variance: number;
+  volatility: number;
+}
+
+export interface GoldCashStress {
+  currency: string;
+  investment_amount: number;
+  immediate_exit_loss: number;
+  historical_var_loss: number | null;
+  historical_cvar_loss: number | null;
+  simulated_var_loss: number | null;
+  simulated_cvar_loss: number | null;
+  selected_var_loss: number | null;
+  selected_cvar_loss: number | null;
+  historical_joint_stress_loss: number | null;
+}
+
+export interface GoldQuantReport {
+  schema_version: string;
+  summary: {
+    as_of_date: string;
+    buy_price: number;
+    sell_price: number;
+    spread_ratio: number;
+    relative_spread_z_score_20: number | null;
+    relative_spread_z_score_60: number | null;
+    return_21: number | null;
+    return_63: number | null;
+    return_252: number | null;
+    max_drawdown_252: number | null;
+    intervals_spanning_multiple_days: number;
+    currency: string;
+    weight_unit: string;
+    horizon: number;
+    confidence_level: number;
+    historical_risk_status: string;
+    simulation_status: string;
+    selected_risk: {
+      method: "garch_monte_carlo" | "historical" | "unavailable" | string;
+      status: string;
+      var: number | null;
+      cvar: number | null;
+    };
+    historical_after_spread_var: number | null;
+    historical_after_spread_cvar: number | null;
+    simulated_after_spread_var: number | null;
+    simulated_after_spread_cvar: number | null;
+    probability_of_loss_after_spread: number | null;
+  };
+  series_metadata: GoldFeed & {
+    start_date: string;
+    end_date: string;
+    observation_count: number;
+    return_price: string;
+  };
+  training_window: {
+    lookback: number;
+    start_date: string;
+    end_date: string;
+    observation_count: number;
+  };
+  historical_risk: {
+    confidence_level: number;
+    return_count: number;
+    volatility: number | null;
+    var: number;
+    cvar: number;
+    volatility_status: string;
+  };
+  historical_horizon_risk: {
+    horizon: number;
+    sample_count: number;
+    non_overlapping_sample_count: number;
+    status: string;
+    quote_var: number | null;
+    quote_cvar: number | null;
+    after_spread_var: number | null;
+    after_spread_cvar: number | null;
+  };
+  spread: {
+    as_of_date: string;
+    latest_spread: number;
+    baseline_count: number;
+    z_score: number | null;
+    status: string;
+    currency: string;
+    weight_unit: string;
+  };
+  garch: {
+    status: string;
+    return_count: number;
+    forecasts: GoldGarchForecastPoint[];
+    parameters: { omega: number; alpha: number; beta: number } | null;
+    horizon: number;
+  };
+  simulation: {
+    status: string;
+    horizon: number;
+    simulations: number;
+    confidence_level: number;
+    var: number | null;
+    cvar: number | null;
+    exit_spread_ratio: number;
+    after_spread_var: number | null;
+    after_spread_cvar: number | null;
+    probability_of_loss_after_spread: number | null;
+  };
+  stress_scenario: {
+    status: string;
+    historical_entry_date: string | null;
+    historical_exit_date: string | null;
+    quote_decline: number | null;
+    spread_widening: number | null;
+    exit_spread: number | null;
+    loss: number | null;
+    horizon: number;
+  };
+  cash_stress?: GoldCashStress | null;
+}
+
+export interface GoldOrderReality {
+  product: string;
+  currency: string;
+  weight_unit: string;
+  is_vnd_luong: boolean;
+  buy_price: number;
+  sell_price: number;
+  price_per_chi_vnd: number | null;
+  spread_per_unit: number;
+  spread_pct: number;
+  breakeven_gain_pct: number;
+  immediate_exit_loss_vnd: number;
+  estimated_luong: number;
+  estimated_chi: number | null;
+  min_standard_unit_label: string;
+  min_standard_unit_cost_vnd: number;
+  meets_standard_unit: boolean;
+  note_vi: string;
+}
+
+export interface GoldSizingRecommendation {
+  cashflow_investable_surplus_vnd: number | null;
+  gold_allocation_cap_pct: number;
+  cap_reason_vi: string;
+  recommended_max_for_gold_vnd: number | null;
+  suggested_tranches: number;
+}
+
+export interface GoldCashflowFit {
+  suitability_status: StockSuitabilityStatus;
+  verdict_vi: string;
+  cashflow_checked: boolean;
+  intended_investment_vnd: number;
+  monthly_surplus_vnd: number | null;
+  remaining_liquidity_vnd: number | null;
+  post_investment_runway_months: number | null;
+  liquidity_allocation_pct: number | null;
+  cvar_loss_in_surplus_months: number | null;
+}
+
+export interface GoldFullAnalysis {
+  source_mode: "pnj" | "csv";
+  product: "sjc" | "pnj-ring" | "custom" | string;
+  product_name: string;
+  as_of_date: string | null;
+  latest_quoted_at: string | null;
+  cashflow_source: string;
+  history_meta: {
+    source: string;
+    source_url: string | null;
+    observation_count: number;
+    missing_days: number;
+    failed_days: number;
+    lookback_days: number;
+    quant_cache_hit: boolean;
+  };
+  quant: GoldQuantReport;
+  suitability_status: StockSuitabilityStatus;
+  cashflow_checked: boolean;
+  order_reality: GoldOrderReality;
+  cash_stress: GoldCashStress | null;
+  sizing_recommendation: GoldSizingRecommendation;
+  cashflow_fit: GoldCashflowFit;
+  cashflow_analysis: StockCashflowAnalysis | null;
+  gold_risk_flags: StockRiskFlag[];
+  cashflow_risk_flags: StockRiskFlag[];
+  risk_flags: StockRiskFlag[];
+  actionable_steps: string[];
+}
+
+export interface GoldAnalyzeOptions {
+  source_mode?: "pnj" | "csv";
+  product?: "sjc" | "pnj-ring";
+  lookback_days?: number;
+  feed?: GoldFeed | null;
+  quotes_csv?: string | null;
+  horizon?: number;
+  intended_investment_vnd?: number | null;
+  personal_cashflow?: PersonalCashflowPayload | null;
+  use_saved_cashflow?: boolean;
+  income_drop_pct?: number;
+  expense_increase_pct?: number;
+  minimum_reserve_months?: number;
+  idToken?: string | null;
+}
+
 async function marketRequest<T>(path: string, options: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -572,6 +780,37 @@ export function analyzeGold(
       horizon,
       investment_amount: amount || null,
     }),
+    signal,
+  });
+}
+
+export function analyzeGoldFull(
+  options: GoldAnalyzeOptions,
+  signal: AbortSignal,
+) {
+  const body: Record<string, unknown> = {
+    source_mode: options.source_mode ?? "pnj",
+    product: options.product ?? "sjc",
+    lookback_days: options.lookback_days ?? 180,
+    horizon: options.horizon ?? 21,
+    use_saved_cashflow: options.personal_cashflow ? false : Boolean(options.use_saved_cashflow),
+  };
+  if (options.feed) body.feed = options.feed;
+  if (options.quotes_csv) body.quotes_csv = options.quotes_csv;
+  if (options.intended_investment_vnd !== undefined && options.intended_investment_vnd !== null) {
+    body.intended_investment_vnd = options.intended_investment_vnd;
+  }
+  if (options.personal_cashflow) body.personal_cashflow = options.personal_cashflow;
+  if (options.income_drop_pct !== undefined) body.income_drop_pct = options.income_drop_pct;
+  if (options.expense_increase_pct !== undefined) body.expense_increase_pct = options.expense_increase_pct;
+  if (options.minimum_reserve_months !== undefined) {
+    body.minimum_reserve_months = options.minimum_reserve_months;
+  }
+
+  return marketRequest<GoldFullAnalysis>("/api/gold/analyze", {
+    method: "POST",
+    headers: buildStockHeaders(options.personal_cashflow ? null : options.idToken),
+    body: JSON.stringify(body),
     signal,
   });
 }

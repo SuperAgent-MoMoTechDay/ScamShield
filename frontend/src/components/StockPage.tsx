@@ -5,8 +5,9 @@ import {
   ChartLineUp,
   ChatCircleDots,
   MagnifyingGlass,
+  Newspaper,
   ShieldCheck,
-  Sparkle,
+  Wallet,
 } from "@phosphor-icons/react";
 import type { PersonalCashflowPayload } from "../api/auth";
 import type { ActivePageReport } from "../api/chatbot";
@@ -15,9 +16,7 @@ import {
   getStockChart,
   getStockNews,
   getStockUniverse,
-  runStockMemoStep,
   runStockSuitabilityStep,
-  type StockAiMemo,
   type StockAnalysis,
   type StockListing,
   type StockNews,
@@ -33,11 +32,16 @@ import {
 } from "./market/CashflowContextBar";
 import { MarketDigest } from "./MarketDigest";
 import { MarketStatus } from "./MarketStatus";
+import { StockFilingsSection } from "./stock/StockFilingsSection";
 import { StockFundamentalPanel } from "./stock/StockFundamentalPanel";
-import { StockMemoPanel } from "./stock/StockMemoPanel";
 import { StockQuantPanel } from "./stock/StockQuantPanel";
 import { StockSuitabilityHero } from "./stock/StockSuitabilityHero";
-import { RISK_TIER_META, TREND_META, formatSignedPct } from "./stock/stockLabels";
+import {
+  RISK_TIER_META,
+  SUITABILITY_META,
+  TREND_META,
+  formatSignedPct,
+} from "./stock/stockLabels";
 import { StockPriceChart } from "./StockPriceChart";
 import { WorkspaceShell } from "./WorkspaceShell";
 import { marketDate, marketError, marketNumber, useMarketData, useMarketTitle } from "./marketView";
@@ -54,7 +58,7 @@ interface StockPageProps extends BaseShellProps {
   onOpenChatbot?: (report?: ActivePageReport | null) => void;
 }
 
-type AnalysisTab = "chart" | "risk" | "fundamental" | "ai";
+type AnalysisTab = "chart" | "suitability" | "risk" | "fundamental" | "news";
 type RiskFilter = "ALL" | "LOW" | "MEDIUM" | "HIGH";
 
 const DEFAULT_GUEST_AMOUNT = 20_000_000;
@@ -168,16 +172,6 @@ export function StockPage(props: StockPageProps) {
   const [analysisRetryTick, setAnalysisRetryTick] = useState(0);
   const [suitabilityUpdating, setSuitabilityUpdating] = useState(false);
 
-  const [memo, setMemo] = useState<StockAiMemo | null>(null);
-  const [memoMeta, setMemoMeta] = useState<{
-    cached: boolean;
-    newsSource: string;
-    elapsedMs: number;
-  } | null>(null);
-  const [memoContextSig, setMemoContextSig] = useState<string | null>(null);
-  const [memoLoading, setMemoLoading] = useState(false);
-  const [memoError, setMemoError] = useState<string | null>(null);
-
   const [newsState, setNewsState] = useState<
     | { status: "idle" }
     | { status: "loading" }
@@ -235,10 +229,6 @@ export function StockPage(props: StockPageProps) {
 
     setAnalysisLoading(true);
     setAnalysisError(null);
-    setMemo(null);
-    setMemoMeta(null);
-    setMemoContextSig(null);
-    setMemoError(null);
     setNewsState({ status: "idle" });
 
     analyzeStock(stock.symbol, controller.signal, {
@@ -334,9 +324,9 @@ export function StockPage(props: StockPageProps) {
     session?.idToken,
   ]);
 
-  // Lazy load Stock News only when user visits the "Nhận định AI & Tin tức" tab
+  // Lazy load Stock News only when user visits the "Tin tức" tab
   useEffect(() => {
-    if (!stock || activeTab !== "ai") return;
+    if (!stock || activeTab !== "news") return;
     if (newsState.status === "ready") return;
     const controller = new AbortController();
     setNewsState({ status: "loading" });
@@ -354,80 +344,74 @@ export function StockPage(props: StockPageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stock, activeTab, newsReloadTick]);
 
-  // Sync active report to ChatbotWidget
+  // Build grounded Chatbot report payload: Stock analysis + Personal Cashflow (+ news if loaded)
+  const loadedNewsText = newsState.status === "ready" ? newsState.data.stock_info : null;
   const activeChatbotReport = useMemo<ActivePageReport | null>(() => {
-    if (!analysis) return null;
-    const verdict = analysis.suitability_status ?? analysis.cashflow_fit.suitability_status;
+    if (!analysis || !stock || analysis.symbol !== stock.symbol) return null;
+
+    const reportPayload: Record<string, unknown> = {
+      symbol: analysis.symbol,
+      company_name: analysis.company_name,
+      exchange: analysis.exchange,
+      sector: analysis.sector,
+      accounting_regime: analysis.accounting_regime,
+      as_of_date: analysis.as_of_date,
+      latest_period: analysis.latest_period,
+      suitability_status: analysis.suitability_status ?? analysis.cashflow_fit.suitability_status,
+      cashflow_checked: analysis.cashflow_checked ?? Boolean(analysis.cashflow_analysis),
+      personal_cashflow: activeCashflow
+        ? { ...activeCashflow, invest: intendedAmount }
+        : null,
+      cashflow_context: {
+        mode: cashflowMode,
+        intended_investment_vnd: intendedAmount,
+        minimum_reserve_months: stressParams.minimumReserveMonths,
+        income_drop_pct: stressParams.incomeDropPct,
+        expense_increase_pct: stressParams.expenseIncreasePct,
+      },
+      order_reality: analysis.order_reality,
+      sizing_recommendation: analysis.sizing_recommendation,
+      cashflow_fit: analysis.cashflow_fit,
+      cashflow_analysis: analysis.cashflow_analysis ?? null,
+      stress_test_vnd: analysis.stress_test_vnd,
+      stock_risk_flags: analysis.stock_risk_flags,
+      cashflow_risk_flags: analysis.cashflow_risk_flags,
+      actionable_steps: analysis.actionable_steps,
+      fundamental_scorecard: analysis.fundamental_scorecard,
+      quant_metrics: analysis.quant_metrics,
+      quant_details: analysis.quant_details,
+      official_filings: analysis.official_filings,
+    };
+
+    if (loadedNewsText) {
+      reportPayload.stock_news = loadedNewsText.slice(0, 2500);
+    }
+
     return {
       module: "stock",
       title: `Phân tích cổ phiếu ${analysis.symbol} (${analysis.company_name})`,
-      verdict,
-      risk_score: analysis.quant_metrics.quant_stability_score ?? null,
-      report: {
-        ...analysis,
-        ai_memo: memo ?? analysis.ai_memo,
-      } as unknown as Record<string, unknown>,
+      report: reportPayload,
     };
-  }, [analysis, memo]);
+  }, [
+    analysis,
+    stock,
+    activeCashflow,
+    cashflowMode,
+    intendedAmount,
+    stressParams,
+    loadedNewsText,
+  ]);
 
   useEffect(() => {
+    if (suitabilityUpdating) return;
     onActiveReportChange?.(activeChatbotReport);
+  }, [activeChatbotReport, suitabilityUpdating, onActiveReportChange]);
+
+  useEffect(() => {
     return () => {
       onActiveReportChange?.(null);
     };
-  }, [activeChatbotReport, onActiveReportChange]);
-
-  const handleGenerateMemo = useCallback(async () => {
-    if (!stock || memoLoading) return;
-    setMemoLoading(true);
-    setMemoError(null);
-    try {
-      const existingNews = newsState.status === "ready" ? newsState.data.stock_info : null;
-      const res = await runStockMemoStep(stock.symbol, {
-        intended_investment_vnd: intendedAmount,
-        personal_cashflow: activeCashflow,
-        use_saved_cashflow: cashflowMode === "saved" && !activeCashflow && Boolean(session?.idToken),
-        income_drop_pct: stressParams.incomeDropPct,
-        expense_increase_pct: stressParams.expenseIncreasePct,
-        minimum_reserve_months: stressParams.minimumReserveMonths,
-        news_context: existingNews,
-        include_web_search: !existingNews,
-        reasoning_effort: "low",
-        idToken: session?.idToken ?? null,
-      });
-      setMemo(res.data.ai_memo);
-      setMemoMeta({
-        cached: res.cached,
-        newsSource: res.news_source,
-        elapsedMs: res.elapsed_ms,
-      });
-      setMemoContextSig(suitabilitySignature);
-      if (res.data.stock_news && newsState.status !== "ready") {
-        setNewsState({
-          status: "ready",
-          data: {
-            stock_info: res.data.stock_news,
-            date: analysis?.as_of_date ?? new Date().toISOString().slice(0, 10),
-          },
-        });
-      }
-    } catch (error: unknown) {
-      setMemoError(marketError(error));
-    } finally {
-      setMemoLoading(false);
-    }
-  }, [
-    stock,
-    memoLoading,
-    newsState,
-    intendedAmount,
-    activeCashflow,
-    cashflowMode,
-    session?.idToken,
-    stressParams,
-    suitabilitySignature,
-    analysis?.as_of_date,
-  ]);
+  }, [onActiveReportChange]);
 
   const sectors = useMemo(
     () => Array.from(new Set(stocks.map((item) => item.sector))).sort((a, b) => a.localeCompare(b, "vi")),
@@ -499,17 +483,23 @@ export function StockPage(props: StockPageProps) {
     return list;
   }, [analysis, activeCashflow, stressParams]);
 
-  const memoIsStale = Boolean(memo && memoContextSig && memoContextSig !== suitabilitySignature);
+  const currentAnalysis =
+    stock && analysis && analysis.symbol === stock.symbol ? analysis : null;
+  const verdictTone = currentAnalysis
+    ? SUITABILITY_META[
+        currentAnalysis.suitability_status ?? currentAnalysis.cashflow_fit.suitability_status
+      ]?.tone ?? "neutral"
+    : null;
 
   const topbarActions =
-    analysis && onOpenChatbot ? (
+    currentAnalysis && onOpenChatbot ? (
       <button
         type="button"
         className="ws-btn ws-btn-secondary ws-btn-sm"
         onClick={() => onOpenChatbot(activeChatbotReport)}
       >
         <ChatCircleDots size={16} aria-hidden="true" />
-        <span>Hỏi trợ lý AI về {analysis.symbol}</span>
+        <span>Hỏi trợ lý AI về {currentAnalysis.symbol}</span>
       </button>
     ) : undefined;
 
@@ -518,11 +508,11 @@ export function StockPage(props: StockPageProps) {
       {...props}
       activeNav="stocks"
       title="Phân tích cổ phiếu"
-      subtitle="Chọn mã cổ phiếu và số tiền định mua để kiểm tra độ phù hợp với ví tiền, mức rủi ro giá và sức khỏe doanh nghiệp."
+      subtitle="Chọn mã cổ phiếu và số tiền định mua để xem biểu đồ giá, đánh giá phù hợp ví tiền, đo lường rủi ro, sức khỏe doanh nghiệp và tin tức."
       topbarActions={topbarActions}
     >
       <div className="market-page ax-stock-page">
-        {/* BAND 1: Unified Stock Selector + Cashflow Control Bar (1 calm container) */}
+        {/* BAND 1: Unified Stock Selector + Cashflow Control Bar */}
         <section className="market-panel ax-control-panel" aria-labelledby="stock-search-heading">
           <div className="ax-control-top">
             <h2 id="stock-search-heading" className="ws-sr-only">
@@ -705,42 +695,7 @@ export function StockPage(props: StockPageProps) {
           )}
         </section>
 
-        {/* Loading / Error State */}
-        {stock && analysisLoading && (
-          <section className="market-panel">
-            <p className="market-status" role="status">
-              Đang kiểm tra dữ liệu giá, sức khỏe doanh nghiệp và dòng tiền cho {stock.symbol}…
-            </p>
-          </section>
-        )}
-
-        {stock && !analysisLoading && analysisError && (
-          <section className="market-panel">
-            <div className="market-status market-status-error" role="alert">
-              <p>{analysisError}</p>
-              <button
-                type="button"
-                className="market-secondary"
-                onClick={() => setAnalysisRetryTick((t) => t + 1)}
-              >
-                Thử lại
-              </button>
-            </div>
-          </section>
-        )}
-
-        {/* BAND 2: Decision Summary & 4 Plain VND Metrics */}
-        {stock && analysis && analysis.symbol === stock.symbol && (
-          <StockSuitabilityHero
-            analysis={analysis}
-            minimumReserveMonths={stressParams.minimumReserveMonths}
-            updating={suitabilityUpdating}
-            onApplyRecommendedAmount={(amt) => setIntendedAmount(amt)}
-            onOpenCashflow={props.onOpenCashflow}
-          />
-        )}
-
-        {/* BAND 3: 4 Calm Tabs (Default: Biểu đồ giá) */}
+        {/* BAND 2: 5 Clean Tabs (Chart, Suitability, Risk, Fundamental, News) */}
         {stock && (
           <section className="market-panel stk-tabs-panel" aria-label={`Thông tin chi tiết ${stock.symbol}`}>
             <div className="stk-tablist" role="tablist" aria-label="Các mục phân tích cổ phiếu">
@@ -753,6 +708,23 @@ export function StockPage(props: StockPageProps) {
               >
                 <ChartLineUp size={17} aria-hidden="true" />
                 <span>Biểu đồ giá</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "suitability"}
+                className={`stk-tab ${activeTab === "suitability" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("suitability")}
+              >
+                <Wallet size={17} aria-hidden="true" />
+                <span>Đánh giá phù hợp</span>
+                {verdictTone && (
+                  <span
+                    className={`ax-dot is-${verdictTone}`}
+                    aria-label="Trạng thái phù hợp"
+                  />
+                )}
               </button>
 
               <button
@@ -776,8 +748,8 @@ export function StockPage(props: StockPageProps) {
                 <ShieldCheck size={17} aria-hidden="true" />
                 <span>
                   Sức khỏe doanh nghiệp
-                  {analysis?.symbol === stock.symbol && analysis.fundamental_scorecard.overall_score != null
-                    ? ` (${formatDecimalVi(analysis.fundamental_scorecard.overall_score)}/100)`
+                  {currentAnalysis && currentAnalysis.fundamental_scorecard.overall_score != null
+                    ? ` (${formatDecimalVi(currentAnalysis.fundamental_scorecard.overall_score)}/100)`
                     : ""}
                 </span>
               </button>
@@ -785,13 +757,12 @@ export function StockPage(props: StockPageProps) {
               <button
                 type="button"
                 role="tab"
-                aria-selected={activeTab === "ai"}
-                className={`stk-tab ${activeTab === "ai" ? "is-active" : ""}`}
-                onClick={() => setActiveTab("ai")}
+                aria-selected={activeTab === "news"}
+                className={`stk-tab ${activeTab === "news" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("news")}
               >
-                <Sparkle size={17} aria-hidden="true" />
-                <span>Nhận định AI &amp; Tin tức</span>
-                {memo && <span className="stk-tab-dot" aria-label="Đã tạo nhận định" />}
+                <Newspaper size={17} aria-hidden="true" />
+                <span>Tin tức {stock.symbol}</span>
               </button>
             </div>
 
@@ -800,65 +771,83 @@ export function StockPage(props: StockPageProps) {
                 <StockChartContent
                   key={stock.symbol}
                   stock={stock}
-                  trend={analysis?.symbol === stock.symbol ? analysis.quant_details?.trend : null}
+                  trend={currentAnalysis?.quant_details?.trend ?? null}
                 />
               )}
 
-              {activeTab === "risk" && analysis && analysis.symbol === stock.symbol && (
-                <StockQuantPanel analysis={analysis} />
+              {activeTab !== "chart" && activeTab !== "news" && analysisLoading && (
+                <p className="market-status" role="status">
+                  Đang kiểm tra dữ liệu giá, sức khỏe doanh nghiệp và dòng tiền cho {stock.symbol}…
+                </p>
               )}
 
-              {activeTab === "fundamental" && analysis && analysis.symbol === stock.symbol && (
-                <StockFundamentalPanel analysis={analysis} />
+              {activeTab !== "chart" && activeTab !== "news" && !analysisLoading && analysisError && (
+                <div className="market-status market-status-error" role="alert">
+                  <p>{analysisError}</p>
+                  <button
+                    type="button"
+                    className="market-secondary"
+                    onClick={() => setAnalysisRetryTick((t) => t + 1)}
+                  >
+                    Thử lại
+                  </button>
+                </div>
               )}
 
-              {activeTab === "ai" && (
-                <div className="ax-sections">
-                  <StockMemoPanel
-                    symbol={stock.symbol}
-                    memo={memo}
-                    memoMeta={memoMeta}
-                    loading={memoLoading}
-                    error={memoError}
-                    isStale={memoIsStale}
-                    onGenerate={handleGenerateMemo}
-                  />
+              {activeTab === "suitability" && currentAnalysis && (
+                <StockSuitabilityHero
+                  analysis={currentAnalysis}
+                  minimumReserveMonths={stressParams.minimumReserveMonths}
+                  updating={suitabilityUpdating}
+                  onApplyRecommendedAmount={(amt) => setIntendedAmount(amt)}
+                  onOpenCashflow={props.onOpenCashflow}
+                />
+              )}
 
-                  <section className="ax-section" aria-labelledby="stk-news-heading">
-                    <div className="ax-section-head">
-                      <h3 id="stk-news-heading" className="ax-section-title">
-                        Bản tin mới nhất về {stock.symbol}
-                      </h3>
-                      {newsState.status === "ready" && (
-                        <span className="ax-meta-text">
-                          Tổng hợp từ web · {marketDate(newsState.data.date)}
-                        </span>
-                      )}
-                    </div>
-                    {newsState.status === "ready" ? (
-                      <MarketDigest text={newsState.data.stock_info} />
-                    ) : newsState.status === "error" ? (
-                      <div className="market-status market-status-error" role="alert">
-                        <p>{newsState.message}</p>
-                        <button
-                          type="button"
-                          className="market-secondary"
-                          onClick={() => setNewsReloadTick((t) => t + 1)}
-                        >
-                          Thử lại
-                        </button>
-                      </div>
-                    ) : (
-                      <p className="market-status" role="status">
-                        Đang lấy bản tin hôm nay cho {stock.symbol}…
-                      </p>
+              {activeTab === "risk" && currentAnalysis && (
+                <StockQuantPanel analysis={currentAnalysis} />
+              )}
+
+              {activeTab === "fundamental" && currentAnalysis && (
+                <StockFundamentalPanel analysis={currentAnalysis} />
+              )}
+
+              {activeTab === "news" && (
+                <div className="ax-section">
+                  <div className="ax-section-head">
+                    <h3 className="ax-section-title">Bản tin mới nhất về {stock.symbol}</h3>
+                    {newsState.status === "ready" && (
+                      <span className="ax-meta-text">
+                        Tổng hợp từ web · {marketDate(newsState.data.date)}
+                      </span>
                     )}
-                  </section>
+                  </div>
+                  {newsState.status === "ready" ? (
+                    <MarketDigest text={newsState.data.stock_info} />
+                  ) : newsState.status === "error" ? (
+                    <div className="market-status market-status-error" role="alert">
+                      <p>{newsState.message}</p>
+                      <button
+                        type="button"
+                        className="market-secondary"
+                        onClick={() => setNewsReloadTick((t) => t + 1)}
+                      >
+                        Thử lại
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="market-status" role="status">
+                      Đang lấy bản tin hôm nay cho {stock.symbol}…
+                    </p>
+                  )}
                 </div>
               )}
             </div>
           </section>
         )}
+
+        {/* BAND 3: Standalone Collapsible Financial Filings Section (collapsed by default) */}
+        {stock && currentAnalysis && <StockFilingsSection analysis={currentAnalysis} />}
       </div>
     </WorkspaceShell>
   );

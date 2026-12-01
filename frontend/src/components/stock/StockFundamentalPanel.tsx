@@ -1,4 +1,4 @@
-import { ArrowSquareOut, FilePdf, Info } from "@phosphor-icons/react";
+import { Info } from "@phosphor-icons/react";
 import type { StockAnalysis } from "../../api/market";
 import { formatDecimalVi } from "../../utils/formatters";
 import { HelpTip } from "../workspace/HelpTip";
@@ -136,56 +136,6 @@ export function StockFundamentalPanel({ analysis }: StockFundamentalPanelProps) 
             </div>
           ))}
         </div>
-      </section>
-
-      {/* Section 3: Official Filings as Clean Divided List */}
-      <section className="ax-section" aria-labelledby="stk-filings-heading">
-        <h3 id="stk-filings-heading" className="ax-section-title">
-          Báo cáo tài chính gốc để tự đối chiếu
-        </h3>
-        {analysis.official_filings.length === 0 ? (
-          <p className="market-muted">Chưa có liên kết báo cáo tài chính gốc cho mã này.</p>
-        ) : (
-          <ul className="ax-row-list">
-            {analysis.official_filings.map((filing, index) => {
-              const tags = [
-                filing.period,
-                filing.is_audited ? "Đã kiểm toán" : null,
-                filing.is_reviewed ? "Đã soát xét" : null,
-                filing.is_standalone_only ? "BCTC công ty mẹ" : null,
-                filing.has_restatement_or_adjustment ? "Có điều chỉnh số liệu" : null,
-              ].filter(Boolean);
-
-              return (
-                <li key={`${filing.period ?? "f"}-${index}`} className="ax-filing-row">
-                  <div className="ax-filing-left">
-                    <FilePdf size={19} aria-hidden="true" className="stk-filing-icon" />
-                    <div>
-                      <strong>{filing.title}</strong>
-                      {tags.length > 0 && (
-                        <p className="ax-meta-text" style={{ marginTop: "2px" }}>
-                          {tags.join(" · ")}
-                        </p>
-                      )}
-                      {filing.note && <p className="market-muted">{filing.note}</p>}
-                    </div>
-                  </div>
-                  {filing.source_url && (
-                    <a
-                      href={filing.source_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="ax-text-btn is-accent"
-                    >
-                      <span>Mở tệp PDF</span>
-                      <ArrowSquareOut size={15} aria-hidden="true" />
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
       </section>
     </div>
   );

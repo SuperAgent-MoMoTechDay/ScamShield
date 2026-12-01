@@ -180,6 +180,156 @@ export function buildInlineReportMeta(
     report.risk && typeof report.risk === "object"
       ? (report.risk as Record<string, unknown>)
       : null;
+
+  if (module === "stock") {
+    const cfFit =
+      report.cashflow_fit && typeof report.cashflow_fit === "object"
+        ? (report.cashflow_fit as Record<string, unknown>)
+        : null;
+    const sc =
+      report.fundamental_scorecard && typeof report.fundamental_scorecard === "object"
+        ? (report.fundamental_scorecard as Record<string, unknown>)
+        : null;
+    const qm =
+      report.quant_metrics && typeof report.quant_metrics === "object"
+        ? (report.quant_metrics as Record<string, unknown>)
+        : null;
+
+    const rawVerdict =
+      typeof report.suitability_status === "string"
+        ? report.suitability_status
+        : cfFit && typeof cfFit.suitability_status === "string"
+          ? cfFit.suitability_status
+          : null;
+    const stockVerdictLabels: Record<string, string> = {
+      SUITABLE: "Phù hợp ví tiền",
+      CAUTION: "Cần cân nhắc kỹ",
+      NOT_SUITABLE: "Chưa phù hợp lúc này",
+      BLOCKED: "Không nên mua lúc này",
+    };
+    const verdictLabel = rawVerdict ? stockVerdictLabels[rawVerdict] ?? rawVerdict : null;
+
+    const symbol =
+      typeof report.symbol === "string" && report.symbol.trim()
+        ? report.symbol.trim().toUpperCase()
+        : "mã này";
+    const hasCashflow = Boolean(
+      (report.personal_cashflow && typeof report.personal_cashflow === "object") ||
+        report.cashflow_checked
+    );
+
+    const summaryParts: string[] = [];
+    if (verdictLabel) summaryParts.push(verdictLabel);
+    if (sc && typeof sc.overall_score === "number") {
+      summaryParts.push(`Cơ bản ${sc.overall_score.toFixed(1)}/100`);
+    }
+    if (qm && typeof qm.quant_stability_score === "number") {
+      summaryParts.push(`Độ êm giá ${qm.quant_stability_score.toFixed(1)}/100`);
+    }
+    if (hasCashflow) summaryParts.push("Kèm dòng tiền cá nhân");
+
+    return {
+      module,
+      module_label: CHATBOT_MODULE_LABELS[module] ?? "Cổ phiếu VN50",
+      title: title.trim().slice(0, 200) || `Phân tích cổ phiếu ${symbol}`,
+      conversation_id: sanitizeDocId(conversationId),
+      analysis_id: sanitizeDocId(analysisId),
+      verdict: rawVerdict,
+      verdict_label: verdictLabel,
+      risk_score: null,
+      summary: summaryParts.join(" · ") || "Đã nhập báo cáo cổ phiếu để hỏi đáp",
+      source: "inline",
+      starter_questions: hasCashflow
+        ? [
+            `Với dòng tiền hiện tại của tôi, mức tiền dự định mua ${symbol} có an toàn không và nên chia đợt thế nào?`,
+            `Tóm tắt dễ hiểu điểm mạnh, điểm yếu và rủi ro giá đáng chú ý nhất của ${symbol}?`,
+            `Nếu gặp tháng xấu nhất và thu nhập giảm cùng lúc thì quỹ dự phòng của tôi bị ảnh hưởng ra sao?`,
+          ]
+        : [
+            `Tóm tắt dễ hiểu điểm mạnh, điểm yếu và rủi ro giá đáng chú ý nhất của ${symbol}?`,
+            `Giải thích dễ hiểu vùng biến động 1 tháng tới và các chỉ số tài chính chính của ${symbol}?`,
+            `Với mức tiền dự định mua ${symbol}, tôi cần lưu ý những rủi ro nào trước khi đặt lệnh?`,
+          ],
+    };
+  }
+
+  if (module === "gold") {
+    const cfFit =
+      report.cashflow_fit && typeof report.cashflow_fit === "object"
+        ? (report.cashflow_fit as Record<string, unknown>)
+        : null;
+    const order =
+      report.order_reality && typeof report.order_reality === "object"
+        ? (report.order_reality as Record<string, unknown>)
+        : null;
+    const quant =
+      report.quant && typeof report.quant === "object"
+        ? (report.quant as Record<string, unknown>)
+        : null;
+    const quantSummary =
+      quant?.summary && typeof quant.summary === "object"
+        ? (quant.summary as Record<string, unknown>)
+        : null;
+
+    const rawVerdict =
+      typeof report.suitability_status === "string"
+        ? report.suitability_status
+        : cfFit && typeof cfFit.suitability_status === "string"
+          ? cfFit.suitability_status
+          : null;
+    const goldVerdictLabels: Record<string, string> = {
+      SUITABLE: "Phù hợp ví tiền",
+      CAUTION: "Cần cân nhắc kỹ",
+      NOT_SUITABLE: "Chưa phù hợp lúc này",
+      BLOCKED: "Không nên mua lúc này",
+    };
+    const verdictLabel = rawVerdict ? goldVerdictLabels[rawVerdict] ?? rawVerdict : null;
+    const productName =
+      typeof report.product_name === "string" && report.product_name.trim()
+        ? report.product_name.trim()
+        : "loại vàng này";
+    const hasCashflow = Boolean(
+      (report.personal_cashflow && typeof report.personal_cashflow === "object") ||
+        report.cashflow_checked
+    );
+
+    const summaryParts: string[] = [];
+    if (verdictLabel) summaryParts.push(verdictLabel);
+    if (order && typeof order.spread_pct === "number") {
+      summaryParts.push(`Chênh lệch ${order.spread_pct.toFixed(2)}%`);
+    }
+    if (quantSummary && typeof quantSummary.probability_of_loss_after_spread === "number") {
+      summaryParts.push(
+        `XS lỗ ${(quantSummary.probability_of_loss_after_spread * 100).toFixed(1)}%`
+      );
+    }
+    if (hasCashflow) summaryParts.push("Kèm dòng tiền cá nhân");
+
+    return {
+      module,
+      module_label: CHATBOT_MODULE_LABELS[module] ?? "Thị trường vàng",
+      title: title.trim().slice(0, 200) || `Phân tích vàng — ${productName}`,
+      conversation_id: sanitizeDocId(conversationId),
+      analysis_id: sanitizeDocId(analysisId),
+      verdict: rawVerdict,
+      verdict_label: verdictLabel,
+      risk_score: null,
+      summary: summaryParts.join(" · ") || "Đã nhập báo cáo phân tích vàng để hỏi đáp",
+      source: "inline",
+      starter_questions: hasCashflow
+        ? [
+            `Với dòng tiền cá nhân hiện tại, tôi có nên mua ${productName} với mức tiền này không và nên mua khoảng bao nhiêu chỉ/lượng?`,
+            `Chênh lệch mua–bán hiện tại của ${productName} có đang quá rộng không, giá cần tăng bao nhiêu để hòa vốn?`,
+            `Nếu giá vàng giảm theo kịch bản xấu nhất hoặc tôi cần tiền đột xuất thì quỹ dự phòng bị ảnh hưởng thế nào?`,
+          ]
+        : [
+            `Chênh lệch mua–bán hôm nay của ${productName} có đang giãn rộng bất thường không?`,
+            `Giải thích dễ hiểu xác suất lỗ sau chênh lệch và kịch bản cú sốc kép lịch sử của ${productName}?`,
+            `Tôi nên nắm giữ ${productName} bao lâu để hạn chế bị chênh lệch mua–bán ăn mòn lợi nhuận?`,
+          ],
+    };
+  }
+
   const rawVerdict =
     typeof report.verdict === "string"
       ? report.verdict

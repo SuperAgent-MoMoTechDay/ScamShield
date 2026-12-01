@@ -456,17 +456,21 @@
   gap: 8px;
 }
 
-/* ---------- Band 2: Verdict Panel (Open Band, Zero Card Soup) ---------- */
-.ax-verdict-panel {
-  border-left: 4px solid var(--ws-line-strong);
+/* ---------- Suitability Tab (Open Borderless Sections, Zero Card Soup) ---------- */
+.ax-verdict-tab {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
-.ax-verdict-panel.is-positive { border-left-color: var(--ws-positive); }
-.ax-verdict-panel.is-warning { border-left-color: var(--ws-warning); }
-.ax-verdict-panel.is-danger { border-left-color: var(--ws-danger); }
+.ax-verdict-lead {
+  padding-left: 14px;
+  border-left: 3px solid var(--ws-line-strong);
+}
+
+.ax-verdict-lead.is-positive { border-left-color: var(--ws-positive); }
+.ax-verdict-lead.is-warning { border-left-color: var(--ws-warning); }
+.ax-verdict-lead.is-danger { border-left-color: var(--ws-danger); }
 
 .ax-verdict-head {
   display: flex;
@@ -1120,6 +1124,79 @@
 .ax-ratio-row strong {
   color: var(--ws-ink);
   font-weight: 650;
+}
+
+.ax-filings-panel {
+  padding-block: 14px;
+}
+
+.ax-filings-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  cursor: pointer;
+}
+
+.ax-filings-summary::-webkit-details-marker {
+  display: none;
+}
+
+.ax-filings-summary-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ax-filings-subtitle {
+  margin: 2px 0 0;
+}
+
+.ax-filings-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ws-accent);
+  flex-shrink: 0;
+}
+
+.ax-filings-label-open {
+  display: none;
+}
+
+.ax-filings-details[open] .ax-filings-label-closed {
+  display: none;
+}
+
+.ax-filings-details[open] .ax-filings-label-open {
+  display: inline;
+}
+
+.ax-filings-caret {
+  transition: transform 150ms ease;
+}
+
+.ax-filings-details[open] .ax-filings-caret {
+  transform: rotate(180deg);
+}
+
+.ax-filings-body {
+  margin-top: 14px;
+}
+
+.ax-filings-body .ax-filing-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.ax-filings-body > .market-muted {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--ws-line);
 }
 
 .ax-filing-row {
