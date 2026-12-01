@@ -227,7 +227,7 @@ class ChatbotService:
                 "Chưa cấu hình OPENAI_API_KEY (hoặc LLM_API_KEY) trên máy chủ để trả lời câu hỏi về báo cáo."
             )
 
-        chain = build_report_qa_chain(llm)
+        chain = build_report_qa_chain(llm, module=report_context.module)
         answer = await chain.ainvoke(
             {
                 "report_context": formatted_context,
@@ -257,6 +257,7 @@ class ChatbotService:
         history: Sequence[Mapping[str, Any]] | None = None,
         report_context: ImportedReportContext | None = None,
         mode: ChatMode = "auto",
+        context_module: str | None = None,
     ) -> ChatbotReply:
         """Unified entrypoint routing between Function 1 (module router) and Function 2 (report Q&A)."""
         cleaned_message = message.strip()
@@ -295,6 +296,58 @@ class ChatbotService:
                 history_window_used=0,
             )
 
+        # If the user is asking inside a pinned module workspace (without an attached report yet),
+        # route only when they ask about a *different* module; otherwise answer directly using the
+        # module-scoped general assistant prompt when LLM is available.
+        if context_module and context_module in MODULE_CATALOG:
+            quick_routing = detect_module_intent(cleaned_message)
+            if (
+                quick_routing.matched
+                and quick_routing.primary is not None
+                and quick_routing.primary.module != context_module
+            ):
+                lc_history = build_history_messages(
+                    history, max_messages=self.max_history_messages
+                )
+                return ChatbotReply(
+                    reply=quick_routing.reply_markdown,
+                    intent="module_routing",
+                    suggested_modules=quick_routing.suggestions,
+                    follow_up_questions=quick_routing.follow_up_questions,
+                    used_llm=False,
+                    model="lightweight-keyword-router",
+                    history_window_used=len(lc_history),
+                )
+
+            llm = self._get_llm()
+            if self._can_call_llm(llm):
+                lc_history = build_history_messages(
+                    history, max_messages=self.max_history_messages
+                )
+                try:
+                    chain = build_general_assistant_chain(
+                        llm, context_module=context_module
+                    )
+                    answer = await chain.ainvoke(
+                        {"history": lc_history, "question": cleaned_message}
+                    )
+                    if answer and answer.strip():
+                        return ChatbotReply(
+                            reply=answer.strip(),
+                            intent="general",
+                            suggested_modules=[],
+                            follow_up_questions=quick_routing.follow_up_questions,
+                            used_llm=True,
+                            model=self._model_label(llm),
+                            history_window_used=len(lc_history),
+                        )
+                except Exception as exc:
+                    logger.warning(
+                        "Module-scoped general assistant failed (%s): %s",
+                        context_module,
+                        exc,
+                    )
+
         # mode == "auto" without attached report: run lightweight module router first,
         # and if unmatched and LLM is available, handle gracefully via LLM router/assistant.
         routing_reply = await self.detect_module(
@@ -307,7 +360,9 @@ class ChatbotService:
         if self._can_call_llm(llm):
             lc_history = build_history_messages(history, max_messages=self.max_history_messages)
             try:
-                chain = build_general_assistant_chain(llm)
+                chain = build_general_assistant_chain(
+                    llm, context_module=context_module
+                )
                 answer = await chain.ainvoke(
                     {"history": lc_history, "question": cleaned_message}
                 )

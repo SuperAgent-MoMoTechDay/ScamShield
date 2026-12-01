@@ -35,6 +35,9 @@ _VERDICT_LABELS: dict[str, str] = {
     "HIGH": "Rủi ro cao",
     "CRITICAL": "Rủi ro nghiêm trọng",
     "SCAM_BLOCK": "Cảnh báo bẫy tài chính / lừa đảo",
+    "HIGH_RISK_AVOID": "Rủi ro cao — không nên triển khai",
+    "CAUTION_MICRO_TEST": "Cần thận trọng — chỉ nên thử nhỏ",
+    "VIABLE_WITH_GUARDRAILS": "Khả thi nếu kiểm soát rủi ro",
     "NO_GO": "Không nên triển khai ngay",
     "CAUTION": "Cần kiểm chứng thêm",
     "GO_WITH_GUARDRAILS": "Khả thi nếu kiểm soát rủi ro",
@@ -86,6 +89,50 @@ class ImportedReportContext:
         }
 
 
+_PRIORITY_REPORT_KEYS: tuple[str, ...] = (
+    # Verdict & risk summary first so truncation at MAX_CONTEXT_CHARS never drops conclusions
+    "verdict",
+    "risk_score",
+    "suitability_status",
+    "cashflow_checked",
+    "risk",
+    "triggered_rules",
+    "verification_checklist",
+    "actionable_steps",
+    # Financial / cashflow fit & sizing
+    "cashflow_fit",
+    "sizing_recommendation",
+    "order_reality",
+    "stress_test_vnd",
+    "cash_stress",
+    "stock_risk_flags",
+    "gold_risk_flags",
+    "cashflow_risk_flags",
+    # Module core outputs
+    "ml_classification",
+    "forensic_analysis",
+    "monte_carlo",
+    "fundamental_scorecard",
+    "quant_metrics",
+    "quant",
+    "company_verification",
+    "planning_check",
+    "document",
+)
+
+
+def _prioritize_report_keys(cleaned: dict[str, Any]) -> dict[str, Any]:
+    """Place high-signal fields first so truncation preserves verdicts, risks, and checklists."""
+    ordered: dict[str, Any] = {}
+    for key in _PRIORITY_REPORT_KEYS:
+        if key in cleaned:
+            ordered[key] = cleaned[key]
+    for key, value in cleaned.items():
+        if key not in ordered:
+            ordered[key] = value
+    return ordered
+
+
 def _sanitize_report_for_prompt(report: dict[str, Any]) -> dict[str, Any]:
     """Remove bulky noise fields (e.g., long coordinate arrays or raw series) to keep prompts clean."""
     cleaned = copy.deepcopy(report)
@@ -119,7 +166,7 @@ def _sanitize_report_for_prompt(report: dict[str, Any]) -> dict[str, Any]:
             forecasts = garch["forecasts"]
             garch["forecasts"] = forecasts[:3] + [f"... ({len(forecasts) - 5} phiên giữa)"] + forecasts[-2:]
 
-    return cleaned
+    return _prioritize_report_keys(cleaned)
 
 
 def _extract_verdict_and_score(

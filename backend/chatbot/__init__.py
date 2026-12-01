@@ -1,10 +1,12 @@
 """ScamShield Chatbot module: lightweight module router + LangChain Report Q&A."""
 
 from .chain import (
+    MODULE_QA_PROMPT_FILES,
     build_general_assistant_chain,
     build_module_router_chain,
     build_report_qa_chain,
     load_prompt_text,
+    load_report_qa_system_prompt,
 )
 from .context_formatter import (
     ImportedReportContext,
@@ -27,6 +29,7 @@ __all__ = [
     "ImportedReportContext",
     "MAX_HISTORY_MESSAGES",
     "MODULE_CATALOG",
+    "MODULE_QA_PROMPT_FILES",
     "ModuleSuggestion",
     "RoutingResult",
     "ScamShieldChatModel",
@@ -37,6 +40,7 @@ __all__ = [
     "detect_module_intent",
     "format_report_for_prompt",
     "load_prompt_text",
+    "load_report_qa_system_prompt",
     "normalize_report_context",
     "trim_history_records",
 ]

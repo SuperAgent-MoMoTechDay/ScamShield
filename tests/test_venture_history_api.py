@@ -2,13 +2,21 @@ import copy
 import json
 import unittest
 from datetime import datetime, timezone
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import httpx
 
 from backend.APIs.app import create_app
 from backend.APIs.database_router import get_user_account
-from backend.Database import UserAccount
+from backend.APIs.venture_router import (
+    clear_venture_memo_cache,
+    get_optional_web_search,
+    get_venture_intake_client_factory,
+    get_venture_memo_generator_factory,
+)
+from backend.APIs.venture_schemas import VentureAnalysisResponse
+from backend.Database import UserAccount, VentureConversations
+from backend.VentureAdvisor import VentureDevilAdvocateMemoGenerator, VentureIntakeLLMClient
 
 
 DOCUMENTS = "projects/test-project/databases/(default)/documents"
@@ -341,3 +349,245 @@ class VentureHistoryAPITests(unittest.IsolatedAsyncioTestCase):
         ):
             self.assertIn("HTTPBearer", paths[path][method]["security"][0])
         self.assertNotIn("security", paths["/api/market/other/benchmarks"]["get"])
+
+    def _install_offline_venture_overrides(self):
+        class _OfflineIntakeClient(VentureIntakeLLMClient):
+            def __init__(self):
+                super().__init__(openai_api_key="", deepseek_api_key="")
+
+            async def call_llm_structured_intake(self, idea_text, capital_vnd, weekly_hours):
+                return (
+                    {
+                        "predicted_label": "MICRO_OFFLINE_FNB",
+                        "confidence": 0.94,
+                        "scam_probability": 0.03,
+                        "scam_scheme_type": "NONE",
+                        "sub_category_id": "takeaway_coffee_tea_cart",
+                        "is_partnership_or_rental": True,
+                        "counterparty_name": None,
+                        "extracted_financial_slots": {"monthly_fixed_rent_vnd": 1000000},
+                        "forensic_analysis": {
+                            "evidence_quotes": [],
+                            "trap_mechanism_explanation": None,
+                            "hidden_cost_warnings": ["Chi phí thuê chỗ và điện nước"],
+                            "custom_field_checks": ["Đếm lượt người đi qua cổng trường 3 buổi sáng"],
+                        },
+                    },
+                    "llm_primary_gpt",
+                )
+
+        self.app.dependency_overrides[get_optional_web_search] = lambda: None
+        self.app.dependency_overrides[get_venture_intake_client_factory] = lambda: (
+            lambda _: _OfflineIntakeClient()
+        )
+        self.app.dependency_overrides[get_venture_memo_generator_factory] = lambda: (
+            lambda _: VentureDevilAdvocateMemoGenerator(openai_api_key="", deepseek_api_key="")
+        )
+
+    async def test_analyze_schedules_background_persistence_and_roundtrips_saved_analysis(self):
+        self._install_offline_venture_overrides()
+        self.responses = [
+            LOOKUP,
+            (200, {"name": f"{DOCUMENTS}/UserAccount/user-123"}),  # IAM GET user doc
+            (200, {}),  # IAM POST VentureConversations
+            (200, {}),  # IAM POST Messages (user)
+            (200, {}),  # IAM POST Analyses
+            (200, {}),  # IAM POST Messages (assistant)
+            (200, {}),  # IAM PATCH VentureConversations metadata
+        ]
+        with patch(
+            "backend.Database.venture_conversations.VentureConversations._iam_headers",
+            new=AsyncMock(return_value={"Authorization": "Bearer iam-token"}),
+        ):
+            response = await self.client.post(
+                "/api/market/other/analyze",
+                headers=HEADERS,
+                json={
+                    "idea_text": "Mở xe cà phê mang đi cổng trường với vốn 10 triệu",
+                    "capital_vnd": 10_000_000,
+                    "weekly_hours": 15,
+                    "personal_cashflow": CASHFLOW,
+                    "use_saved_cashflow": False,
+                    "include_web_signals": False,
+                    "seed": 17,
+                },
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        conv_id = response.headers.get("x-venture-conversation-id")
+        analysis_id = response.headers.get("x-venture-analysis-id")
+        self.assertTrue(conv_id)
+        self.assertTrue(analysis_id)
+        self.assertEqual(response.headers.get("cache-control"), "no-store")
+
+        # Verify Firestore IAM write sequence & saved analysis schema round-trip
+        paths = [req.url.path for req in self.requests]
+        self.assertTrue(any(p.endswith("/UserAccount/user-123/VentureConversations") for p in paths))
+        analysis_reqs = [
+            req for req in self.requests
+            if req.method == "POST" and req.url.path.endswith(f"/VentureConversations/{conv_id}/Analyses")
+        ]
+        self.assertEqual(len(analysis_reqs), 1)
+        stored_doc = {
+            "name": f"{DOCUMENTS}/UserAccount/user-123/VentureConversations/{conv_id}/Analyses/{analysis_id}",
+            **json.loads(analysis_reqs[0].content),
+        }
+        decoded = VentureConversations._decode_document(stored_doc)
+        validated = VentureAnalysisResponse.model_validate(decoded)
+        self.assertEqual(validated.id, analysis_id)
+        self.assertEqual(validated.status, "completed")
+        self.assertEqual(validated.cashflow_source, "request")
+        self.assertEqual(validated.cashflow_snapshot.model_dump(), CASHFLOW)
+        self.assertEqual(validated.memo_status, "not_requested")
+        self.assertEqual(validated.result.verdict, response.json()["verdict"])
+
+        # Conversation metadata PATCH must occur last with both pointers set
+        patch_req = self.requests[-1]
+        self.assertEqual(patch_req.method, "PATCH")
+        self.assertTrue(patch_req.url.path.endswith(f"/VentureConversations/{conv_id}"))
+        patch_fields = json.loads(patch_req.content)["fields"]
+        self.assertEqual(patch_fields["latest_analysis_id"], {"stringValue": analysis_id})
+        self.assertEqual(patch_fields["active_analysis_id"], {"stringValue": analysis_id})
+
+    async def test_analyze_appends_to_existing_conversation_and_preserves_parent_analysis_id(self):
+        self._install_offline_venture_overrides()
+        self.responses = [
+            LOOKUP,
+            (200, firestore_document(CONVERSATION_PATH, CONVERSATION)),  # IAM GET existing conversation
+            (200, {}),  # IAM POST Messages (user)
+            (200, {}),  # IAM POST Analyses
+            (200, {}),  # IAM POST Messages (assistant)
+            (200, {}),  # IAM PATCH VentureConversations
+        ]
+        with patch(
+            "backend.Database.venture_conversations.VentureConversations._iam_headers",
+            new=AsyncMock(return_value={"Authorization": "Bearer iam-token"}),
+        ):
+            response = await self.client.post(
+                "/api/market/other/analyze",
+                headers=HEADERS,
+                json={
+                    "idea_text": "Thử tăng giá bán cà phê lên 22k với vốn 10 triệu",
+                    "capital_vnd": 10_000_000,
+                    "weekly_hours": 15,
+                    "use_saved_cashflow": False,
+                    "include_web_signals": False,
+                    "conversation_id": "conversation-1",
+                    "parent_analysis_id": "analysis-previous",
+                },
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.headers.get("x-venture-conversation-id"), "conversation-1")
+        analysis_id = response.headers.get("x-venture-analysis-id")
+        self.assertTrue(analysis_id)
+        # Must NOT POST a new conversation document
+        self.assertFalse(
+            any(
+                req.method == "POST" and req.url.path.endswith("/VentureConversations")
+                for req in self.requests
+            )
+        )
+        analysis_req = next(
+            req for req in self.requests
+            if req.method == "POST" and req.url.path.endswith("/VentureConversations/conversation-1/Analyses")
+        )
+        fields = json.loads(analysis_req.content)["fields"]
+        self.assertEqual(fields["parent_analysis_id"], {"stringValue": "analysis-previous"})
+
+    async def test_analyze_without_bearer_skips_persistence_and_rejects_invalid_conversation_id(self):
+        self._install_offline_venture_overrides()
+        bad = await self.client.post(
+            "/api/market/other/analyze",
+            headers=HEADERS,
+            json={
+                "idea_text": "Mở xe cà phê mang đi cổng trường với vốn 10 triệu",
+                "capital_vnd": 10_000_000,
+                "conversation_id": "bad.id",
+            },
+        )
+        self.assertEqual(bad.status_code, 422)
+
+        anon = await self.client.post(
+            "/api/market/other/analyze",
+            json={
+                "idea_text": "Mở xe cà phê mang đi cổng trường với vốn 10 triệu",
+                "capital_vnd": 10_000_000,
+                "include_web_signals": False,
+            },
+        )
+        self.assertEqual(anon.status_code, 200)
+        self.assertIsNone(anon.headers.get("x-venture-conversation-id"))
+        self.assertIsNone(anon.headers.get("x-venture-analysis-id"))
+        self.assertEqual(self.requests, [])
+
+    async def test_memo_persists_ai_memo_and_memo_result_message_to_saved_analysis(self):
+        clear_venture_memo_cache()
+        self._install_offline_venture_overrides()
+        saved_analysis_doc = firestore_document(f"{CONVERSATION_PATH}/Analyses/analysis-1", ANALYSIS)
+        self.responses = [
+            LOOKUP,
+            (200, saved_analysis_doc),  # IAM GET existing analysis
+            (200, {}),  # IAM PATCH Analyses/analysis-1
+            (200, {}),  # IAM POST Messages (memo_result)
+            (200, {}),  # IAM PATCH VentureConversations/conversation-1
+        ]
+        with patch(
+            "backend.Database.venture_conversations.VentureConversations._iam_headers",
+            new=AsyncMock(return_value={"Authorization": "Bearer iam-token"}),
+        ):
+            response = await self.client.post(
+                "/api/market/other/memo",
+                headers=HEADERS,
+                json={
+                    "analysis_result": REPORT,
+                    "conversation_id": "conversation-1",
+                    "analysis_id": "analysis-1",
+                },
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.headers.get("x-venture-conversation-id"), "conversation-1")
+        self.assertEqual(response.headers.get("x-venture-analysis-id"), "analysis-1")
+        memo_body = response.json()["ai_memo"]
+        self.assertEqual(memo_body["memo_source"], "deterministic_fallback")
+
+        patch_analysis_req = next(
+            req for req in self.requests
+            if req.method == "PATCH" and req.url.path.endswith("/Analyses/analysis-1")
+        )
+        patched_fields = json.loads(patch_analysis_req.content)["fields"]
+        self.assertEqual(patched_fields["memo_status"], {"stringValue": "completed"})
+        self.assertIn("timestampValue", patched_fields["memo_generated_at"])
+        decoded_result = VentureConversations._decode_value(patched_fields["result"])
+        self.assertEqual(decoded_result["ai_memo"], memo_body)
+
+        memo_msg_req = next(
+            req for req in self.requests
+            if req.method == "POST" and req.url.path.endswith("/Messages")
+        )
+        msg_fields = json.loads(memo_msg_req.content)["fields"]
+        self.assertEqual(msg_fields["type"], {"stringValue": "memo_result"})
+        self.assertEqual(msg_fields["analysis_ids"], {"arrayValue": {"values": [{"stringValue": "analysis-1"}]}})
+
+    async def test_analyze_still_returns_report_when_background_firebase_write_fails(self):
+        from backend.Database import FirebaseError
+
+        self._install_offline_venture_overrides()
+        self.responses = [LOOKUP]
+        with patch(
+            "backend.Database.venture_conversations.VentureConversations._iam_headers",
+            new=AsyncMock(side_effect=FirebaseError("ADC unavailable")),
+        ):
+            response = await self.client.post(
+                "/api/market/other/analyze",
+                headers=HEADERS,
+                json={
+                    "idea_text": "Mở xe cà phê mang đi cổng trường với vốn 10 triệu",
+                    "capital_vnd": 10_000_000,
+                    "weekly_hours": 15,
+                    "use_saved_cashflow": False,
+                    "include_web_signals": False,
+                },
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn("verdict", response.json())
+        self.assertTrue(response.headers.get("x-venture-conversation-id"))
+        self.assertTrue(response.headers.get("x-venture-analysis-id"))

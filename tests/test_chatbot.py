@@ -18,10 +18,13 @@ from backend.Database import ChatbotConversations, UserAccount
 from backend.chatbot import (
     ChatbotService,
     MAX_HISTORY_MESSAGES,
+    MODULE_CATALOG,
+    MODULE_QA_PROMPT_FILES,
     build_history_messages,
     detect_module_intent,
     format_report_for_prompt,
     load_prompt_text,
+    load_report_qa_system_prompt,
     normalize_report_context,
     trim_history_records,
 )
@@ -491,6 +494,100 @@ class ChatbotApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("35.000.000 ₫", prompt_text)
         self.assertIn("180.000.000 ₫", prompt_text)
         self.assertNotIn("gold_news", prompt_text)
+
+    def test_load_report_qa_system_prompt_composes_base_and_module_playbooks(self):
+        expected_markers = {
+            "real-estate": "5 nhóm pháp lý cốt lõi",
+            "fraud": "KIỂM TRA HỢP ĐỒNG",
+            "venture": "SCAM_BLOCK",
+            "stock": "lô chẵn 100 cổ phiếu",
+            "gold": "chênh lệch mua–bán",
+            "cashflow": "6 chỉ số cốt lõi",
+        }
+        self.assertEqual(set(MODULE_QA_PROMPT_FILES.keys()), set(expected_markers.keys()))
+
+        base_only = load_report_qa_system_prompt("generic")
+        self.assertIn("STRICT GROUNDING", base_only)
+
+        for module_id, marker in expected_markers.items():
+            composed = load_report_qa_system_prompt(module_id)
+            self.assertIn("STRICT GROUNDING", composed)
+            self.assertIn(marker, composed)
+            self.assertGreater(len(composed), len(base_only))
+
+    async def test_report_qa_injects_module_playbook_into_single_system_message(self):
+        fake = FakeChatModel(
+            reply_text="### Đánh giá vàng\n- Spread hiện ở mức **2.85%**.",
+            captured_messages=[],
+        )
+        service = ChatbotService(llm=fake)
+        ctx = normalize_report_context(
+            module="gold",
+            title="Vàng miếng SJC",
+            report={
+                "product_name": "Vàng miếng SJC",
+                "suitability_status": "CAUTION",
+                "order_reality": {"spread_pct": 2.85, "breakeven_gain_pct": 2.93},
+            },
+        )
+        reply = await service.answer_about_report(
+            "Chênh lệch mua bán là bao nhiêu?",
+            report_context=ctx,
+        )
+        self.assertEqual(reply.intent, "report_qa")
+        self.assertEqual(len(fake.captured_messages), 1)
+        system_msgs = [
+            m for m in fake.captured_messages[0] if getattr(m, "type", "") == "system"
+        ]
+        self.assertEqual(len(system_msgs), 1)
+        sys_content = str(system_msgs[0].content)
+        self.assertIn("STRICT GROUNDING", sys_content)
+        self.assertIn("chênh lệch mua–bán", sys_content)
+        self.assertIn("2.85", sys_content)
+
+    async def test_chat_context_module_scopes_general_assistant_and_updates_market_routes(self):
+        self.assertEqual(MODULE_CATALOG["stock"].route, "/stock")
+        self.assertTrue(MODULE_CATALOG["stock"].available_in_ui)
+        self.assertEqual(MODULE_CATALOG["gold"].route, "/gold")
+        self.assertTrue(MODULE_CATALOG["gold"].available_in_ui)
+
+        fake = FakeChatModel(
+            reply_text="### 5 nhóm pháp lý BĐS\n- Chủ sở hữu, thế chấp, tranh chấp, quy hoạch, chuyển nhượng.",
+            captured_messages=[],
+        )
+        app = self._build_app(fake_llm=fake)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.post(
+                "/api/chatbot/chat",
+                json={
+                    "message": "5 nhóm pháp lý sổ đỏ gồm những gì?",
+                    "mode": "auto",
+                    "context_module": "real-estate",
+                    "history": [],
+                    "persist_to_firebase": False,
+                },
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["intent"], "general")
+        self.assertTrue(data["used_llm"])
+        self.assertEqual(len(fake.captured_messages), 1)
+        sys_content = str(fake.captured_messages[0][0].content)
+        self.assertIn("Thẩm định Bất động sản", sys_content)
+
+    def test_context_formatter_prioritizes_verdict_and_checklist_before_truncation(self):
+        big_report = {
+            "appendix_notes": "X" * 20_000,
+            "verdict": "HIGH_RISK_AVOID",
+            "verification_checklist": ["Kiểm tra lại giấy phép kinh doanh"],
+        }
+        ctx = normalize_report_context(module="venture", report=big_report)
+        self.assertEqual(ctx.verdict_label, "Rủi ro cao — không nên triển khai")
+        prompt_text = format_report_for_prompt(ctx)
+        self.assertIn("HIGH_RISK_AVOID", prompt_text)
+        self.assertIn("Kiểm tra lại giấy phép kinh doanh", prompt_text)
 
 
 if __name__ == "__main__":

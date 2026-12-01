@@ -875,3 +875,583 @@
 .workspace-theme .va-memo-details { border-top: 1px solid var(--ws-line); padding-top: 16px; }
 .workspace-theme .va-memo-details summary { cursor: pointer; color: var(--ws-accent); padding-block: 8px; }
 .workspace-theme .va-memo-details li { margin-block: 12px; line-height: 1.75; }
+
+/* ---------- Guided Step-by-Step Venture Wizard (Progress Bar + Mascot) ---------- */
+.workspace-theme .va-page .va-wizard {
+  max-width: 840px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.workspace-theme .va-page .va-wizard-card {
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-line);
+  border-top: 3px solid var(--ws-accent);
+  border-radius: var(--ws-radius-dialog);
+  padding: clamp(20px, 3vw, 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.workspace-theme .va-wizard-progress-head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.workspace-theme .va-wizard-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.workspace-theme .va-wizard-step-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-accent-soft);
+  border: 1px solid var(--ws-accent-border);
+  color: var(--ws-accent);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.workspace-theme .va-wizard-progress-pct {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ws-accent);
+}
+
+.workspace-theme .va-wizard-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-surface-muted);
+  overflow: hidden;
+}
+
+.workspace-theme .va-wizard-progress-fill {
+  height: 100%;
+  border-radius: var(--ws-radius-pill);
+  background: linear-gradient(90deg, var(--ws-accent) 0%, #1F8A82 100%);
+  transition: width 280ms var(--ws-ease);
+}
+
+.workspace-theme .va-wizard-milestones {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.workspace-theme .va-wizard-milestone-item {
+  min-width: 0;
+}
+
+.workspace-theme .va-wizard-milestone-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ws-radius-control);
+  background: transparent;
+  color: var(--ws-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--ws-dur-fast) var(--ws-ease),
+    border-color var(--ws-dur-fast) var(--ws-ease),
+    color var(--ws-dur-fast) var(--ws-ease);
+}
+
+.workspace-theme .va-wizard-milestone-btn:hover:not(:disabled) {
+  background: var(--ws-surface-subtle);
+  color: var(--ws-ink);
+}
+
+.workspace-theme .va-wizard-milestone-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.workspace-theme .va-wizard-milestone-btn.is-current {
+  background: var(--ws-accent-soft);
+  border-color: var(--ws-accent-border);
+  color: var(--ws-accent);
+  font-weight: 600;
+}
+
+.workspace-theme .va-wizard-milestone-btn.is-done {
+  color: var(--ws-ink-secondary);
+}
+
+.workspace-theme .va-wizard-milestone-dot {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--ws-line-strong);
+  background: var(--ws-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.workspace-theme .va-wizard-milestone-btn.is-current .va-wizard-milestone-dot {
+  background: var(--ws-accent);
+  border-color: var(--ws-accent);
+  color: #ffffff;
+}
+
+.workspace-theme .va-wizard-milestone-btn.is-done .va-wizard-milestone-dot {
+  background: var(--ws-accent-soft);
+  border-color: var(--ws-accent-border);
+  color: var(--ws-accent);
+}
+
+.workspace-theme .va-wizard-milestone-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mascot Stage */
+.workspace-theme .va-wizard-mascot-stage {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.workspace-theme .va-wizard-mascot-avatar-wrap {
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+  border-radius: 18px;
+  background: var(--ws-accent-soft);
+  border: 1px solid var(--ws-accent-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+
+.workspace-theme .va-wizard-mascot-avatar {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 8px rgba(23, 107, 101, 0.16));
+  animation: ws-mascot-float 2.6s ease-in-out infinite;
+}
+
+.workspace-theme .va-wizard-mascot-bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: var(--ws-surface-subtle);
+  border: 1px solid var(--ws-line);
+  border-radius: 12px;
+  padding: 13px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition:
+    background-color var(--ws-dur-fast) var(--ws-ease),
+    border-color var(--ws-dur-fast) var(--ws-ease);
+}
+
+.workspace-theme .va-wizard-mascot-bubble::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 26px;
+  width: 10px;
+  height: 10px;
+  background: var(--ws-surface-subtle);
+  border-left: 1px solid var(--ws-line);
+  border-bottom: 1px solid var(--ws-line);
+  transform: rotate(45deg);
+}
+
+.workspace-theme .va-wizard-mascot-bubble.is-alert {
+  background: var(--ws-warning-bg);
+  border-color: var(--ws-warning-border);
+}
+
+.workspace-theme .va-wizard-mascot-bubble.is-alert::before {
+  background: var(--ws-warning-bg);
+  border-color: var(--ws-warning-border);
+}
+
+.workspace-theme .va-wizard-mascot-speaker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.workspace-theme .va-wizard-mascot-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ws-accent);
+  animation: ws-mascot-pulse 1.6s ease-in-out infinite;
+}
+
+.workspace-theme .va-wizard-mascot-bubble.is-alert .va-wizard-mascot-dot {
+  background: var(--ws-warning);
+}
+
+.workspace-theme .va-wizard-mascot-speech {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ws-ink-secondary);
+  animation: ws-speech-in 200ms var(--ws-ease);
+}
+
+/* Active Step Content */
+.workspace-theme .va-wizard-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 4px;
+  animation: vaWizardStepIn 200ms var(--ws-ease);
+}
+
+@keyframes vaWizardStepIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.workspace-theme .va-wizard-step-heading h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.35;
+  font-weight: 650;
+  color: var(--ws-ink);
+}
+
+.workspace-theme .va-wizard-step-heading p {
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  color: var(--ws-muted);
+}
+
+.workspace-theme .va-wizard-step-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.workspace-theme .va-wizard-quick-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.workspace-theme .va-page .va-wizard-textarea {
+  min-height: 150px;
+}
+
+.workspace-theme .va-wizard-field-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.workspace-theme .va-wizard-capital-wrap .va-wizard-big-input {
+  min-height: 54px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.workspace-theme .va-wizard-metric-focus {
+  padding: 16px 20px;
+  border-radius: var(--ws-radius-control);
+  background: var(--ws-surface-subtle);
+  border: 1px solid var(--ws-line);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.workspace-theme .va-wizard-metric-focus strong {
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--ws-accent);
+}
+
+.workspace-theme .va-wizard-metric-focus strong.is-warn {
+  color: var(--ws-warning);
+}
+
+.workspace-theme .va-wizard-metric-focus span {
+  font-size: 14px;
+  color: var(--ws-ink-secondary);
+}
+
+.workspace-theme .va-wizard-metric-focus span.is-warn {
+  color: var(--ws-warning);
+  font-weight: 600;
+}
+
+.workspace-theme .va-wizard-range {
+  width: 100%;
+  accent-color: var(--ws-accent);
+  cursor: pointer;
+  margin: 4px 0;
+}
+
+.workspace-theme .va-wizard-range-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--ws-muted);
+}
+
+.workspace-theme .va-wizard-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.workspace-theme .va-wizard-preset-chip {
+  min-height: 38px;
+  padding: 7px 14px;
+  border: 1px solid var(--ws-line-strong);
+  border-radius: var(--ws-radius-control);
+  background: var(--ws-surface);
+  color: var(--ws-ink-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition:
+    border-color var(--ws-dur-fast) var(--ws-ease),
+    background-color var(--ws-dur-fast) var(--ws-ease),
+    color var(--ws-dur-fast) var(--ws-ease);
+}
+
+.workspace-theme .va-wizard-preset-chip strong {
+  font-weight: 700;
+  color: inherit;
+}
+
+.workspace-theme .va-wizard-preset-chip span {
+  font-size: 13px;
+  color: var(--ws-muted);
+}
+
+.workspace-theme .va-wizard-preset-chip:hover:not(:disabled) {
+  border-color: var(--ws-accent);
+  background: var(--ws-surface-subtle);
+  color: var(--ws-ink);
+}
+
+.workspace-theme .va-wizard-preset-chip.is-active {
+  border-color: var(--ws-accent);
+  background: var(--ws-accent-soft);
+  color: var(--ws-accent);
+  font-weight: 600;
+}
+
+.workspace-theme .va-wizard-preset-chip.is-active span {
+  color: var(--ws-accent);
+}
+
+.workspace-theme .va-wizard-disclosure {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ws-line);
+}
+
+/* Step 5 Review Summary */
+.workspace-theme .va-wizard-review-panel:focus {
+  outline: none;
+}
+
+.workspace-theme .va-wizard-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.workspace-theme .va-wizard-summary-item {
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-control);
+  background: var(--ws-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  transition:
+    border-color var(--ws-dur-fast) var(--ws-ease),
+    background-color var(--ws-dur-fast) var(--ws-ease);
+}
+
+.workspace-theme .va-wizard-summary-item:hover:not(:disabled) {
+  border-color: var(--ws-accent);
+  background: var(--ws-accent-soft);
+}
+
+.workspace-theme .va-wizard-summary-item.is-wide {
+  grid-column: 1 / -1;
+}
+
+.workspace-theme .va-wizard-summary-item span {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ws-muted);
+}
+
+.workspace-theme .va-wizard-summary-item strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ws-ink);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.workspace-theme .va-page .va-wizard-options {
+  margin-top: 4px;
+  gap: 16px;
+}
+
+/* Wizard Footer & Keyboard Hint */
+.workspace-theme .va-wizard-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-top: 18px;
+  border-top: 1px solid var(--ws-line);
+}
+
+.workspace-theme .va-wizard-footer-left,
+.workspace-theme .va-wizard-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.workspace-theme .va-wizard-enter-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ws-muted);
+}
+
+.workspace-theme .va-wizard-enter-tip kbd {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--ws-line-strong);
+  background: var(--ws-surface-subtle);
+  color: var(--ws-ink-secondary);
+}
+
+.workspace-theme .va-wizard-btn-kbd {
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: inherit;
+  line-height: 1.2;
+}
+
+@media (max-width: 720px) {
+  .workspace-theme .va-wizard-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .workspace-theme .va-wizard-milestone-label {
+    display: none;
+  }
+
+  .workspace-theme .va-wizard-mascot-stage {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .workspace-theme .va-wizard-mascot-avatar-wrap {
+    width: 60px;
+    height: 60px;
+    border-radius: 14px;
+  }
+
+  .workspace-theme .va-wizard-mascot-avatar {
+    width: 48px;
+    height: 48px;
+  }
+
+  .workspace-theme .va-wizard-mascot-bubble::before {
+    top: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .workspace-theme .va-wizard-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .workspace-theme .va-wizard-footer-left,
+  .workspace-theme .va-wizard-footer-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .workspace-theme .va-wizard-footer-right .ws-btn-primary {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .workspace-theme .va-wizard-btn-kbd {
+    display: none;
+  }
+}

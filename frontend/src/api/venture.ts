@@ -40,6 +40,15 @@ export interface VentureAnalyzePayload {
   n_simulations?: number;
   seed?: number | null;
   reasoning_effort?: "minimal" | "low" | "medium" | "high" | null;
+  conversation_id?: string | null;
+  conversation_title?: string | null;
+  parent_analysis_id?: string | null;
+}
+
+export interface VentureAnalyzeCallResult {
+  report: VentureReport;
+  conversationId: string | null;
+  analysisId: string | null;
 }
 
 export interface VentureBenchmarkItem {
@@ -402,9 +411,12 @@ export async function analyzeVentureIdea(
   payload: VentureAnalyzePayload,
   options?: {
     idToken?: string | null;
+    conversationId?: string | null;
+    conversationTitle?: string | null;
+    parentAnalysisId?: string | null;
     signal?: AbortSignal;
   }
-): Promise<VentureReport> {
+): Promise<VentureAnalyzeCallResult> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
@@ -412,12 +424,23 @@ export async function analyzeVentureIdea(
     headers.Authorization = `Bearer ${options.idToken.trim()}`;
   }
 
+  const requestBody: VentureAnalyzePayload = { ...payload };
+  if (options?.conversationId) {
+    requestBody.conversation_id = options.conversationId;
+  }
+  if (options?.conversationTitle?.trim()) {
+    requestBody.conversation_title = options.conversationTitle.trim().slice(0, 200);
+  }
+  if (options?.parentAnalysisId) {
+    requestBody.parent_analysis_id = options.parentAnalysisId;
+  }
+
   let response: Response;
   try {
     response = await fetch("/api/market/other/analyze", {
       method: "POST",
       headers,
-      body: JSON.stringify(payload),
+      body: JSON.stringify(requestBody),
       signal: options?.signal,
     });
   } catch (err) {
@@ -449,7 +472,11 @@ export async function analyzeVentureIdea(
     );
   }
 
-  return data as VentureReport;
+  return {
+    report: data as VentureReport,
+    conversationId: response.headers.get("X-Venture-Conversation-Id"),
+    analysisId: response.headers.get("X-Venture-Analysis-Id"),
+  };
 }
 
 /**
@@ -461,6 +488,8 @@ export async function generateVentureMemo(
   options?: {
     reasoningEffort?: "minimal" | "low" | "medium" | "high" | null;
     idToken?: string | null;
+    conversationId?: string | null;
+    analysisId?: string | null;
     signal?: AbortSignal;
   }
 ): Promise<VentureMemoResponse> {
@@ -471,15 +500,23 @@ export async function generateVentureMemo(
     headers.Authorization = `Bearer ${options.idToken.trim()}`;
   }
 
+  const requestBody: Record<string, unknown> = {
+    analysis_result: analysisResult,
+    reasoning_effort: options?.reasoningEffort ?? "low",
+  };
+  if (options?.conversationId) {
+    requestBody.conversation_id = options.conversationId;
+  }
+  if (options?.analysisId) {
+    requestBody.analysis_id = options.analysisId;
+  }
+
   let response: Response;
   try {
     response = await fetch("/api/market/other/memo", {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        analysis_result: analysisResult,
-        reasoning_effort: options?.reasoningEffort ?? "low",
-      }),
+      body: JSON.stringify(requestBody),
       signal: options?.signal,
     });
   } catch (err) {
