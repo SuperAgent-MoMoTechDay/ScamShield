@@ -36,6 +36,8 @@ def create_app() -> FastAPI:
             "X-Real-Estate-Analysis-Id",
             "X-Fraud-Conversation-Id",
             "X-Fraud-Analysis-Id",
+            "X-Venture-Conversation-Id",
+            "X-Venture-Analysis-Id",
             "X-Chatbot-Conversation-Id",
         ],
     )

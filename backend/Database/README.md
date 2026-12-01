@@ -295,10 +295,12 @@ Rules chỉ cho chủ sở hữu tạo hội thoại với metadata ban đầu v
 client không được sửa metadata hoặc ghi/sửa/xóa Messages và Analyses.
 Bước ghi kết quả sau này cần backend dùng IAM và kiểm tra UID đã xác thực.
 
-**Phạm vi hiện tại:** bốn API tạo/đọc lịch sử; `/analyze` và `/memo` giữ nguyên
-contract, chưa tự ghi vào VentureConversations. Hội thoại mới có danh sách
-tin nhắn rỗng cho đến khi nối bước ghi. Chưa có API gửi tin nhắn chat,
-cập nhật/xóa hội thoại hoặc publish rules.
+**Phạm vi hiện tại:** bốn API tạo/đọc lịch sử đã được nối với bước ghi nền không chặn
+(non-blocking `BackgroundTasks` qua Google IAM sau khi xác thực Firebase ID token) từ
+`POST /api/market/other/analyze` (trả header `X-Venture-Conversation-Id`,
+`X-Venture-Analysis-Id`) và `POST /api/market/other/memo` (cập nhật `result.ai_memo`,
+`memo_status`, `memo_generated_at` và thêm tin nhắn `memo_result` khi có `conversation_id`,
+`analysis_id`). Chưa có API cập nhật/xóa hội thoại hoặc publish rules tự động.
 
 Kiểm thử mô phỏng Firebase/LLM, không gọi dịch vụ thật:
 

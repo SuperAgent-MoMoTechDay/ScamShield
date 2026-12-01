@@ -15,7 +15,7 @@ import {
   SignIn,
   WarningCircle,
 } from "@phosphor-icons/react";
-import type { AuthSession } from "../api/auth";
+import { AuthApiError, type AuthSession } from "../api/auth";
 import { executeWithTokenRefresh } from "../api/cashflow";
 import {
   buildChatbotReportUrl,
@@ -212,6 +212,24 @@ function mergeById<T extends { id: string }>(prev: T[], incoming: T[]): T[] {
   return merged;
 }
 
+function waitWithAbort(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 function loadDraft(): {
   ideaText: string;
   capitalInput: string;
@@ -266,15 +284,19 @@ export function VentureAdvisorPage({
   const historyListAbortRef = useRef<AbortController | null>(null);
   const conversationAbortRef = useRef<AbortController | null>(null);
   const analysisAbortRef = useRef<AbortController | null>(null);
+  const syncAbortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
   const sessionRef = useRef<AuthSession | null>(session);
   const activeConversationIdRef = useRef<string | null>(null);
+  const activeAnalysisIdRef = useRef<string | null>(null);
   const lastHandledRouteKeyRef = useRef<string | null>(null);
   const localReportsRef = useRef<Map<string, VentureReport>>(new Map());
   const analysisCacheRef = useRef<Map<string, VentureAnalysis>>(new Map());
   const pendingSyncRef = useRef<{
     report: VentureReport;
     title: string;
+    conversationId?: string;
+    analysisId?: string;
   } | null>(null);
 
   // Core Form Inputs
@@ -378,6 +400,10 @@ export function VentureAdvisorPage({
   }, [activeConversationId]);
 
   useEffect(() => {
+    activeAnalysisIdRef.current = activeAnalysisId;
+  }, [activeAnalysisId]);
+
+  useEffect(() => {
     if (report) {
       setIntakeExpanded(false);
     }
@@ -393,6 +419,7 @@ export function VentureAdvisorPage({
       historyListAbortRef.current?.abort();
       conversationAbortRef.current?.abort();
       analysisAbortRef.current?.abort();
+      syncAbortRef.current?.abort();
       document.title =
         "ScamShield - Nền tảng Financial Intelligence, Chống Lừa Đảo & Hỗ Trợ Quyết Định Tài Chính Cá Nhân";
     };
@@ -545,6 +572,7 @@ export function VentureAdvisorPage({
     historyListAbortRef.current?.abort();
     conversationAbortRef.current?.abort();
     analysisAbortRef.current?.abort();
+    syncAbortRef.current?.abort();
     localReportsRef.current.clear();
     analysisCacheRef.current.clear();
     pendingSyncRef.current = null;
@@ -992,7 +1020,10 @@ export function VentureAdvisorPage({
   const handleDetachConversation = () => {
     conversationAbortRef.current?.abort();
     analysisAbortRef.current?.abort();
+    syncAbortRef.current?.abort();
     activeConversationIdRef.current = null;
+    activeAnalysisIdRef.current = null;
+    pendingSyncRef.current = null;
     lastHandledRouteKeyRef.current = `${sessionUid ?? ""}::`;
     setActiveConversationId(null);
     setMessages([]);
@@ -1005,6 +1036,161 @@ export function VentureAdvisorPage({
     setIntakeExpanded(true);
     onSyncRouteCase?.(null, null, false);
   };
+
+  const reconcileBackendPersistence = useCallback(
+    async (
+      activeSession: AuthSession,
+      conversationId: string,
+      analysisId: string,
+      analyzedReport: VentureReport,
+      derivedTitle: string
+    ) => {
+      syncAbortRef.current?.abort();
+      const controller = new AbortController();
+      syncAbortRef.current = controller;
+
+      localReportsRef.current.set(conversationId, analyzedReport);
+      pendingSyncRef.current = {
+        report: analyzedReport,
+        title: derivedTitle,
+        conversationId,
+        analysisId,
+      };
+      activeConversationIdRef.current = conversationId;
+      activeAnalysisIdRef.current = analysisId;
+      setActiveConversationId(conversationId);
+      setActiveAnalysisId(analysisId);
+
+      const nowIso = new Date().toISOString();
+      setConversations((prev) => {
+        const existing = prev.find((item) => item.id === conversationId);
+        if (existing) {
+          const updated: VentureConversation = {
+            ...existing,
+            updated_at: nowIso,
+            latest_analysis_id: analysisId,
+            active_analysis_id: analysisId,
+          };
+          return [updated, ...prev.filter((item) => item.id !== conversationId)];
+        }
+        const optimistic: VentureConversation = {
+          id: conversationId,
+          title: derivedTitle,
+          created_at: nowIso,
+          updated_at: nowIso,
+          last_message_preview: "",
+          latest_analysis_id: analysisId,
+          active_analysis_id: analysisId,
+          archived: false,
+          schema_version: 1,
+        };
+        return [optimistic, ...prev];
+      });
+
+      setSyncState({
+        status: "syncing",
+        message: "Đang lưu báo cáo vào lịch sử...",
+      });
+
+      const pollDelaysMs = [500, 1200, 2200];
+      let latestSession = activeSession;
+      let persistedAnalysis: VentureAnalysis | null = null;
+      let lastError: unknown = null;
+
+      for (const delay of pollDelaysMs) {
+        try {
+          await waitWithAbort(delay, controller.signal);
+          const { data, session: nextSession } = await runAuthedHistoryCall(
+            latestSession,
+            (token) =>
+              getVentureAnalysis(token, conversationId, analysisId, {
+                signal: controller.signal,
+              })
+          );
+          latestSession = nextSession;
+          persistedAnalysis = data;
+          break;
+        } catch (err) {
+          if (err instanceof DOMException && err.name === "AbortError") {
+            return;
+          }
+          lastError = err;
+          if (!(err instanceof AuthApiError && err.status === 404)) {
+            break;
+          }
+        }
+      }
+
+      if (!mountedRef.current || controller.signal.aborted) return;
+
+      if (persistedAnalysis) {
+        const cacheKey = `${latestSession.uid}:${conversationId}:${analysisId}`;
+        if (persistedAnalysis.status === "completed") {
+          analysisCacheRef.current.set(cacheKey, persistedAnalysis);
+        }
+        pendingSyncRef.current = null;
+        if (activeConversationIdRef.current === conversationId) {
+          setActiveAnalysis(persistedAnalysis);
+        }
+        onSyncRouteCase?.(conversationId, analysisId, true);
+
+        void (async () => {
+          try {
+            const [convRes, msgRes] = await Promise.allSettled([
+              runAuthedHistoryCall(latestSession, (token) =>
+                listVentureConversations(token, {
+                  limit: 20,
+                  signal: controller.signal,
+                })
+              ),
+              runAuthedHistoryCall(latestSession, (token) =>
+                listVentureMessages(token, conversationId, {
+                  limit: 20,
+                  signal: controller.signal,
+                })
+              ),
+            ]);
+            if (!mountedRef.current || controller.signal.aborted) return;
+            if (convRes.status === "fulfilled") {
+              setConversations(convRes.value.data.items);
+              setConversationsNextPageToken(convRes.value.data.next_page_token);
+            }
+            if (
+              msgRes.status === "fulfilled" &&
+              activeConversationIdRef.current === conversationId
+            ) {
+              setMessages(msgRes.value.data.items);
+              setMessagesNextPageToken(msgRes.value.data.next_page_token);
+              setMessagesError(null);
+            }
+          } catch {
+            // Keep optimistic state silently
+          }
+        })();
+
+        setSyncState({
+          status: "synced",
+          message: "Đã lưu báo cáo vào lịch sử",
+          conversationId,
+        });
+        return;
+      }
+
+      const isNotFound =
+        lastError instanceof AuthApiError && lastError.status === 404;
+      setSyncState({
+        status: "error",
+        message: isNotFound
+          ? "Đã có kết quả. Chưa lưu được vào lịch sử."
+          : describeHistoryError(
+              lastError,
+              "Đã có kết quả. Chưa đồng bộ được vào lịch sử."
+            ),
+        canRetry: true,
+      });
+    },
+    [onSyncRouteCase, runAuthedHistoryCall]
+  );
 
   const syncConversationAfterAnalysis = useCallback(
     async (
@@ -1066,6 +1252,16 @@ export function VentureAdvisorPage({
     const activeSession = sessionRef.current;
     const pending = pendingSyncRef.current;
     if (!activeSession || !pending) return;
+    if (pending.conversationId && pending.analysisId) {
+      void reconcileBackendPersistence(
+        activeSession,
+        pending.conversationId,
+        pending.analysisId,
+        pending.report,
+        pending.title
+      );
+      return;
+    }
     void syncConversationAfterAnalysis(
       activeSession,
       pending.report,
@@ -1074,7 +1270,13 @@ export function VentureAdvisorPage({
   };
 
   const triggerDevilAdvocateMemo = useCallback(
-    async (targetReport: VentureReport) => {
+    async (
+      targetReport: VentureReport,
+      targetIds?: {
+        conversationId?: string | null;
+        analysisId?: string | null;
+      }
+    ) => {
       memoAbortRef.current?.abort();
       const controller = new AbortController();
       memoAbortRef.current = controller;
@@ -1082,21 +1284,54 @@ export function VentureAdvisorPage({
       setMemoBusy(true);
       setMemoError(null);
 
+      const convId = targetIds?.conversationId ?? activeConversationIdRef.current;
+      const aid = targetIds?.analysisId ?? activeAnalysisIdRef.current;
+
       try {
         const res = await generateVentureMemo(targetReport, {
           reasoningEffort: "low",
           idToken: sessionRef.current?.idToken,
+          conversationId: convId,
+          analysisId: aid,
           signal: controller.signal,
         });
         if (!mountedRef.current || controller.signal.aborted) return;
 
+        const updatedReport: VentureReport = {
+          ...targetReport,
+          ai_memo: res.ai_memo,
+        };
         setMemoCached(res.cached);
         setReport((prev) => (prev ? { ...prev, ai_memo: res.ai_memo } : prev));
-        if (activeConversationIdRef.current) {
-          localReportsRef.current.set(activeConversationIdRef.current, {
-            ...targetReport,
-            ai_memo: res.ai_memo,
-          });
+        if (convId) {
+          localReportsRef.current.set(convId, updatedReport);
+        }
+        const uid = sessionRef.current?.uid;
+        if (uid && convId && aid) {
+          const cacheKey = `${uid}:${convId}:${aid}`;
+          const cachedAnalysis = analysisCacheRef.current.get(cacheKey);
+          if (cachedAnalysis) {
+            analysisCacheRef.current.set(cacheKey, {
+              ...cachedAnalysis,
+              memo_status: "completed",
+              memo_generated_at: new Date().toISOString(),
+              result: cachedAnalysis.result
+                ? { ...cachedAnalysis.result, ai_memo: res.ai_memo }
+                : updatedReport,
+            });
+          }
+          setActiveAnalysis((prev) =>
+            prev && prev.id === aid
+              ? {
+                  ...prev,
+                  memo_status: "completed",
+                  memo_generated_at: new Date().toISOString(),
+                  result: prev.result
+                    ? { ...prev.result, ai_memo: res.ai_memo }
+                    : updatedReport,
+                }
+              : prev
+          );
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
@@ -1172,9 +1407,15 @@ export function VentureAdvisorPage({
     };
 
     const submittedSig = currentFormSignature;
+    const submitSession = sessionRef.current;
+    const targetConversationId = activeConversationIdRef.current;
+    const targetParentAnalysisId = targetConversationId
+      ? activeAnalysisIdRef.current
+      : null;
 
     analyzeAbortRef.current?.abort();
     memoAbortRef.current?.abort();
+    syncAbortRef.current?.abort();
     const controller = new AbortController();
     analyzeAbortRef.current = controller;
 
@@ -1185,18 +1426,30 @@ export function VentureAdvisorPage({
     setMemoCached(false);
     setActiveAnalysis(null);
     setActiveAnalysisId(null);
+    activeAnalysisIdRef.current = null;
     setAnalysisError(null);
 
     setSyncState({ status: "idle" });
     setBusy(true);
 
     try {
-      const analyzedReport = await analyzeVentureIdea(payload, {
-        idToken: sessionRef.current?.idToken,
+      const {
+        report: analyzedReport,
+        conversationId: persistedConversationId,
+        analysisId: persistedAnalysisId,
+      } = await analyzeVentureIdea(payload, {
+        idToken: submitSession?.idToken,
+        conversationId: targetConversationId,
+        parentAnalysisId: targetParentAnalysisId,
         signal: controller.signal,
       });
 
       if (!mountedRef.current || controller.signal.aborted) return;
+
+      if (persistedConversationId && persistedAnalysisId) {
+        activeConversationIdRef.current = persistedConversationId;
+        activeAnalysisIdRef.current = persistedAnalysisId;
+      }
 
       setReport(analyzedReport);
       setLastInputSnapshot(payload);
@@ -1218,15 +1471,28 @@ export function VentureAdvisorPage({
             trimmedIdea,
             analyzedReport
           );
-          void syncConversationAfterAnalysis(
-            activeSession,
-            analyzedReport,
-            derivedTitle
-          );
+          if (persistedConversationId && persistedAnalysisId) {
+            void reconcileBackendPersistence(
+              activeSession,
+              persistedConversationId,
+              persistedAnalysisId,
+              analyzedReport,
+              derivedTitle
+            );
+          } else {
+            void syncConversationAfterAnalysis(
+              activeSession,
+              analyzedReport,
+              derivedTitle
+            );
+          }
         }
 
         if (autoMemoAfterResult) {
-          void triggerDevilAdvocateMemo(analyzedReport);
+          void triggerDevilAdvocateMemo(analyzedReport, {
+            conversationId: persistedConversationId,
+            analysisId: persistedAnalysisId,
+          });
         }
       });
     } catch (err) {

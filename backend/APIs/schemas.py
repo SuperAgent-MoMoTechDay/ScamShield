@@ -266,6 +266,9 @@ class VentureAnalyzeRequest(BaseModel):
     n_simulations: StrictInt = Field(default=2000, ge=200, le=10000)
     seed: StrictInt | None = Field(default=None, ge=0, le=2**32 - 1)
     reasoning_effort: ReasoningEffort | None = "low"
+    conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    conversation_title: str | None = Field(default=None, max_length=200)
+    parent_analysis_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
 
     @field_validator("idea_text")
     @classmethod
@@ -289,6 +292,8 @@ class VentureMemoRequest(BaseModel):
     analysis_result: dict | None = None
     analyze_request: VentureAnalyzeRequest | None = None
     reasoning_effort: ReasoningEffort | None = "low"
+    conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    analysis_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
 
     @model_validator(mode="after")
     def validate_memo_source(self) -> "VentureMemoRequest":
