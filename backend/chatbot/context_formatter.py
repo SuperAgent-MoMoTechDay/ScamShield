@@ -40,6 +40,19 @@ _VERDICT_LABELS: dict[str, str] = {
     "GO_WITH_GUARDRAILS": "Khả thi nếu kiểm soát rủi ro",
 }
 
+_STOCK_VERDICT_LABELS: dict[str, str] = {
+    "SUITABLE": "Phù hợp ví tiền",
+    "CAUTION": "Cần cân nhắc kỹ",
+    "NOT_SUITABLE": "Chưa phù hợp lúc này",
+    "BLOCKED": "Không nên mua lúc này",
+}
+
+
+def _fmt_vnd(value: Any) -> str:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return "—"
+    return f"{int(round(value)):,} ₫".replace(",", ".")
+
 
 @dataclass
 class ImportedReportContext:
@@ -87,9 +100,24 @@ def _sanitize_report_for_prompt(report: dict[str, Any]) -> dict[str, Any]:
                 prop["coordinates_vn2000"] = coords[:8] + [f"... ({len(coords) - 8} điểm nữa)"]
 
     # Trim large price/simulation raw arrays if any
-    for noisy_key in ("raw_simulations", "price_series", "ohlcv", "returns_series"):
+    for noisy_key in ("raw_simulations", "price_series", "ohlcv", "returns_series", "chart_series"):
         if noisy_key in cleaned and isinstance(cleaned[noisy_key], list) and len(cleaned[noisy_key]) > 20:
             cleaned[noisy_key] = f"[đã rút gọn {len(cleaned[noisy_key])} điểm dữ liệu]"
+
+    cleaned.pop("pipeline_meta", None)
+    if cleaned.get("ai_memo") is None:
+        cleaned.pop("ai_memo", None)
+    if cleaned.get("stock_news") is None:
+        cleaned.pop("stock_news", None)
+    if cleaned.get("gold_news") is None:
+        cleaned.pop("gold_news", None)
+
+    quant_block = cleaned.get("quant")
+    if isinstance(quant_block, dict):
+        garch = quant_block.get("garch")
+        if isinstance(garch, dict) and isinstance(garch.get("forecasts"), list) and len(garch["forecasts"]) > 10:
+            forecasts = garch["forecasts"]
+            garch["forecasts"] = forecasts[:3] + [f"... ({len(forecasts) - 5} phiên giữa)"] + forecasts[-2:]
 
     return cleaned
 
@@ -113,6 +141,12 @@ def _extract_verdict_and_score(
         raw_score = report.get("risk_score")
         if isinstance(raw_score, (int, float)):
             score = float(raw_score)
+    elif module in ("stock", "gold"):
+        cf_fit = report.get("cashflow_fit") if isinstance(report.get("cashflow_fit"), dict) else {}
+        raw_verdict = report.get("suitability_status") or cf_fit.get("suitability_status") or report.get("verdict")
+        verdict = str(raw_verdict) if raw_verdict is not None else None
+        verdict_label = _STOCK_VERDICT_LABELS.get(verdict, verdict) if verdict else None
+        return verdict, verdict_label, None
     else:
         risk = report.get("risk") if isinstance(report.get("risk"), dict) else {}
         raw_verdict = report.get("verdict") or risk.get("verdict") or report.get("suitability_status")
@@ -158,6 +192,21 @@ def _build_default_title(module: str, report: dict[str, Any]) -> str:
             return f"Tư vấn khởi nghiệp — {sub}"[:160]
         return "Báo cáo Tư vấn khởi nghiệp"
 
+    if module == "stock":
+        symbol = str(report.get("symbol") or "").strip().upper()
+        company = str(report.get("company_name") or "").strip()
+        if symbol and company:
+            return f"Phân tích cổ phiếu {symbol} ({company})"[:160]
+        if symbol:
+            return f"Phân tích cổ phiếu {symbol}"[:160]
+        return "Báo cáo Phân tích Cổ phiếu VN50"
+
+    if module == "gold":
+        product_name = str(report.get("product_name") or "").strip()
+        if product_name:
+            return f"Phân tích vàng — {product_name}"[:160]
+        return "Báo cáo Phân tích định lượng Vàng"
+
     return _MODULE_LABELS.get(module, "Báo cáo ScamShield")
 
 
@@ -183,6 +232,29 @@ def _build_short_summary(
     elif module == "venture":
         rules = report.get("triggered_rules") or []
         parts.append(f"{len(rules)} cảnh báo rủi ro")
+    elif module == "stock":
+        sc = report.get("fundamental_scorecard") if isinstance(report.get("fundamental_scorecard"), dict) else {}
+        qm = report.get("quant_metrics") if isinstance(report.get("quant_metrics"), dict) else {}
+        overall = sc.get("overall_score")
+        stability = qm.get("quant_stability_score")
+        if isinstance(overall, (int, float)):
+            parts.append(f"Cơ bản: {overall:.1f}/100")
+        if isinstance(stability, (int, float)):
+            parts.append(f"Độ êm giá: {stability:.1f}/100")
+        if isinstance(report.get("personal_cashflow"), dict):
+            parts.append("Đã gắn dòng tiền cá nhân")
+    elif module == "gold":
+        order = report.get("order_reality") if isinstance(report.get("order_reality"), dict) else {}
+        quant = report.get("quant") if isinstance(report.get("quant"), dict) else {}
+        summary = quant.get("summary") if isinstance(quant.get("summary"), dict) else {}
+        spread_pct = order.get("spread_pct")
+        if isinstance(spread_pct, (int, float)):
+            parts.append(f"Chênh lệch mua–bán: {spread_pct:.2f}%")
+        prob_loss = summary.get("probability_of_loss_after_spread")
+        if isinstance(prob_loss, (int, float)):
+            parts.append(f"Xác suất lỗ sau chênh lệch: {prob_loss * 100:.1f}%")
+        if isinstance(report.get("personal_cashflow"), dict):
+            parts.append("Đã gắn dòng tiền cá nhân")
 
     return " · ".join(parts) if parts else _MODULE_LABELS.get(module, "Đã nhập ngữ cảnh báo cáo")
 
@@ -211,6 +283,34 @@ def build_starter_questions(module: str, report: dict[str, Any]) -> list[str]:
             "Giải thích kết quả mô phỏng Monte Carlo và điểm hòa vốn của phương án này?",
             "Các rủi ro lớn nhất khiến phương án dễ thua lỗ là gì?",
             "Tôi nên kiểm chứng phương án này với ngân sách thử nhỏ như thế nào?",
+        ]
+    if module == "stock":
+        symbol = str(report.get("symbol") or "mã này").strip().upper()
+        has_cf = isinstance(report.get("personal_cashflow"), dict) or bool(report.get("cashflow_checked"))
+        if has_cf:
+            return [
+                f"Với dòng tiền cá nhân hiện tại của tôi, mức tiền dự định mua {symbol} có an toàn không và nên chia đợt thế nào?",
+                f"Tóm tắt dễ hiểu các điểm mạnh, điểm yếu và rủi ro giá đáng chú ý nhất của {symbol}?",
+                f"Nếu gặp tháng xấu nhất và thu nhập giảm cùng lúc thì quỹ dự phòng của tôi bị ảnh hưởng ra sao?",
+            ]
+        return [
+            f"Tóm tắt dễ hiểu các điểm mạnh, điểm yếu và rủi ro giá đáng chú ý nhất của {symbol}?",
+            f"Giải thích ý nghĩa dự phóng 1 tháng tới và các chỉ số tài chính chính của {symbol}?",
+            f"Với mức tiền dự định mua {symbol}, tôi cần lưu ý những rủi ro nào trước khi đặt lệnh?",
+        ]
+    if module == "gold":
+        product_name = str(report.get("product_name") or "loại vàng này").strip()
+        has_cf = isinstance(report.get("personal_cashflow"), dict) or bool(report.get("cashflow_checked"))
+        if has_cf:
+            return [
+                f"Với dòng tiền cá nhân hiện tại, tôi có nên mua {product_name} với mức tiền này không và nên mua khoảng bao nhiêu chỉ/lượng?",
+                f"Chênh lệch mua–bán hiện tại của {product_name} có đang quá rộng không, giá cần tăng bao nhiêu để hòa vốn?",
+                f"Nếu giá vàng giảm theo kịch bản xấu nhất hoặc tôi cần tiền đột xuất thì quỹ dự phòng bị ảnh hưởng thế nào?",
+            ]
+        return [
+            f"Chênh lệch mua–bán hôm nay của {product_name} có đang giãn rộng bất thường không?",
+            f"Giải thích dễ hiểu xác suất lỗ sau chênh lệch và kịch bản cú sốc kép lịch sử của {product_name}?",
+            f"Tôi nên nắm giữ {product_name} bao lâu để hạn chế bị chênh lệch mua–bán ăn mòn lợi nhuận?",
         ]
     return [
         "Tóm tắt các điểm rủi ro quan trọng nhất trong báo cáo này?",
@@ -263,6 +363,35 @@ def format_report_for_prompt(context: ImportedReportContext) -> str:
     if context.risk_score is not None:
         header_lines.append(f"- **Điểm rủi ro**: {round(context.risk_score)}/100")
 
+    cashflow_section = ""
+    raw_cf = context.report.get("personal_cashflow")
+    raw_cf_ctx = context.report.get("cashflow_context")
+    if isinstance(raw_cf, dict) and raw_cf:
+        cf_lines = [
+            f"- Thu nhập / tháng: **{_fmt_vnd(raw_cf.get('income'))}**",
+            f"- Chi tiêu thiết yếu / tháng: **{_fmt_vnd(raw_cf.get('essential_spending'))}**",
+            f"- Chi tiêu linh hoạt / tháng: **{_fmt_vnd(raw_cf.get('non_essential'))}**",
+            f"- Trả nợ / tháng: **{_fmt_vnd(raw_cf.get('repay'))}**",
+            f"- Thanh khoản sẵn có: **{_fmt_vnd(raw_cf.get('liquidity'))}**",
+            f"- Số tiền dự định giải ngân: **{_fmt_vnd(raw_cf.get('invest'))}**",
+        ]
+        if isinstance(raw_cf_ctx, dict):
+            min_months = raw_cf_ctx.get("minimum_reserve_months")
+            inc_drop = raw_cf_ctx.get("income_drop_pct")
+            exp_inc = raw_cf_ctx.get("expense_increase_pct")
+            if min_months is not None:
+                cf_lines.append(
+                    f"- Giả định kiểm thử: dự phòng tối thiểu **{min_months} tháng**, "
+                    f"thu nhập giảm **{inc_drop}%**, chi tiêu tăng **{exp_inc}%**"
+                )
+        cashflow_section = "\n\n#### Hồ sơ Dòng tiền cá nhân (Personal Cashflow) đang áp dụng:\n" + "\n".join(cf_lines)
+    elif isinstance(raw_cf_ctx, dict) and raw_cf_ctx.get("intended_investment_vnd") is not None:
+        cashflow_section = (
+            "\n\n#### Bối cảnh giải ngân hiện tại:\n"
+            f"- Số tiền dự định mua: **{_fmt_vnd(raw_cf_ctx.get('intended_investment_vnd'))}** "
+            "(chưa gắn hồ sơ dòng tiền cá nhân 6 chỉ số)"
+        )
+
     sanitized = _sanitize_report_for_prompt(context.report)
     serialized = json.dumps(sanitized, ensure_ascii=False, indent=2)
     if len(serialized) > MAX_CONTEXT_CHARS:
@@ -273,6 +402,7 @@ def format_report_for_prompt(context: ImportedReportContext) -> str:
 
     return (
         "\n".join(header_lines)
+        + cashflow_section
         + "\n\n#### Dữ liệu chi tiết từ báo cáo (JSON):\n```json\n"
         + serialized
         + "\n```"

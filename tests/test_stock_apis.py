@@ -168,6 +168,8 @@ class StockAdvisoryAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(d1["suitability_status"], "SUITABLE")
         self.assertEqual(d1["cashflow_source"], "request_body")
         self.assertEqual(d1["order_reality"]["affordable_shares"], 300)
+        self.assertIsNotNone(d1["cashflow_analysis"])
+        self.assertIn("stress_test", d1["cashflow_analysis"])
 
         # 2. Bearer token loads saved PersonalCashflow from Firestore + slider override
         self.accounts.get_profile.return_value = {
@@ -194,6 +196,7 @@ class StockAdvisoryAPITests(unittest.IsolatedAsyncioTestCase):
         d3 = r3.json()["data"]
         self.assertEqual(d3["cashflow_source"], "guest")
         self.assertFalse(d3["cashflow_checked"])
+        self.assertIsNone(d3["cashflow_analysis"])
         self.assertEqual(d3["suitability_status"], "CAUTION")
 
     async def test_step4_memo_and_ttl_cache_hit(self):

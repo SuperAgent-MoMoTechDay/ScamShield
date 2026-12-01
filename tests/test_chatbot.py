@@ -408,6 +408,90 @@ class ChatbotApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reply.intent, "module_routing")
         self.assertEqual(reply.suggested_modules[0].module, "fraud")
 
+    async def test_stock_report_context_includes_personal_cashflow_and_starters(self):
+        stock_report = {
+            "symbol": "FPT",
+            "company_name": "Công ty Cổ phần FPT",
+            "suitability_status": "SUITABLE",
+            "cashflow_checked": True,
+            "personal_cashflow": {
+                "income": 30_000_000,
+                "essential_spending": 12_000_000,
+                "non_essential": 4_000_000,
+                "repay": 3_000_000,
+                "liquidity": 140_000_000,
+                "invest": 20_000_000,
+            },
+            "cashflow_context": {
+                "mode": "saved",
+                "intended_investment_vnd": 20_000_000,
+                "minimum_reserve_months": 6,
+                "income_drop_pct": 30,
+                "expense_increase_pct": 10,
+            },
+            "fundamental_scorecard": {"overall_score": 86.1, "grade": "A"},
+            "quant_metrics": {"quant_stability_score": 68.5},
+            "pipeline_meta": {"timings_ms": {"total_ms": 4.2}},
+        }
+        ctx = normalize_report_context(module="stock", report=stock_report)
+        self.assertEqual(ctx.verdict, "SUITABLE")
+        self.assertEqual(ctx.verdict_label, "Phù hợp ví tiền")
+        self.assertIsNone(ctx.risk_score)
+        self.assertIn("Cơ bản: 86.1/100", ctx.summary)
+        self.assertIn("Đã gắn dòng tiền cá nhân", ctx.summary)
+        self.assertEqual(len(ctx.starter_questions), 3)
+        self.assertIn("FPT", ctx.starter_questions[0])
+
+        prompt_text = format_report_for_prompt(ctx)
+        self.assertIn("Hồ sơ Dòng tiền cá nhân", prompt_text)
+        self.assertIn("30.000.000 ₫", prompt_text)
+        self.assertIn("140.000.000 ₫", prompt_text)
+        self.assertNotIn("pipeline_meta", prompt_text)
+
+    async def test_gold_report_context_includes_personal_cashflow_and_starters(self):
+        gold_report = {
+            "product": "sjc",
+            "product_name": "Vàng miếng SJC",
+            "suitability_status": "CAUTION",
+            "cashflow_checked": True,
+            "personal_cashflow": {
+                "income": 35_000_000,
+                "essential_spending": 12_000_000,
+                "non_essential": 4_000_000,
+                "repay": 2_000_000,
+                "liquidity": 180_000_000,
+                "invest": 40_000_000,
+            },
+            "cashflow_context": {
+                "mode": "saved",
+                "intended_investment_vnd": 40_000_000,
+                "holding_horizon_sessions": 21,
+                "minimum_reserve_months": 6,
+                "income_drop_pct": 30,
+                "expense_increase_pct": 10,
+            },
+            "order_reality": {"spread_pct": 2.85, "breakeven_gain_pct": 2.93},
+            "quant": {
+                "summary": {"probability_of_loss_after_spread": 0.582},
+                "garch": {"forecasts": [{"step": i, "volatility": 0.01} for i in range(1, 22)]},
+            },
+            "gold_news": None,
+        }
+        ctx = normalize_report_context(module="gold", report=gold_report)
+        self.assertEqual(ctx.verdict, "CAUTION")
+        self.assertEqual(ctx.verdict_label, "Cần cân nhắc kỹ")
+        self.assertIsNone(ctx.risk_score)
+        self.assertIn("Chênh lệch mua–bán: 2.85%", ctx.summary)
+        self.assertIn("Đã gắn dòng tiền cá nhân", ctx.summary)
+        self.assertEqual(len(ctx.starter_questions), 3)
+        self.assertIn("Vàng miếng SJC", ctx.starter_questions[0])
+
+        prompt_text = format_report_for_prompt(ctx)
+        self.assertIn("Hồ sơ Dòng tiền cá nhân", prompt_text)
+        self.assertIn("35.000.000 ₫", prompt_text)
+        self.assertIn("180.000.000 ₫", prompt_text)
+        self.assertNotIn("gold_news", prompt_text)
+
 
 if __name__ == "__main__":
     unittest.main()

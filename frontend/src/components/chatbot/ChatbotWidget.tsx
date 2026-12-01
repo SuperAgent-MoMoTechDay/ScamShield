@@ -11,8 +11,10 @@ import {
   ArrowRight,
   ArrowsOutSimple,
   Buildings,
+  ChartLineUp,
   ClockCounterClockwise,
   CloudCheck,
+  Coins,
   FileMagnifyingGlass,
   FileText,
   FolderOpen,
@@ -127,6 +129,25 @@ function getPageModuleInfo(pathname: string): {
       ],
     };
   }
+  if (pathname === "/stock") {
+    return {
+      label: "Phân tích cổ phiếu",
+      starters: [
+        "Với dòng tiền hiện tại của tôi, mức tiền dự định mua mã này có an toàn không?",
+        "Tóm tắt dễ hiểu điểm mạnh, điểm yếu và rủi ro giá đáng chú ý nhất của mã đang xem?",
+        "Nếu gặp tháng xấu nhất và thu nhập giảm cùng lúc thì quỹ dự phòng bị ảnh hưởng ra sao?",
+      ],
+    };
+  }
+  if (pathname === "/gold") {
+    return {
+      label: "Thị trường vàng",
+      starters: [
+        "Chênh lệch mua–bán vàng hiện tại ảnh hưởng thế nào nếu giữ ngắn hạn?",
+        "Nên dành tối đa bao nhiêu phần trăm tiền nhàn rỗi để mua vàng?",
+      ],
+    };
+  }
   return {
     label: pathname === "/dashboard" ? "Tổng quan" : "ScamShield",
     starters: [
@@ -142,6 +163,8 @@ function moduleIcon(module: string) {
   if (module === "fraud") return FileMagnifyingGlass;
   if (module === "venture") return Lightbulb;
   if (module === "cashflow") return Wallet;
+  if (module === "stock") return ChartLineUp;
+  if (module === "gold") return Coins;
   return FileText;
 }
 
