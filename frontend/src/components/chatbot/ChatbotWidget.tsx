@@ -605,6 +605,9 @@ export function ChatbotWidget({
           className="cbw-launcher"
           onClick={() => onOpenChange(true)}
           aria-label="Mở Trợ lý AI ScamShield"
+          title="Hỏi AI"
+          aria-expanded={false}
+          aria-haspopup="dialog"
         >
           <span className="cbw-launcher-mascot-wrap" aria-hidden="true">
             <img
@@ -613,14 +616,6 @@ export function ChatbotWidget({
               className="cbw-launcher-mascot"
             />
             <span className="cbw-online-dot" />
-          </span>
-          <span className="cbw-launcher-text">
-            <span className="cbw-launcher-title">Hỏi AI</span>
-            <span className="cbw-launcher-sub">
-              {activePageReport
-                ? "Hỏi về báo cáo đang xem"
-                : `Đang ở: ${pageInfo.label}`}
-            </span>
           </span>
         </button>
       ) : (

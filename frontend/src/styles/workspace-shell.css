@@ -733,3 +733,85 @@
     padding: 0;
   }
 }
+
+/* Shared navigation keeps the working pages visually consistent. */
+.workspace-theme .ws-sidebar {
+  background: #F7F8F8;
+  border-right-color: var(--ws-line-strong);
+}
+
+.workspace-theme .ws-sidebar-brand {
+  height: 80px;
+}
+
+.workspace-theme .ws-sidebar .ws-brand-wordmark {
+  color: var(--ws-ink);
+  font-size: 18px;
+}
+
+.workspace-theme .ws-sidebar .ws-brand-wordmark span {
+  color: var(--ws-accent);
+}
+
+.workspace-theme .ws-sidebar-nav {
+  gap: 4px;
+  padding-inline: 12px;
+}
+
+.workspace-theme .ws-sidebar .ws-nav-item {
+  min-height: 42px;
+  color: var(--ws-ink-secondary);
+  font-size: 15px;
+}
+
+.workspace-theme .ws-sidebar .ws-nav-item svg,
+.workspace-theme .ws-sidebar .ws-foot-link {
+  color: var(--ws-muted);
+}
+
+.workspace-theme .ws-sidebar .ws-nav-item:hover,
+.workspace-theme .ws-sidebar-account:hover,
+.workspace-theme .ws-sidebar .ws-foot-link:hover {
+  background: #EDEFF0;
+  color: var(--ws-ink);
+}
+
+.workspace-theme .ws-sidebar .ws-nav-item.is-active {
+  color: #175F59;
+  background: #E4EEEA;
+  box-shadow: none;
+}
+
+.workspace-theme .ws-sidebar .ws-nav-item.is-active svg {
+  color: #175F59;
+}
+
+.workspace-theme .ws-sidebar-foot {
+  border-top-color: var(--ws-line-strong);
+  padding-bottom: 16px;
+}
+
+.workspace-theme .ws-sidebar .ws-account-name {
+  color: var(--ws-ink);
+}
+
+.workspace-theme .ws-sidebar .ws-account-email {
+  color: var(--ws-muted);
+}
+
+.workspace-theme .ws-sidebar .ws-avatar {
+  background: #E3E9E7;
+  color: #355B50;
+}
+
+.workspace-theme .ws-topbar {
+  background: #FFFFFF;
+  border-bottom: 1px solid var(--ws-line);
+  backdrop-filter: none;
+}
+
+@media (max-width: 1023px) {
+  .workspace-theme .ws-sidebar-brand {
+    height: var(--ws-topbar-h);
+  }
+}

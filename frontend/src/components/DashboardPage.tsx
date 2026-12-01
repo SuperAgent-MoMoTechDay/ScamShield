@@ -3,7 +3,6 @@ import {
   ArrowRight,
   ArrowsClockwise,
   Buildings,
-  ChatCircleDots,
   CheckCircle,
   ChartLineUp,
   Coins,
@@ -49,7 +48,6 @@ interface DashboardPageProps {
   onOpenAuth: (mode?: AuthMode) => void;
   onOpenCashflow: () => void;
   onLogout: () => void;
-  onOpenChatbot?: () => void;
 }
 
 type ModuleFilter = "all" | WorkspaceModuleKey;
@@ -75,6 +73,7 @@ const SOURCE_LABELS: Record<WorkspaceModuleKey, string> = {
 const CREATE_OPTIONS: Array<{
   id: WorkspaceModuleKey;
   title: string;
+  shortDescription: string;
   description: string;
   path: string;
   icon: typeof FileMagnifyingGlass;
@@ -82,6 +81,7 @@ const CREATE_OPTIONS: Array<{
   {
     id: "fraud",
     title: "Kiểm tra hợp đồng",
+    shortDescription: "Rà soát điều khoản và rủi ro",
     description:
       "Tải tệp hoặc dán nội dung hợp đồng đầu tư, lao động, thuê nhà để rà soát điều khoản rủi ro.",
     path: "/fraud-detection",
@@ -90,6 +90,7 @@ const CREATE_OPTIONS: Array<{
   {
     id: "real-estate",
     title: "Thẩm định BĐS",
+    shortDescription: "Đọc hồ sơ và đối chiếu pháp lý",
     description:
       "Đọc sổ đỏ, hợp đồng đặt cọc, kiểm tra 5 nhóm pháp lý và đối chiếu nguồn quy hoạch.",
     path: "/real-estate",
@@ -98,6 +99,7 @@ const CREATE_OPTIONS: Array<{
   {
     id: "venture",
     title: "Tư vấn khởi nghiệp",
+    shortDescription: "Đánh giá ý tưởng và phương án vốn",
     description:
       "Kiểm tra giả định vốn, thời gian, kịch bản mô phỏng và kế hoạch kiểm chứng phương án.",
     path: "/venture-advisor",
@@ -111,7 +113,6 @@ export function DashboardPage({
   onOpenAuth,
   onOpenCashflow,
   onLogout,
-  onOpenChatbot,
 }: DashboardPageProps) {
   const [moduleFilter, setModuleFilter] = useState<ModuleFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -387,7 +388,7 @@ export function DashboardPage({
     <WorkspaceShell
       activeNav="overview"
       title="Tổng quan"
-      subtitle="Tiếp tục hồ sơ đang kiểm tra hoặc mở một phân hệ thẩm định mới."
+      subtitle={session ? `Xin chào ${session.account.Name}. Hôm nay bạn muốn kiểm tra điều gì?` : "Chọn công cụ kiểm tra và bắt đầu đánh giá rủi ro của bạn."}
       session={session}
       onNavigate={onNavigate}
       onOpenAuth={onOpenAuth}
@@ -398,47 +399,43 @@ export function DashboardPage({
         <>
           <button
             type="button"
-            className="ws-btn ws-btn-secondary"
-            onClick={() => (onOpenChatbot ? onOpenChatbot() : onNavigate("/chatbot"))}
-          >
-            <ChatCircleDots size={16} weight="regular" aria-hidden="true" />
-            <span>Hỏi AI</span>
-          </button>
-          <button
-            type="button"
             className="ws-btn ws-btn-primary"
             onClick={() => setCreateDialogOpen(true)}
           >
             <Plus size={16} weight="bold" aria-hidden="true" />
-            <span>Tạo hồ sơ</span>
+            <span>Tạo hồ sơ kiểm tra</span>
           </button>
         </>
       }
     >
+      {session && (
+        <nav className="ws-dash-shortcuts" aria-label="Bắt đầu kiểm tra">
+          {CREATE_OPTIONS.map((option) => {
+            const Icon = option.icon;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                className="ws-dash-shortcut"
+                onClick={() => onNavigate(option.path)}
+              >
+                <span className="ws-dash-shortcut-icon"><Icon size={24} aria-hidden="true" /></span>
+                <span className="ws-dash-shortcut-copy">
+                  <strong>{option.title}</strong>
+                  <span>{option.shortDescription}</span>
+                </span>
+                <ArrowRight size={17} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </nav>
+      )}
       <div className="ws-dash-grid">
         {/* Primary Column: Open Task List (Guest) or Recent Cases (Authed) */}
         <section
           className="ws-dash-primary"
           aria-labelledby="dash-cases-heading"
         >
-          <section aria-labelledby="dash-market-heading" className="ws-dash-market">
-            <h2 id="dash-market-heading" className="ws-section-title">Theo dõi thị trường</h2>
-            <ul className="ws-dash-task-list">
-              {[
-                { path: "/stock", title: "Phân tích cổ phiếu", description: "Chọn trong 50 mã để xem biểu đồ, đánh giá doanh nghiệp và bản tin.", icon: ChartLineUp },
-                { path: "/gold", title: "Thị trường vàng", description: "So sánh giá mua, bán và xem vàng tăng giảm trong từng khoảng thời gian.", icon: Coins },
-              ].map(({ path, title, description, icon: Icon }) => (
-                <li key={path} className="ws-dash-task-row">
-                  <button type="button" className="ws-dash-task-btn" onClick={() => onNavigate(path)}>
-                    <span className="ws-dash-task-icon" aria-hidden="true"><Icon size={20} /></span>
-                    <span className="ws-dash-task-title">{title}</span>
-                    <span className="ws-dash-task-desc">{description}</span>
-                    <span className="ws-dash-task-arrow" aria-hidden="true"><ArrowRight size={16} /></span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
           {!session ? (
             <>
               <div className="ws-dash-section-head">
@@ -599,7 +596,7 @@ export function DashboardPage({
               ) : mergedCases.length === 0 ? (
                 <WorkspaceEmptyState
                   title="Bạn chưa có hồ sơ đã lưu."
-                  description="Tạo hồ sơ kiểm tra hợp đồng, thẩm định bất động sản hoặc phân tích ý tưởng khởi nghiệp để bắt đầu lưu lịch sử theo tài khoản."
+                  description="Các lần kiểm tra của bạn sẽ xuất hiện ở đây. Bắt đầu một hồ sơ để lưu kết quả và xem lại khi cần."
                   action={
                     <button
                       type="button"
@@ -644,6 +641,24 @@ export function DashboardPage({
               )}
             </>
           )}
+          <section aria-labelledby="dash-market-heading" className="ws-dash-market">
+            <h2 id="dash-market-heading" className="ws-section-title">Khám phá thị trường</h2>
+            <ul className="ws-dash-task-list">
+              {[
+                { path: "/stock", title: "Phân tích cổ phiếu", description: "Chọn trong 50 mã để xem biểu đồ, đánh giá doanh nghiệp và bản tin.", icon: ChartLineUp },
+                { path: "/gold", title: "Thị trường vàng", description: "So sánh giá mua, bán và xem vàng tăng giảm trong từng khoảng thời gian.", icon: Coins },
+              ].map(({ path, title, description, icon: Icon }) => (
+                <li key={path} className="ws-dash-task-row">
+                  <button type="button" className="ws-dash-task-btn" onClick={() => onNavigate(path)}>
+                    <span className="ws-dash-task-icon" aria-hidden="true"><Icon size={20} /></span>
+                    <span className="ws-dash-task-title">{title}</span>
+                    <span className="ws-dash-task-desc">{description}</span>
+                    <span className="ws-dash-task-arrow" aria-hidden="true"><ArrowRight size={16} /></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         </section>
 
         {/* Secondary Cashflow Rail (292px) */}
@@ -674,8 +689,7 @@ export function DashboardPage({
             ) : !summary ? (
               <>
                 <p className="ws-section-sub" style={{ margin: 0 }}>
-                  Chưa thiết lập hồ sơ dòng tiền. Nhập 6 chỉ số cơ bản để biết
-                  hạn mức xuống tiền giữ nguyên quỹ dự phòng 6 tháng.
+                  Thêm thông tin tài chính để xem tiền dư hàng tháng, quỹ dự phòng và khả năng đầu tư.
                 </p>
                 <div className="ws-rail-actions">
                   <button
@@ -684,7 +698,7 @@ export function DashboardPage({
                     onClick={onOpenCashflow}
                   >
                     <Wallet size={15} weight="regular" aria-hidden="true" />
-                    <span>Thiết lập dòng tiền</span>
+                    <span>Thiết lập thông tin tài chính</span>
                   </button>
                 </div>
               </>
@@ -730,7 +744,7 @@ export function DashboardPage({
                     <dd>{formatVnd(summary.suggestedMaxInvestment)}</dd>
                   </div>
                   <div className="ws-rail-dl-row">
-                    <dt>Thặng dư hàng tháng</dt>
+                    <dt>Tiền dư hàng tháng</dt>
                     <dd
                       className={
                         summary.monthlySurplus >= 0 ? "" : "is-danger"
@@ -740,7 +754,7 @@ export function DashboardPage({
                     </dd>
                   </div>
                   <div className="ws-rail-dl-row">
-                    <dt>Tỷ lệ trả nợ (DTI)</dt>
+                    <dt>Trả nợ / thu nhập</dt>
                     <dd
                       className={
                         summary.debtToIncomePct > 35 ? "is-warning" : ""
@@ -750,7 +764,7 @@ export function DashboardPage({
                     </dd>
                   </div>
                   <div className="ws-rail-dl-row">
-                    <dt>Kịch bản căng thẳng</dt>
+                    <dt>Tiền dư khi thu nhập giảm</dt>
                     <dd
                       className={
                         summary.stressedMonthlySurplus >= 0 ? "" : "is-danger"
@@ -761,13 +775,14 @@ export function DashboardPage({
                   </div>
                 </dl>
 
+                <p className="ws-field-hint">Tỷ lệ trả nợ tính trên thu nhập hàng tháng. Kịch bản giả định thu nhập giảm 20%, chi tiêu tăng 10%.</p>
                 <div className="ws-rail-actions">
                   <button
                     type="button"
                     className="ws-btn ws-btn-secondary ws-btn-sm"
                     onClick={onOpenCashflow}
                   >
-                    <span>Cập nhật dòng tiền</span>
+                    <span>Cập nhật thông tin tài chính</span>
                   </button>
                 </div>
               </>

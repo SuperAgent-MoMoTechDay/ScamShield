@@ -314,3 +314,52 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.workspace-theme .wcf-body {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.workspace-theme .wcf-account {
+  grid-column: 1 / -1;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--ws-line);
+}
+
+.workspace-theme .wcf-account-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 48px;
+  margin: 12px 0 0;
+}
+
+.workspace-theme .wcf-account-details dt {
+  color: var(--ws-muted);
+  font-size: 13px;
+}
+
+.workspace-theme .wcf-account-details dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-theme .wcf-dialog > .wcf-actions-row {
+  flex-shrink: 0;
+  padding: 16px 24px;
+  margin: 0;
+  border-top: 1px solid var(--ws-line);
+  background: var(--ws-surface);
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.workspace-theme .wcf-preview-col summary {
+  cursor: pointer;
+}
+
+@media (max-width: 767px) {
+  .workspace-theme .wcf-account,
+  .workspace-theme .wcf-dialog > .wcf-actions-row {
+    padding: 16px;
+  }
+}

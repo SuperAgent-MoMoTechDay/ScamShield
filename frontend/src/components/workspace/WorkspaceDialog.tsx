@@ -14,6 +14,7 @@ interface WorkspaceDialogProps {
 
 let activeDialogLockCount = 0;
 let savedBodyOverflow = "";
+let savedRootOverflow = "";
 
 const FOCUSABLE_SELECTOR = [
   'a[href]:not([tabindex="-1"])',
@@ -59,6 +60,8 @@ export function WorkspaceDialog({
 
     if (activeDialogLockCount === 0) {
       savedBodyOverflow = document.body.style.overflow;
+      savedRootOverflow = document.documentElement.style.overflow;
+      document.documentElement.style.overflow = "hidden";
       document.body.style.overflow = "hidden";
     }
     activeDialogLockCount += 1;
@@ -117,6 +120,7 @@ export function WorkspaceDialog({
       activeDialogLockCount = Math.max(0, activeDialogLockCount - 1);
       if (activeDialogLockCount === 0) {
         document.body.style.overflow = savedBodyOverflow;
+        document.documentElement.style.overflow = savedRootOverflow;
       }
       const prev = openerRef.current;
       if (prev && prev.isConnected) {

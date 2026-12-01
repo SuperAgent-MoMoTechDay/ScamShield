@@ -456,3 +456,281 @@
 .workspace-theme .ws-dash-market {
   margin-bottom: 32px;
 }
+
+/* Overview layout: compact actions, readable records and a financial summary. */
+.workspace-theme .ws-app-overview .ws-main {
+  padding-top: 36px;
+}
+
+.workspace-theme .ws-app-overview .ws-page-header {
+  padding: 0 0 26px;
+  margin-bottom: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.workspace-theme .ws-app-overview .ws-page-title {
+  font-size: 30px;
+  line-height: 40px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+
+.workspace-theme .ws-app-overview .ws-page-subtitle {
+  margin-top: 2px;
+  font-size: 15px;
+  color: var(--ws-muted);
+}
+
+.workspace-theme .ws-dash-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 0;
+  margin-bottom: 36px;
+}
+
+.workspace-theme .ws-dash-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 12px;
+  min-height: 84px;
+  border: 0;
+  border-radius: 0;
+  background: #FFFFFF;
+  color: var(--ws-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--ws-dur-fast) var(--ws-ease);
+}
+
+.workspace-theme .ws-dash-shortcut + .ws-dash-shortcut {
+  border-left: 0;
+}
+
+.workspace-theme .ws-dash-shortcut:hover {
+  background: var(--ws-surface-subtle);
+}
+
+.workspace-theme .ws-dash-shortcut-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--ws-accent);
+}
+
+.workspace-theme .ws-dash-shortcut-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.workspace-theme .ws-dash-shortcut-copy strong {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+}
+
+.workspace-theme .ws-dash-shortcut-copy > span {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ws-muted);
+}
+
+.workspace-theme .ws-dash-shortcut > svg {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: #89969B;
+}
+
+.workspace-theme .ws-dash-grid {
+  grid-template-columns: minmax(0, 1fr) 284px;
+  gap: 36px;
+}
+
+.workspace-theme .ws-dash-primary {
+  gap: 18px;
+  min-width: 0;
+}
+
+.workspace-theme .ws-dash-section-head {
+  align-items: center;
+}
+
+.workspace-theme .ws-dash-primary .ws-section-title,
+.workspace-theme .ws-dash-rail .ws-section-title {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.workspace-theme .ws-dash-toolbar {
+  gap: 12px;
+}
+
+.workspace-theme .ws-dash-tab {
+  font-size: 14px;
+  padding-block: 12px;
+}
+
+.workspace-theme .ws-dash-tab.is-active {
+  color: var(--ws-ink);
+  border-bottom-color: var(--ws-ink);
+  font-weight: 500;
+}
+
+.workspace-theme .ws-dash-search-wrap {
+  flex-basis: 210px;
+}
+
+.workspace-theme .ws-dash-search-input {
+  min-height: 34px;
+  background: #FFFFFF;
+  border-color: var(--ws-line-strong);
+}
+
+.workspace-theme .ws-dash-primary .ws-empty-state {
+  align-items: center;
+  padding: 44px 24px 48px;
+  gap: 10px;
+  text-align: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.workspace-theme .ws-dash-primary .ws-empty-state h3 {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.workspace-theme .ws-dash-primary .ws-empty-state p {
+  max-width: 44ch;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.workspace-theme .ws-dash-market {
+  margin: 12px 0 0;
+  padding-top: 26px;
+  border-top: 0;
+}
+
+.workspace-theme .ws-dash-market .ws-section-title {
+  margin-bottom: 14px;
+}
+
+.workspace-theme .ws-dash-task-icon {
+  color: var(--ws-accent);
+}
+
+.workspace-theme .ws-dash-task-title {
+  font-weight: 500;
+}
+
+.workspace-theme .ws-dash-rail .ws-rail-panel {
+  padding: 0 0 0 8px;
+  gap: 16px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.workspace-theme .ws-dash-rail .ws-rail-head {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.workspace-theme .ws-dash-rail .ws-rail-hero-value {
+  color: var(--ws-ink);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 500;
+}
+
+.workspace-theme .ws-dash-rail .ws-rail-actions .ws-btn {
+  white-space: normal;
+  text-align: center;
+  width: 100%;
+}
+
+@media (max-width: 1279px) {
+  .workspace-theme .ws-dash-shortcut {
+    padding: 16px;
+    gap: 10px;
+  }
+
+  .workspace-theme .ws-dash-shortcut-copy > span {
+    max-width: 20ch;
+  }
+
+  .workspace-theme .ws-dash-grid {
+    gap: 24px;
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .workspace-theme .ws-dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-theme .ws-dash-rail {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .workspace-theme .ws-app-overview .ws-main {
+    padding-top: 24px;
+  }
+
+  .workspace-theme .ws-app-overview .ws-page-title {
+    font-size: 27px;
+    line-height: 36px;
+  }
+
+  .workspace-theme .ws-dash-shortcuts {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 28px;
+  }
+
+  .workspace-theme .ws-dash-shortcut {
+    min-height: 78px;
+  }
+
+  .workspace-theme .ws-dash-shortcut + .ws-dash-shortcut {
+    border-left: 0;
+    border-top: 0;
+  }
+
+  .workspace-theme .ws-dash-shortcut-copy > span {
+    max-width: none;
+  }
+
+  .workspace-theme .ws-dash-search-wrap {
+    flex-basis: 100%;
+  }
+
+  .workspace-theme .ws-dash-primary .ws-empty-state {
+    padding: 32px 16px;
+  }
+}
+
+.workspace-theme .ws-dash-primary .ws-dash-task-list,
+.workspace-theme .ws-dash-primary .ws-dash-task-row {
+  border: 0;
+}
+
+.workspace-theme .ws-dash-market .ws-dash-task-btn {
+  padding-block: 14px;
+}
+
+@media (max-width: 767px) {
+  .workspace-theme .ws-dash-rail .ws-rail-panel {
+    padding-left: 0;
+  }
+}

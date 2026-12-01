@@ -10,7 +10,6 @@ import {
   CheckCircle,
   CloudCheck,
   FloppyDisk,
-  SignOut,
   Trash,
   WarningCircle,
   WarningOctagon,
@@ -46,7 +45,6 @@ interface PersonalCashflowModalProps {
   onClose: () => void;
   onSessionUpdate: (nextSession: AuthSession, notice?: string) => void;
   onSessionExpired: () => void;
-  onLogout: () => void;
 }
 
 type CashflowFieldKey = keyof PersonalCashflowPayload;
@@ -158,7 +156,6 @@ export function PersonalCashflowModal({
   onClose,
   onSessionUpdate,
   onSessionExpired,
-  onLogout,
 }: PersonalCashflowModalProps) {
   const [form, setForm] = useState<CashflowFormState>(() =>
     toFormState(session.account.PersonalCashflow)
@@ -441,7 +438,7 @@ export function PersonalCashflowModal({
         <div className="wcf-header-title-wrap">
           <div className="wcf-header-top-row">
             <h2 id="cashflow-modal-title" className="wcf-title">
-              Hồ sơ dòng tiền cá nhân
+              Hồ sơ của tôi
             </h2>
             <StatusBadge
               tone={hasEdited ? "warning" : "neutral"}
@@ -466,17 +463,8 @@ export function PersonalCashflowModal({
         <div className="wcf-header-actions">
           <button
             type="button"
-            className="ws-btn ws-btn-ghost ws-btn-sm"
-            onClick={onLogout}
-            disabled={saving || deleting}
-          >
-            <SignOut size={15} weight="regular" aria-hidden="true" />
-            <span>Đăng xuất</span>
-          </button>
-          <button
-            type="button"
             className="ws-btn-icon"
-            aria-label="Đóng cửa sổ dòng tiền cá nhân"
+            aria-label="Đóng hồ sơ của tôi"
             onClick={requestClose}
             disabled={saving || deleting}
           >
@@ -512,7 +500,15 @@ export function PersonalCashflowModal({
 
       {/* Two-Column Body: Form Left + Live Preview Right */}
       <div className="wcf-body">
+        <section className="wcf-account" aria-labelledby="profile-personal-heading">
+          <h3 id="profile-personal-heading" className="ws-section-title">Thông tin cá nhân</h3>
+          <dl className="wcf-account-details">
+            <div><dt>Họ và tên</dt><dd>{session.account.Name}</dd></div>
+            <div><dt>Email</dt><dd>{session.account.Email}</dd></div>
+          </dl>
+        </section>
         <div className="wcf-form-col">
+          <h3 className="ws-section-title">Thông tin tài chính</h3>
           <div
             style={{
               display: "flex",
@@ -523,7 +519,7 @@ export function PersonalCashflowModal({
             }}
           >
             <p className="ws-section-sub" style={{ margin: 0 }}>
-              Nhập đủ 6 chỉ số để tính quỹ dự phòng 6 tháng, DTI và hạn mức đầu tư gợi ý.
+              Nhập 6 thông tin để xem quỹ dự phòng, tiền dư hàng tháng và khả năng đầu tư.
             </p>
             <button
               type="button"
@@ -531,7 +527,7 @@ export function PersonalCashflowModal({
               onClick={handleFillSample}
               disabled={saving || deleting}
             >
-              Dùng số liệu mẫu để thử
+              Điền số liệu mẫu
             </button>
           </div>
 
@@ -550,6 +546,7 @@ export function PersonalCashflowModal({
           )}
 
           <form
+            id="profile-cashflow-form"
             onSubmit={handleSubmit}
             noValidate
             style={{ display: "flex", flexDirection: "column", gap: "18px" }}
@@ -580,7 +577,6 @@ export function PersonalCashflowModal({
                               : `modal-cf-hint-${field.key}`
                           }
                           className="ws-input"
-                          placeholder={field.placeholder}
                           value={form[field.key]}
                           onChange={(e) => handleFieldChange(field.key, e)}
                           disabled={saving || deleting}
@@ -601,7 +597,7 @@ export function PersonalCashflowModal({
                           id={`modal-cf-hint-${field.key}`}
                           className="ws-field-hint"
                         >
-                          {field.hint}
+                          {field.hint}. Ví dụ {field.placeholder} ₫.
                         </span>
                       )}
                     </div>
@@ -610,60 +606,13 @@ export function PersonalCashflowModal({
               </div>
             ))}
 
-            <div className="wcf-actions-row">
-              <div className="wcf-actions-left">
-                <button
-                  type="submit"
-                  className="ws-btn ws-btn-primary"
-                  disabled={saving || deleting}
-                >
-                  <FloppyDisk size={17} weight="regular" aria-hidden="true" />
-                  <span>{saving ? "Đang lưu..." : "Lưu dòng tiền"}</span>
-                </button>
-              </div>
-
-              <div className="wcf-actions-right">
-                {hasSavedCashflow && !confirmDelete && (
-                  <button
-                    type="button"
-                    className="ws-btn ws-btn-danger-outline ws-btn-sm"
-                    onClick={() => setConfirmDelete(true)}
-                    disabled={saving || deleting}
-                  >
-                    <Trash size={15} weight="regular" aria-hidden="true" />
-                    <span>Xóa bản đã lưu</span>
-                  </button>
-                )}
-
-                {hasSavedCashflow && confirmDelete && (
-                  <>
-                    <button
-                      type="button"
-                      className="ws-btn ws-btn-danger ws-btn-sm"
-                      onClick={handleDeleteCashflow}
-                      disabled={deleting}
-                    >
-                      {deleting ? "Đang xóa..." : "Xác nhận xóa"}
-                    </button>
-                    <button
-                      type="button"
-                      className="ws-btn ws-btn-secondary ws-btn-sm"
-                      onClick={() => setConfirmDelete(false)}
-                      disabled={deleting}
-                    >
-                      Hủy
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
           </form>
         </div>
 
         {/* Live Calculation Summary Column */}
         <aside
           className="wcf-preview-col"
-          aria-label="Tóm tắt sức chịu tải dòng tiền"
+          aria-label="Khả năng tài chính"
         >
           <div
             style={{
@@ -674,7 +623,7 @@ export function PersonalCashflowModal({
               flexWrap: "wrap",
             }}
           >
-            <h3 className="ws-section-title">Tóm tắt sức chịu tải</h3>
+            <h3 className="ws-section-title">Khả năng tài chính</h3>
             {(usingTrialSample || hasEdited) && (
               <StatusBadge tone={previewBadge.tone}>
                 {previewBadge.label}
@@ -716,7 +665,7 @@ export function PersonalCashflowModal({
                   <dd>{formatVnd(parsedPreview.suggestedMaxInvestment)}</dd>
                 </div>
                 <div className="wcf-preview-row">
-                  <dt>Thặng dư hàng tháng</dt>
+                  <dt>Tiền dư hàng tháng</dt>
                   <dd
                     className={
                       parsedPreview.monthlySurplus >= 0 ? "" : "is-danger"
@@ -799,18 +748,68 @@ export function PersonalCashflowModal({
                 Đã nhập {filledFieldCount} / {ALL_FIELDS.length} chỉ số
               </strong>
               <p className="ws-field-hint" style={{ margin: 0 }}>
-                Nhập đủ 6 chỉ số (với thu nhập, thanh khoản và tổng chi thiết yếu
-                + trả nợ lớn hơn 0) để hiển thị đánh giá sức chịu tải dòng tiền.
+                Nhập đủ 6 thông tin để xem kết quả.
               </p>
             </div>
           )}
 
-          <p className="ws-field-hint" style={{ margin: 0 }}>
+          <details className="ws-field-hint">
+            <summary>Cách tính và lưu dữ liệu</summary>
+            <p>
             Cơ sở tính: quỹ dự phòng tối thiểu bằng 6 tháng (chi thiết yếu + trả
             nợ hàng tháng). Bản lưu chỉ cập nhật trên hệ thống sau khi bạn bấm
-            “Lưu dòng tiền” và nhận xác nhận thành công.
-          </p>
+            “Lưu dòng tiền” và nhận xác nhận thành công. Tỷ lệ trả nợ là tiền trả nợ hàng tháng chia cho thu nhập. Kịch bản giảm thu nhập dùng mức giảm 20% và tăng chi tiêu 10%.
+            </p>
+          </details>
         </aside>
+      </div>
+      <div className="wcf-actions-row">
+        <div className="wcf-actions-left">
+          <button
+            type="submit"
+            form="profile-cashflow-form"
+            className="ws-btn ws-btn-primary"
+            disabled={saving || deleting}
+          >
+            <FloppyDisk size={17} weight="regular" aria-hidden="true" />
+            <span>{saving ? "Đang lưu..." : "Lưu dòng tiền"}</span>
+          </button>
+        </div>
+
+        <div className="wcf-actions-right">
+          {hasSavedCashflow && !confirmDelete && (
+            <button
+              type="button"
+              className="ws-btn ws-btn-danger-outline ws-btn-sm"
+              onClick={() => setConfirmDelete(true)}
+              disabled={saving || deleting}
+            >
+              <Trash size={15} weight="regular" aria-hidden="true" />
+              <span>Xóa bản đã lưu</span>
+            </button>
+          )}
+
+          {hasSavedCashflow && confirmDelete && (
+            <>
+              <button
+                type="button"
+                className="ws-btn ws-btn-danger ws-btn-sm"
+                onClick={handleDeleteCashflow}
+                disabled={deleting}
+              >
+                {deleting ? "Đang xóa..." : "Xác nhận xóa"}
+              </button>
+              <button
+                type="button"
+                className="ws-btn ws-btn-secondary ws-btn-sm"
+                onClick={() => setConfirmDelete(false)}
+                disabled={deleting}
+              >
+                Hủy
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </WorkspaceDialog>
   );

@@ -272,7 +272,7 @@ export function App() {
         ? `Đăng ký thành công. Chào mừng ${nextSession.account.Name}!`
         : `Đăng nhập thành công. Xin chào ${nextSession.account.Name}!`
     );
-    closeAuth();
+    navigateTo("/dashboard");
     if (pendingCashflowAfterAuth) {
       setPendingCashflowAfterAuth(false);
       setCashflowModalOpen(true);
@@ -304,7 +304,9 @@ export function App() {
     setCashflowModalOpen(false);
     setPendingCashflowAfterAuth(false);
     setAuthNotice("Bạn đã đăng xuất khỏi tài khoản ScamShield.");
-  }, []);
+    setChatbotPopupOpen(false);
+    navigateTo("/");
+  }, [navigateTo]);
 
   const handleOpenCashflow = useCallback(() => {
     if (!session) {
@@ -475,11 +477,10 @@ export function App() {
             onOpenAuth={openAuth}
             onOpenCashflow={handleOpenCashflow}
             onLogout={handleLogout}
-            onOpenChatbot={() => handleOpenChatbotPopup(null)}
           />
         )}
 
-        {!isChatbot && (
+        {!isChatbot && !cashflowModalOpen && (
           <ChatbotWidget
             open={chatbotPopupOpen}
             onOpenChange={setChatbotPopupOpen}
@@ -499,7 +500,6 @@ export function App() {
             onClose={() => setCashflowModalOpen(false)}
             onSessionUpdate={handleSessionUpdate}
             onSessionExpired={handleSessionExpired}
-            onLogout={handleLogout}
           />
         )}
 
@@ -530,7 +530,6 @@ export function App() {
         session={session}
         onOpenAuth={openAuth}
         onOpenCashflow={handleOpenCashflow}
-        onNavigateDashboard={() => navigateTo("/dashboard")}
         onLogout={handleLogout}
       />
 
@@ -540,7 +539,6 @@ export function App() {
           onClose={() => setCashflowModalOpen(false)}
           onSessionUpdate={handleSessionUpdate}
           onSessionExpired={handleSessionExpired}
-          onLogout={handleLogout}
         />
       )}
 
@@ -577,6 +575,7 @@ export function App() {
 
       <FinalCtaFooter onJumpToDemo={handleJumpToDemo} />
 
+      {!cashflowModalOpen && (
       <ChatbotWidget
         open={chatbotPopupOpen}
         onOpenChange={setChatbotPopupOpen}
@@ -588,6 +587,7 @@ export function App() {
         onOpenAuth={openAuth}
         onOpenCashflow={handleOpenCashflow}
       />
+      )}
     </div>
   );
 }

@@ -1,36 +1,30 @@
-/* ==========================================================================
-   ScamShield Workspace Design Tokens (Strictly scoped under .workspace-theme)
-   Does NOT modify landing page :root tokens in tokens.css or global.css.
-   Palette: Pure white minimalist workspace (#FFFFFF), cool neutral ink (#202124),
-            accessible muted text (#636871), subtle hover (#F6F7F8),
-            restraint cobalt accent (#2457D6) for primary CTA, links & focus only.
-   ========================================================================== */
+/* Workspace palette follows the ScamShield ocean and teal brand tokens. */
 
 .workspace-theme {
-  --ws-font: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont,
+  --ws-font: "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", Roboto, sans-serif;
 
-  /* Core Pure White & Cool Neutral Surfaces (zero cream / brown / olive) */
+  /* Reading surfaces */
   --ws-canvas: #FFFFFF;
   --ws-surface: #FFFFFF;
-  --ws-surface-subtle: #FAFBFB;
-  --ws-surface-muted: #F6F7F8;
-  --ws-surface-hover: #F6F7F8;
+  --ws-surface-subtle: #F7F8F9;
+  --ws-surface-muted: #EBEEEF;
+  --ws-surface-hover: #F0F3F3;
 
   /* Cool Neutral Ink & Hairlines */
-  --ws-ink: #202124;
-  --ws-ink-secondary: #3C4043;
-  --ws-muted: #636871;
-  --ws-line: #ECEEF1;
-  --ws-line-strong: #DADCE0;
-  --ws-control-border: #858C96;
+  --ws-ink: #202729;
+  --ws-ink-secondary: #414B50;
+  --ws-muted: #616D73;
+  --ws-line: #E7EAEB;
+  --ws-line-strong: #D8DDDF;
+  --ws-control-border: #89969B;
 
-  /* Single Brand Action Accent (Cobalt — primary CTA, links, focus ring only) */
-  --ws-accent: #2457D6;
-  --ws-accent-hover: #1C46B0;
-  --ws-accent-active: #16388F;
-  --ws-accent-soft: #EEF3FF;
-  --ws-accent-border: #C9D8FB;
+  /* Brand actions */
+  --ws-accent: #176B65;
+  --ws-accent-hover: #11564F;
+  --ws-accent-active: #0D453F;
+  --ws-accent-soft: #E9F2EF;
+  --ws-accent-border: #BED7D0;
 
   /* Semantic Status (Data meaning only, preserved contrast on white) */
   --ws-danger: #A62621;
@@ -75,13 +69,13 @@
   --ws-sp-12: 48px;
 
   /* Geometry (Small, consistent radii — not pill-ifying controls) */
-  --ws-radius-control: 6px;
-  --ws-radius-surface: 8px;
-  --ws-radius-dialog: 10px;
+  --ws-radius-control: 4px;
+  --ws-radius-surface: 4px;
+  --ws-radius-dialog: 8px;
   --ws-radius-pill: 999px;
 
   /* Layout Dimensions */
-  --ws-sidebar-w: 220px;
+  --ws-sidebar-w: 240px;
   --ws-rail-w: 64px;
   --ws-topbar-h: 56px;
   --ws-content-max: 1240px;

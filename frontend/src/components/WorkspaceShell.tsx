@@ -9,11 +9,9 @@ import {
 import {
   Buildings,
   ChartLineUp,
-  ChatCircleDots,
   Coins,
   Command,
   FileMagnifyingGlass,
-  House,
   Info,
   Lightbulb,
   List,
@@ -69,11 +67,9 @@ interface CommandEntry {
 
 export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
   { id: "overview", label: "Tổng quan", icon: SquaresFour },
-  { id: "ai-chat", label: "Trò chuyện AI", icon: ChatCircleDots },
   { id: "contracts", label: "Kiểm tra hợp đồng", icon: FileMagnifyingGlass },
   { id: "real-estate", label: "Thẩm định BĐS", icon: Buildings },
   { id: "venture", label: "Tư vấn khởi nghiệp", icon: Lightbulb },
-  { id: "advisor", label: "Dòng tiền", icon: Wallet },
   { id: "stocks", label: "Phân tích cổ phiếu", icon: ChartLineUp },
   { id: "gold", label: "Thị trường vàng", icon: Coins },
 ];
@@ -188,14 +184,6 @@ export function WorkspaceShell({
         onSelect: () => handleModuleSelect("overview"),
       },
       {
-        id: "cmd-ai-chat",
-        label: "Trò chuyện AI",
-        hint: "Gợi ý đúng phân hệ kiểm tra hoặc hỏi đáp chi tiết về báo cáo",
-        group: "Điều hướng",
-        icon: ChatCircleDots,
-        onSelect: () => handleModuleSelect("ai-chat"),
-      },
-      {
         id: "cmd-contracts",
         label: "Kiểm tra hợp đồng",
         hint: "Rà soát hợp đồng đầu tư, lao động, thuê nhà",
@@ -237,7 +225,7 @@ export function WorkspaceShell({
       },
       {
         id: "cmd-advisor",
-        label: "Hồ sơ dòng tiền",
+        label: "Hồ sơ của tôi",
         hint: "Cập nhật 6 chỉ số dòng tiền và quỹ dự phòng 6 tháng",
         group: "Điều hướng",
         icon: Wallet,
@@ -258,18 +246,6 @@ export function WorkspaceShell({
         },
       });
     }
-
-    items.push({
-      id: "cmd-home",
-      label: "Về trang giới thiệu ScamShield",
-      hint: "Quay lại trang chủ sản phẩm",
-      group: "Tài khoản",
-      icon: House,
-      onSelect: () => {
-        setCommandOpen(false);
-        onNavigate("/");
-      },
-    });
 
     if (session) {
       items.push({
@@ -321,7 +297,7 @@ export function WorkspaceShell({
   const areaLabel = AREA_LABELS[activeNav] ?? "Tổng quan";
 
   return (
-    <div className="ws-app">
+    <div className={`ws-app ${activeNav === "overview" ? "ws-app-overview" : ""}`}>
       {/* Desktop Pure-White Sidebar (220px) & Laptop Icon Rail (64px) */}
       <aside className="ws-sidebar" aria-label="Điều hướng workspace">
         <div className="ws-sidebar-top">
@@ -375,16 +351,14 @@ export function WorkspaceShell({
                 type="button"
                 className="ws-sidebar-account"
                 onClick={onOpenCashflow}
-                title={`${session.account.Name} — Mở hồ sơ dòng tiền`}
+                title={`${session.account.Name} — Mở hồ sơ của tôi`}
               >
                 <span className="ws-avatar" aria-hidden="true">
                   {userInitials}
                 </span>
                 <span className="ws-account-meta">
                   <span className="ws-account-name">{session.account.Name}</span>
-                  <span className="ws-account-email">
-                    {session.account.Email}
-                  </span>
+                  <span className="ws-account-email">Hồ sơ của tôi</span>
                 </span>
               </button>
 
@@ -412,16 +386,6 @@ export function WorkspaceShell({
             </button>
           )}
 
-          <button
-            type="button"
-            className="ws-foot-link"
-            onClick={() => onNavigate("/")}
-            aria-label="Về trang giới thiệu"
-            title="Về trang giới thiệu"
-          >
-            <House size={18} weight="regular" aria-hidden="true" />
-            <span>Trang giới thiệu</span>
-          </button>
         </div>
       </aside>
 
@@ -613,9 +577,7 @@ export function WorkspaceShell({
                 </span>
                 <span className="ws-account-meta">
                   <span className="ws-account-name">{session.account.Name}</span>
-                  <span className="ws-account-email">
-                    {session.account.Email}
-                  </span>
+                  <span className="ws-account-email">Hồ sơ của tôi</span>
                 </span>
               </button>
 
@@ -645,17 +607,6 @@ export function WorkspaceShell({
             </button>
           )}
 
-          <button
-            type="button"
-            className="ws-foot-link"
-            onClick={() => {
-              setMobileNavOpen(false);
-              onNavigate("/");
-            }}
-          >
-            <House size={18} weight="regular" aria-hidden="true" />
-            <span>Trang giới thiệu</span>
-          </button>
         </div>
       </WorkspaceDialog>
 
