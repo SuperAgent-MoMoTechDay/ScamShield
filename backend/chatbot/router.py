@@ -147,10 +147,10 @@ MODULE_CATALOG: dict[ModuleId, ModuleDescriptor] = {
             "Đánh giá định lượng rủi ro (Quant Lite), chấm điểm sức khỏe cơ bản 4 trụ cột "
             "từ BCTC và kiểm tra độ phù hợp với dòng tiền cá nhân."
         ),
-        route="/dashboard",
-        cta_label="Về Tổng quan",
-        available_in_ui=False,
-        input_hint="Phân hệ Cổ phiếu VN50 hiện đã có API `/api/stock/analyze` và đang được hoàn thiện giao diện riêng.",
+        route="/stock",
+        cta_label="Mở Phân tích cổ phiếu",
+        available_in_ui=True,
+        input_hint="Chọn mã cổ phiếu VN50, nhập số tiền dự định mua và bật khiên dòng tiền để xem đánh giá chi tiết.",
         template_highlights=(
             "Phân tích định lượng xu hướng, biến động GARCH, CVaR và chấm điểm BCTC 4 trụ cột cho 50 mã VN50.",
             "Kiểm tra **khiên dòng tiền cá nhân** trước khi xuống tiền theo lô chẵn 100 cổ phiếu.",
@@ -159,17 +159,18 @@ MODULE_CATALOG: dict[ModuleId, ModuleDescriptor] = {
     "gold": ModuleDescriptor(
         id="gold",
         title="Phân tích định lượng Vàng",
-        short_label="Định lượng Vàng",
+        short_label="Thị trường Vàng",
         description=(
-            "Phân tích biến động chuỗi giá vàng lịch sử, dự báo GARCH, mô phỏng Monte Carlo "
-            "và ước lượng rủi ro VaR/CVaR."
+            "Phân tích biến động chuỗi giá vàng lịch sử, chênh lệch mua–bán, dự báo GARCH, "
+            "mô phỏng Monte Carlo và ước lượng rủi ro VaR/CVaR."
         ),
-        route="/dashboard",
-        cta_label="Về Tổng quan",
-        available_in_ui=False,
-        input_hint="Phân hệ Định lượng Vàng hiện sẵn sàng qua API `/api/gold/quant` và đang được hoàn thiện giao diện riêng.",
+        route="/gold",
+        cta_label="Mở Thị trường vàng",
+        available_in_ui=True,
+        input_hint="Chọn sản phẩm vàng (SJC, vàng nhẫn...), số tiền dự định mua và thời gian nắm giữ để đánh giá rủi ro.",
         template_highlights=(
-            "Tính toán rủi ro sụt giảm **VaR/CVaR** và mô phỏng kịch bản giá vàng theo khung thời gian mong muốn.",
+            "Đo **chênh lệch mua–bán (spread)**, mức tăng để hòa vốn và xác suất lỗ sau chênh lệch.",
+            "Tính toán rủi ro sụt giảm **VaR/CVaR** và tác động lên quỹ dự phòng cá nhân.",
         ),
     ),
 }

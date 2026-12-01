@@ -107,6 +107,7 @@ class ChatbotChatRequest(BaseModel):
 
     message: str = Field(min_length=1, max_length=4_000)
     mode: ChatbotModeType = "auto"
+    context_module: ChatbotModuleType | None = None
     conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
     conversation_title: str | None = Field(default=None, max_length=200)
     history: list[ChatHistoryItem] | None = Field(default=None, max_length=40)

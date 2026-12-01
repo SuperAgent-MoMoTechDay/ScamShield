@@ -396,6 +396,7 @@ async def chat_with_assistant(
             history=history_items,
             report_context=resolved_context,
             mode=payload.mode,
+            context_module=payload.context_module,
         )
     except ValueError as exc:
         detail = str(exc)

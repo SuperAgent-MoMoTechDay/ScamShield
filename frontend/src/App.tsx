@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Header } from "./components/Header";
 import { Hero } from "./components/Hero";
 import { EcosystemModules } from "./components/EcosystemModules";
@@ -352,8 +352,23 @@ export function App() {
     return "Quay lại trang chủ";
   }, [pathname]);
 
+  const MarketPage = pathname === "/stock" ? StockPage : pathname === "/gold" ? GoldPage : null;
+  const isWorkspacePage = Boolean(
+    isDashboardRoute(pathname) ||
+      isChatbotRoute(pathname) ||
+      isRealEstateRoute(pathname) ||
+      isFraudDetectionRoute(pathname) ||
+      isVentureAdvisorRoute(pathname) ||
+      MarketPage
+  );
+  const hideChatbotWidget = Boolean(
+    authMode || isChatbotRoute(pathname) || cashflowModalOpen
+  );
+
+  let pageContent: ReactNode;
+
   if (authMode) {
-    return (
+    pageContent = (
       <div className="page-shell workspace-theme">
         <a href="#main-content" className="skip-link">
           Chuyển tới biểu mẫu xác thực
@@ -370,23 +385,12 @@ export function App() {
         />
       </div>
     );
-  }
-
-  const MarketPage = pathname === "/stock" ? StockPage : pathname === "/gold" ? GoldPage : null;
-
-  if (
-    isDashboardRoute(pathname) ||
-    isChatbotRoute(pathname) ||
-    isRealEstateRoute(pathname) ||
-    isFraudDetectionRoute(pathname) ||
-    isVentureAdvisorRoute(pathname) ||
-    MarketPage
-  ) {
+  } else if (isWorkspacePage) {
     const isChatbot = isChatbotRoute(pathname);
     const isRealEstate = isRealEstateRoute(pathname);
     const isFraudDetection = isFraudDetectionRoute(pathname);
     const isVentureAdvisor = isVentureAdvisorRoute(pathname);
-    return (
+    pageContent = (
       <div className="page-shell workspace-theme">
         <a href="#main-content" className="skip-link">
           {MarketPage
@@ -494,20 +498,6 @@ export function App() {
           />
         )}
 
-        {!isChatbot && !cashflowModalOpen && (
-          <ChatbotWidget
-            open={chatbotPopupOpen}
-            onOpenChange={setChatbotPopupOpen}
-            session={session}
-            currentPath={pathname}
-            activePageReport={activePageReport}
-            attachRequestTick={chatbotAttachTick}
-            onNavigate={navigateTo}
-            onOpenAuth={openAuth}
-            onOpenCashflow={handleOpenCashflow}
-          />
-        )}
-
         {session && cashflowModalOpen && (
           <PersonalCashflowModal
             session={session}
@@ -532,77 +522,81 @@ export function App() {
         )}
       </div>
     );
+  } else {
+    pageContent = (
+      <div className="page-shell">
+        <a href="#main-content" className="skip-link">
+          Chuyển tới nội dung chính
+        </a>
+
+        <Header
+          session={session}
+          onOpenAuth={openAuth}
+          onOpenCashflow={handleOpenCashflow}
+          onLogout={handleLogout}
+        />
+
+        {session && cashflowModalOpen && (
+          <PersonalCashflowModal
+            session={session}
+            onClose={() => setCashflowModalOpen(false)}
+            onSessionUpdate={handleSessionUpdate}
+            onSessionExpired={handleSessionExpired}
+          />
+        )}
+
+        {authNotice && (
+          <div className="auth-toast" role="status" aria-live="polite">
+            <span>{authNotice}</span>
+            <button
+              type="button"
+              className="auth-toast-close"
+              aria-label="Đóng thông báo"
+              onClick={() => setAuthNotice(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        <main id="main-content">
+          <Hero onJumpToDemo={handleJumpToDemo} />
+          <EcosystemModules />
+          <UniqueSellingPoints />
+          <ScamDemo demoHeadingRef={demoHeadingRef} />
+          <RealEstateReview
+            onNavigateRealEstate={() => navigateTo("/real-estate")}
+          />
+          <HowItWorks />
+          <PersonalFinance
+            session={session}
+            onOpenCashflow={handleOpenCashflow}
+          />
+          <ControlAndLimits />
+          <FaqSection />
+        </main>
+
+        <FinalCtaFooter onJumpToDemo={handleJumpToDemo} />
+      </div>
+    );
   }
 
   return (
-    <div className="page-shell">
-      <a href="#main-content" className="skip-link">
-        Chuyển tới nội dung chính
-      </a>
-
-      <Header
-        session={session}
-        onOpenAuth={openAuth}
-        onOpenCashflow={handleOpenCashflow}
-        onLogout={handleLogout}
-      />
-
-      {session && cashflowModalOpen && (
-        <PersonalCashflowModal
-          session={session}
-          onClose={() => setCashflowModalOpen(false)}
-          onSessionUpdate={handleSessionUpdate}
-          onSessionExpired={handleSessionExpired}
-        />
-      )}
-
-      {authNotice && (
-        <div className="auth-toast" role="status" aria-live="polite">
-          <span>{authNotice}</span>
-          <button
-            type="button"
-            className="auth-toast-close"
-            aria-label="Đóng thông báo"
-            onClick={() => setAuthNotice(null)}
-          >
-            ×
-          </button>
-        </div>
-      )}
-
-      <main id="main-content">
-        <Hero onJumpToDemo={handleJumpToDemo} />
-        <EcosystemModules />
-        <UniqueSellingPoints />
-        <ScamDemo demoHeadingRef={demoHeadingRef} />
-        <RealEstateReview
-          onNavigateRealEstate={() => navigateTo("/real-estate")}
-        />
-        <HowItWorks />
-        <PersonalFinance
-          session={session}
-          onOpenCashflow={handleOpenCashflow}
-        />
-        <ControlAndLimits />
-        <FaqSection />
-      </main>
-
-      <FinalCtaFooter onJumpToDemo={handleJumpToDemo} />
-
-      {!cashflowModalOpen && (
+    <>
+      {pageContent}
       <ChatbotWidget
         open={chatbotPopupOpen}
+        hidden={hideChatbotWidget}
         onOpenChange={setChatbotPopupOpen}
         session={session}
         currentPath={pathname}
-        activePageReport={null}
+        activePageReport={isWorkspacePage ? activePageReport : null}
         attachRequestTick={chatbotAttachTick}
         onNavigate={navigateTo}
         onOpenAuth={openAuth}
         onOpenCashflow={handleOpenCashflow}
       />
-      )}
-    </div>
+    </>
   );
 }
 

@@ -19,6 +19,7 @@ import {
   FileText,
   FolderOpen,
   Lightbulb,
+  LockSimple,
   PaperPlaneRight,
   Plus,
   SignIn,
@@ -57,6 +58,7 @@ import "./ChatbotWidget.css";
 
 interface ChatbotWidgetProps {
   open: boolean;
+  hidden?: boolean;
   onOpenChange: (nextOpen: boolean) => void;
   session: AuthSession | null;
   currentPath: string;
@@ -65,6 +67,12 @@ interface ChatbotWidgetProps {
   onNavigate: (path: string) => void;
   onOpenAuth: (mode?: AuthMode) => void;
   onOpenCashflow: () => void;
+}
+
+interface LockedSessionContext {
+  path: string;
+  module: ChatbotModuleType | null;
+  label: string;
 }
 
 interface LocalMessage {
@@ -95,12 +103,25 @@ type PopupViewMode = "chat" | "history" | "import";
 
 const MAX_HISTORY_WINDOW = 10;
 
+function moduleToPath(module: string | null | undefined, fallback = "/dashboard"): string {
+  if (module === "real-estate") return "/real-estate";
+  if (module === "fraud") return "/fraud-detection";
+  if (module === "venture") return "/venture-advisor";
+  if (module === "stock") return "/stock";
+  if (module === "gold") return "/gold";
+  return fallback;
+}
+
 function getPageModuleInfo(pathname: string): {
+  path: string;
+  module: ChatbotModuleType | null;
   label: string;
   starters: string[];
 } {
   if (pathname === "/real-estate") {
     return {
+      path: pathname,
+      module: "real-estate",
       label: "Thẩm định BĐS",
       starters: [
         "Cần chuẩn bị giấy tờ gì để thẩm định sổ đỏ và hợp đồng đặt cọc?",
@@ -111,6 +132,8 @@ function getPageModuleInfo(pathname: string): {
   }
   if (pathname === "/fraud-detection") {
     return {
+      path: pathname,
+      module: "fraud",
       label: "Kiểm tra hợp đồng",
       starters: [
         "Hợp đồng lao động giữ CCCD hoặc thu phí nhận việc có dấu hiệu lừa đảo không?",
@@ -121,6 +144,8 @@ function getPageModuleInfo(pathname: string): {
   }
   if (pathname === "/venture-advisor") {
     return {
+      path: pathname,
+      module: "venture",
       label: "Tư vấn khởi nghiệp",
       starters: [
         "Mình định mở xe cà phê mang đi vốn 15 triệu, cần kiểm chứng gì trước?",
@@ -131,6 +156,8 @@ function getPageModuleInfo(pathname: string): {
   }
   if (pathname === "/stock") {
     return {
+      path: pathname,
+      module: "stock",
       label: "Phân tích cổ phiếu",
       starters: [
         "Với dòng tiền hiện tại của tôi, mức tiền dự định mua mã này có an toàn không?",
@@ -141,6 +168,8 @@ function getPageModuleInfo(pathname: string): {
   }
   if (pathname === "/gold") {
     return {
+      path: pathname,
+      module: "gold",
       label: "Thị trường vàng",
       starters: [
         "Chênh lệch mua–bán vàng hiện tại ảnh hưởng thế nào nếu giữ ngắn hạn?",
@@ -149,6 +178,8 @@ function getPageModuleInfo(pathname: string): {
     };
   }
   return {
+    path: pathname,
+    module: null,
     label: pathname === "/dashboard" ? "Tổng quan" : "ScamShield",
     starters: [
       "Tôi muốn kiểm tra hợp đồng thuê nhà có điều khoản bất lợi không",
@@ -170,6 +201,7 @@ function moduleIcon(module: string) {
 
 export function ChatbotWidget({
   open,
+  hidden = false,
   onOpenChange,
   session,
   currentPath,
@@ -184,6 +216,8 @@ export function ChatbotWidget({
   const [activeConversationId, setActiveConversationId] = useState<string | null>(
     null
   );
+  const [lockedContext, setLockedContext] =
+    useState<LockedSessionContext | null>(null);
   const [attachedReport, setAttachedReport] =
     useState<AttachedReportState | null>(null);
   const [detachedPageReportRef, setDetachedPageReportRef] = useState<
@@ -216,11 +250,39 @@ export function ChatbotWidget({
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const prevPageReportRef = useRef<Record<string, unknown> | null>(null);
+  const lastHandledAttachTickRef = useRef<number>(attachRequestTick);
 
   const pageInfo = useMemo(() => getPageModuleInfo(currentPath), [currentPath]);
 
-  // Auto-attach active report from the current module page when it appears or changes
+  // Once the user starts asking or opens a saved thread, lock the session's
+  // module & report context so switching workspace tabs never hijacks the chat.
+  const isSessionLocked =
+    messages.length > 0 || sending || activeConversationId !== null;
+
+  const effectiveContext = useMemo<LockedSessionContext>(() => {
+    if (isSessionLocked) {
+      if (lockedContext) return lockedContext;
+      if (attachedReport) {
+        return {
+          path: moduleToPath(attachedReport.meta.module, currentPath),
+          module: attachedReport.meta.module,
+          label: attachedReport.meta.module_label,
+        };
+      }
+    }
+    return {
+      path: pageInfo.path,
+      module: pageInfo.module,
+      label: pageInfo.label,
+    };
+  }, [attachedReport, currentPath, isSessionLocked, lockedContext, pageInfo]);
+
+  // Auto-attach active report from the current module page ONLY BEFORE a chat starts
   useEffect(() => {
+    if (isSessionLocked) {
+      return;
+    }
+
     if (!activePageReport) {
       // If the currently attached report came from the page that was just closed/reset, detach cleanly
       if (
@@ -247,15 +309,28 @@ export function ChatbotWidget({
         setAttachedReport({ meta, report: activePageReport.report });
       }
     }
-  }, [activePageReport, attachedReport, detachedPageReportRef]);
+  }, [activePageReport, attachedReport, detachedPageReportRef, isSessionLocked]);
 
-  // Explicit "Hỏi AI" click from a module page forces attaching its current report
+  // Explicit "Hỏi AI" click from a module page:
+  // if a locked chat already exists for another report/module, open a fresh session
+  // for the newly requested report (preserving the old thread in Firebase history).
   useEffect(() => {
-    if (attachRequestTick <= 0) return;
+    if (attachRequestTick <= lastHandledAttachTickRef.current) return;
+    lastHandledAttachTickRef.current = attachRequestTick;
+
     setViewMode("chat");
     setErrorMsg(null);
+
     if (activePageReport) {
+      const isDifferentReport = attachedReport?.report !== activePageReport.report;
+      if (isSessionLocked && isDifferentReport) {
+        setActiveConversationId(null);
+        setMessages([]);
+        setLockedContext(null);
+        setSyncNotice("Đã mở phiên mới cho báo cáo vừa chọn");
+      }
       setDetachedPageReportRef(null);
+      prevPageReportRef.current = activePageReport.report;
       const meta = buildInlineReportMeta(
         activePageReport.module,
         activePageReport.title,
@@ -265,14 +340,15 @@ export function ChatbotWidget({
       );
       setAttachedReport({ meta, report: activePageReport.report });
     }
-  }, [attachRequestTick, activePageReport]);
+  }, [attachRequestTick, activePageReport, attachedReport, isSessionLocked]);
 
-  // Keep import tab aligned with current module page
+  // Keep import tab aligned with current module page only when session is unlocked
   useEffect(() => {
+    if (isSessionLocked) return;
     if (currentPath === "/real-estate") setImportTab("real-estate");
     else if (currentPath === "/fraud-detection") setImportTab("fraud");
     else if (currentPath === "/venture-advisor") setImportTab("venture");
-  }, [currentPath]);
+  }, [currentPath, isSessionLocked]);
 
   useEffect(() => {
     if (!open || viewMode !== "chat") return;
@@ -413,14 +489,30 @@ export function ChatbotWidget({
         }))
       );
       if (conv.context_snapshot && conv.context_module) {
+        const mod = conv.context_module as ChatbotModuleType;
         const meta = buildInlineReportMeta(
-          conv.context_module as ChatbotModuleType,
+          mod,
           conv.context_title || conv.title,
           conv.context_snapshot,
           conv.context_conversation_id,
           conv.context_analysis_id
         );
         setAttachedReport({ meta, report: conv.context_snapshot });
+        setLockedContext({
+          path: moduleToPath(mod, "/chatbot"),
+          module: mod,
+          label: meta.module_label,
+        });
+      } else {
+        setAttachedReport(null);
+        const mod = (conv.context_module as ChatbotModuleType | null) ?? null;
+        setLockedContext({
+          path: moduleToPath(mod, "/chatbot"),
+          module: mod,
+          label: mod
+            ? CHATBOT_MODULE_LABELS[mod] || "Lịch sử hội thoại"
+            : "Lịch sử hội thoại",
+        });
       }
     } catch (err) {
       setErrorMsg(describeChatbotError(err, "Không thể mở cuộc trò chuyện này."));
@@ -443,6 +535,11 @@ export function ChatbotWidget({
         session.idToken
       );
       setAttachedReport({ meta: res.report_meta, report: res.report });
+      setLockedContext({
+        path: moduleToPath(res.report_meta.module, currentPath),
+        module: res.report_meta.module,
+        label: res.report_meta.module_label,
+      });
       setViewMode("chat");
     } catch (err) {
       setImportError(describeChatbotError(err, "Không thể nhập báo cáo này."));
@@ -454,6 +551,7 @@ export function ChatbotWidget({
   const handleReattachPageReport = () => {
     if (!activePageReport) return;
     setDetachedPageReportRef(null);
+    prevPageReportRef.current = activePageReport.report;
     const meta = buildInlineReportMeta(
       activePageReport.module,
       activePageReport.title,
@@ -474,9 +572,32 @@ export function ChatbotWidget({
   const handleNewChat = () => {
     setActiveConversationId(null);
     setMessages([]);
+    setLockedContext(null);
+    setDetachedPageReportRef(null);
     setErrorMsg(null);
     setSyncNotice(null);
     setViewMode("chat");
+
+    // Re-sync cleanly to the tab/report currently visible on screen
+    if (activePageReport) {
+      prevPageReportRef.current = activePageReport.report;
+      const meta = buildInlineReportMeta(
+        activePageReport.module,
+        activePageReport.title,
+        activePageReport.report,
+        activePageReport.conversationId,
+        activePageReport.analysisId
+      );
+      setAttachedReport({ meta, report: activePageReport.report });
+    } else {
+      prevPageReportRef.current = null;
+      setAttachedReport(null);
+    }
+
+    if (currentPath === "/real-estate") setImportTab("real-estate");
+    else if (currentPath === "/fraud-detection") setImportTab("fraud");
+    else if (currentPath === "/venture-advisor") setImportTab("venture");
+
     textareaRef.current?.focus();
   };
 
@@ -525,6 +646,27 @@ export function ChatbotWidget({
       const text = (overrideText ?? inputValue).trim();
       if (!text || sending) return;
 
+      // Pin the module/page position on the very first message of a session
+      const pinnedContext: LockedSessionContext =
+        lockedContext ??
+        (attachedReport
+          ? {
+              path: moduleToPath(attachedReport.meta.module, currentPath),
+              module: attachedReport.meta.module,
+              label: attachedReport.meta.module_label,
+            }
+          : {
+              path: pageInfo.path,
+              module: pageInfo.module,
+              label: pageInfo.label,
+            });
+      if (!lockedContext) {
+        setLockedContext(pinnedContext);
+      }
+
+      const contextModuleToSend: ChatbotModuleType | null =
+        attachedReport?.meta.module ?? pinnedContext.module ?? null;
+
       setErrorMsg(null);
       setSyncNotice(null);
       setViewMode("chat");
@@ -549,6 +691,7 @@ export function ChatbotWidget({
           {
             message: text,
             mode: attachedReport ? "report_qa" : "auto",
+            context_module: contextModuleToSend,
             conversation_id: activeConversationId,
             conversation_title: attachedReport
               ? `Hỏi AI — ${attachedReport.meta.title}`.slice(0, 190)
@@ -601,7 +744,19 @@ export function ChatbotWidget({
         setSending(false);
       }
     },
-    [activeConversationId, attachedReport, inputValue, messages, sending, session]
+    [
+      activeConversationId,
+      attachedReport,
+      currentPath,
+      inputValue,
+      lockedContext,
+      messages,
+      pageInfo.label,
+      pageInfo.module,
+      pageInfo.path,
+      sending,
+      session,
+    ]
   );
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -617,18 +772,34 @@ export function ChatbotWidget({
   );
 
   const hasUnattachedPageReport = Boolean(
-    activePageReport && attachedReport?.report !== activePageReport.report
+    !isSessionLocked &&
+      activePageReport &&
+      attachedReport?.report !== activePageReport.report
+  );
+
+  const isViewingDifferentTab = Boolean(
+    isSessionLocked &&
+      (effectiveContext.path !== currentPath ||
+        (activePageReport && attachedReport?.report !== activePageReport.report))
   );
 
   return (
-    <div className="cbw-root" aria-live="polite">
+    <div
+      className={`cbw-root${hidden ? " is-hidden" : ""}`}
+      aria-live="polite"
+      aria-hidden={hidden || undefined}
+    >
       {!open ? (
         <button
           type="button"
           className="cbw-launcher"
           onClick={() => onOpenChange(true)}
           aria-label="Mở Trợ lý AI ScamShield"
-          title="Hỏi AI"
+          title={
+            isSessionLocked
+              ? `Tiếp tục phiên hỏi đáp (${effectiveContext.label})`
+              : "Hỏi AI"
+          }
           aria-expanded={false}
           aria-haspopup="dialog"
         >
@@ -661,9 +832,20 @@ export function ChatbotWidget({
               <div className="cbw-header-copy">
                 <h2 className="cbw-header-title">Trợ lý AI ScamShield</h2>
                 <span className="cbw-header-sub">
-                  {attachedReport
-                    ? `Bám sát báo cáo · ${attachedReport.meta.module_label}`
-                    : `Đang ở: ${pageInfo.label}`}
+                  {isSessionLocked ? (
+                    <span className="cbw-header-locked">
+                      <LockSimple size={11} weight="bold" aria-hidden="true" />
+                      <span>
+                        {attachedReport
+                          ? `Đã khóa · ${attachedReport.meta.module_label}`
+                          : `Đã khóa · ${effectiveContext.label}`}
+                      </span>
+                    </span>
+                  ) : attachedReport ? (
+                    `Bám sát báo cáo · ${attachedReport.meta.module_label}`
+                  ) : (
+                    `Đang ở: ${pageInfo.label}`
+                  )}
                 </span>
               </div>
             </div>
@@ -719,71 +901,111 @@ export function ChatbotWidget({
 
           {/* Module / Report Context Strip */}
           {viewMode === "chat" && (
-            <div
-              className={`cbw-context-strip ${attachedReport ? "is-report" : ""}`}
-            >
-              {attachedReport ? (
-                <>
-                  <div className="cbw-context-copy">
-                    <span className="cbw-context-label">
-                      <FileText size={12} weight="bold" aria-hidden="true" />
-                      <span>
-                        {attachedReport.meta.module_label}
-                        {typeof attachedReport.meta.risk_score === "number"
-                          ? ` · Rủi ro ${Math.round(attachedReport.meta.risk_score)}/100`
-                          : ""}
+            <>
+              <div
+                className={`cbw-context-strip ${attachedReport ? "is-report" : ""}${isSessionLocked ? " is-locked" : ""}`}
+              >
+                {attachedReport ? (
+                  <>
+                    <div className="cbw-context-copy">
+                      <span className="cbw-context-label">
+                        {isSessionLocked ? (
+                          <LockSimple size={12} weight="bold" aria-hidden="true" />
+                        ) : (
+                          <FileText size={12} weight="bold" aria-hidden="true" />
+                        )}
+                        <span>
+                          {attachedReport.meta.module_label}
+                          {typeof attachedReport.meta.risk_score === "number"
+                            ? ` · Rủi ro ${Math.round(attachedReport.meta.risk_score)}/100`
+                            : ""}
+                        </span>
                       </span>
-                    </span>
-                    <span
-                      className="cbw-context-name"
-                      title={attachedReport.meta.title}
-                    >
-                      {attachedReport.meta.title}
-                    </span>
-                  </div>
-                  <div className="cbw-context-btns">
-                    <button
-                      type="button"
-                      className="cbw-icon-btn"
-                      title="Gỡ báo cáo đang gắn"
-                      aria-label="Gỡ báo cáo đang gắn"
-                      onClick={handleDetachReport}
-                    >
-                      <X size={14} weight="bold" />
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="cbw-context-copy">
-                    <span className="cbw-context-hint">
-                      {hasUnattachedPageReport
-                        ? "Trang hiện tại có báo cáo sẵn sàng để hỏi AI."
-                        : `Hỏi nhanh ngay tại ${pageInfo.label} hoặc nhập báo cáo đã lưu.`}
-                    </span>
-                  </div>
-                  <div className="cbw-context-btns">
-                    {hasUnattachedPageReport ? (
-                      <button
-                        type="button"
-                        className="cbw-mini-btn is-primary"
-                        onClick={handleReattachPageReport}
+                      <span
+                        className="cbw-context-name"
+                        title={attachedReport.meta.title}
                       >
-                        Gắn báo cáo này
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="cbw-mini-btn"
-                        onClick={handleOpenImport}
-                      >
-                        Nhập báo cáo
-                      </button>
-                    )}
-                  </div>
-                </>
+                        {attachedReport.meta.title}
+                      </span>
+                    </div>
+                    <div className="cbw-context-btns">
+                      {isSessionLocked ? (
+                        <span
+                          className="cbw-lock-pill"
+                          title="Phiên đang được khóa cố định theo báo cáo này. Nhấn + để mở cuộc trò chuyện mới."
+                        >
+                          Đang khóa
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="cbw-icon-btn"
+                          title="Gỡ báo cáo đang gắn"
+                          aria-label="Gỡ báo cáo đang gắn"
+                          onClick={handleDetachReport}
+                        >
+                          <X size={14} weight="bold" />
+                        </button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="cbw-context-copy">
+                      <span className="cbw-context-hint">
+                        {isSessionLocked
+                          ? `Phiên đang khóa tại ${effectiveContext.label} — chuyển tab không đổi ngữ cảnh.`
+                          : hasUnattachedPageReport
+                            ? "Trang hiện tại có báo cáo sẵn sàng để hỏi AI."
+                            : `Hỏi nhanh ngay tại ${pageInfo.label} hoặc nhập báo cáo đã lưu.`}
+                      </span>
+                    </div>
+                    <div className="cbw-context-btns">
+                      {isSessionLocked ? (
+                        <span
+                          className="cbw-lock-pill"
+                          title="Phiên đang được khóa cố định theo phân hệ này. Nhấn + để mở cuộc trò chuyện mới."
+                        >
+                          Đang khóa
+                        </span>
+                      ) : hasUnattachedPageReport ? (
+                        <button
+                          type="button"
+                          className="cbw-mini-btn is-primary"
+                          onClick={handleReattachPageReport}
+                        >
+                          Gắn báo cáo này
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="cbw-mini-btn"
+                          onClick={handleOpenImport}
+                        >
+                          Nhập báo cáo
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {isViewingDifferentTab && (
+                <div className="cbw-drift-bar" role="status">
+                  <span className="cbw-drift-text">
+                    Đang xem <strong>{pageInfo.label}</strong> · Giữ nguyên phiên{" "}
+                    <strong>{effectiveContext.label}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="cbw-mini-btn"
+                    onClick={handleNewChat}
+                  >
+                    Chat mới tại đây
+                  </button>
+                </div>
               )}
-            </div>
+            </>
           )}
 
           {/* Body: Chat | History | Import */}
@@ -1107,7 +1329,7 @@ export function ChatbotWidget({
                   placeholder={
                     attachedReport
                       ? "Hỏi về điều khoản, điểm rủi ro, checklist..."
-                      : `Hỏi nhanh tại ${pageInfo.label}...`
+                      : `Hỏi nhanh tại ${effectiveContext.label}...`
                   }
                   disabled={sending}
                   maxLength={4000}

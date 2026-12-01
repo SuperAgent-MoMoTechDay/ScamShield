@@ -63,6 +63,7 @@ export interface ImportReportSourcePayload {
 export interface ChatbotChatRequest {
   message: string;
   mode?: ChatbotModeType;
+  context_module?: ChatbotModuleType | null;
   conversation_id?: string | null;
   conversation_title?: string | null;
   history?: ChatHistoryTurn[] | null;
@@ -480,6 +481,7 @@ export async function sendChatMessage(
   const sanitizedBody: ChatbotChatRequest = {
     message: payload.message.trim().slice(0, 4000),
     mode: payload.mode ?? "auto",
+    context_module: payload.context_module ?? null,
     conversation_id: sanitizeDocId(payload.conversation_id),
     conversation_title: payload.conversation_title
       ? payload.conversation_title.trim().slice(0, 200)
