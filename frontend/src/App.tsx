@@ -402,13 +402,25 @@ export function App() {
 
         {MarketPage ? (
           <Suspense fallback={<main id="main-content"><p role="status">Đang mở trang thị trường…</p></main>}>
-            <MarketPage
-              session={session}
-              onNavigate={navigateTo}
-              onOpenAuth={openAuth}
-              onOpenCashflow={handleOpenCashflow}
-              onLogout={handleLogout}
-            />
+            {pathname === "/stock" ? (
+              <StockPage
+                session={session}
+                onNavigate={navigateTo}
+                onOpenAuth={openAuth}
+                onOpenCashflow={handleOpenCashflow}
+                onLogout={handleLogout}
+                onActiveReportChange={setActivePageReport}
+                onOpenChatbot={handleOpenChatbotPopup}
+              />
+            ) : (
+              <GoldPage
+                session={session}
+                onNavigate={navigateTo}
+                onOpenAuth={openAuth}
+                onOpenCashflow={handleOpenCashflow}
+                onLogout={handleLogout}
+              />
+            )}
           </Suspense>
         ) : isChatbot ? (
           <ChatbotPage
