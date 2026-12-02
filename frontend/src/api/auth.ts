@@ -166,7 +166,13 @@ export async function requestJson<T>(
   let response: Response;
   try {
     response = await fetch(buildUrl(path), init);
-  } catch {
+  } catch (err) {
+    if (
+      init.signal?.aborted ||
+      (err instanceof DOMException && err.name === "AbortError")
+    ) {
+      throw err;
+    }
     throw new AuthApiError(
       "Không kết nối được tới máy chủ API. Hãy kiểm tra backend (port 8000) đã chạy chưa.",
       0,

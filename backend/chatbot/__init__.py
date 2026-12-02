@@ -21,9 +21,10 @@ from .router import (
     RoutingResult,
     detect_module_intent,
 )
-from .service import ChatbotReply, ChatbotService
+from .service import ChatStreamEvent, ChatbotReply, ChatbotService
 
 __all__ = [
+    "ChatStreamEvent",
     "ChatbotReply",
     "ChatbotService",
     "ImportedReportContext",

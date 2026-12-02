@@ -17,7 +17,7 @@ ReportModuleType = Literal[
     "generic",
 ]
 
-MAX_CONTEXT_CHARS = 14_000
+MAX_CONTEXT_CHARS = 8_500
 
 _MODULE_LABELS: dict[str, str] = {
     "real-estate": "Thẩm định Bất động sản",

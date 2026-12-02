@@ -250,7 +250,12 @@ export function DashboardPage({
         });
         setSlice({ items: mapped, loading: false, error: null });
       } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === "AbortError")
+        ) {
+          return;
+        }
         setSlice((prev) => ({
           ...prev,
           loading: false,

@@ -1,4 +1,4 @@
-import { AuthApiError, requestJson } from "./auth";
+import { AuthApiError, getApiBaseUrl, requestJson } from "./auth";
 
 export type ChatbotModuleType =
   | "fraud"
@@ -467,18 +467,21 @@ export function buildChatbotReportUrl(options: {
   return qs ? `/chatbot?${qs}` : "/chatbot";
 }
 
-export async function sendChatMessage(
-  payload: ChatbotChatRequest,
-  idToken?: string | null
-): Promise<ChatbotChatResponse> {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  if (idToken) {
-    headers.Authorization = `Bearer ${idToken}`;
-  }
+export interface ChatStreamMetaEvent {
+  intent?: ChatbotIntentType;
+  used_llm?: boolean;
+  model?: string | null;
+  conversation_id?: string | null;
+  report_meta?: ReportContextMeta | null;
+}
 
-  const sanitizedBody: ChatbotChatRequest = {
+export interface ChatStreamCallbacks {
+  onMeta?: (meta: ChatStreamMetaEvent) => void;
+  onDelta: (text: string) => void;
+}
+
+function sanitizeChatRequest(payload: ChatbotChatRequest): ChatbotChatRequest {
+  return {
     message: payload.message.trim().slice(0, 4000),
     mode: payload.mode ?? "auto",
     context_module: payload.context_module ?? null,
@@ -492,7 +495,7 @@ export async function sendChatMessage(
           .slice(-10)
           .map((item) => ({
             role: item.role,
-            content: item.content.trim().slice(0, 12000),
+            content: item.content.trim().slice(0, 3000),
           }))
       : null,
     report_context: payload.report_context
@@ -509,12 +512,196 @@ export async function sendChatMessage(
     import_source: payload.import_source ?? null,
     persist_to_firebase: payload.persist_to_firebase ?? true,
   };
+}
+
+export async function sendChatMessage(
+  payload: ChatbotChatRequest,
+  idToken?: string | null
+): Promise<ChatbotChatResponse> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (idToken) {
+    headers.Authorization = `Bearer ${idToken}`;
+  }
 
   return requestJson<ChatbotChatResponse>("/api/chatbot/chat", {
     method: "POST",
     headers,
-    body: JSON.stringify(sanitizedBody),
+    body: JSON.stringify(sanitizeChatRequest(payload)),
   });
+}
+
+function parseSseFrame(rawFrame: string): { event: string; data: string } | null {
+  let eventName = "message";
+  const dataLines: string[] = [];
+  for (const rawLine of rawFrame.split(/\r?\n/)) {
+    if (!rawLine || rawLine.startsWith(":")) continue;
+    if (rawLine.startsWith("event:")) {
+      eventName = rawLine.slice(6).trim() || "message";
+    } else if (rawLine.startsWith("data:")) {
+      dataLines.push(rawLine.slice(5).trimStart());
+    }
+  }
+  if (dataLines.length === 0) return null;
+  return { event: eventName, data: dataLines.join("\n") };
+}
+
+export async function sendChatMessageStream(
+  payload: ChatbotChatRequest,
+  idToken: string | null | undefined,
+  callbacks: ChatStreamCallbacks,
+  signal?: AbortSignal
+): Promise<ChatbotChatResponse> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "text/event-stream",
+  };
+  if (idToken) {
+    headers.Authorization = `Bearer ${idToken}`;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${getApiBaseUrl()}/api/chatbot/chat/stream`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(sanitizeChatRequest(payload)),
+      signal,
+    });
+  } catch (err) {
+    if (
+      signal?.aborted ||
+      (err instanceof DOMException && err.name === "AbortError")
+    ) {
+      throw err;
+    }
+    throw new AuthApiError(
+      "Không kết nối được tới máy chủ API. Hãy kiểm tra backend (port 8000) đã chạy chưa.",
+      0,
+      "NETWORK_ERROR"
+    );
+  }
+
+  if (!response.ok) {
+    let detail = response.statusText || "Request failed";
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (typeof body.detail === "string" && body.detail.trim()) {
+        detail = body.detail.trim();
+      }
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new AuthApiError(detail, response.status, detail);
+  }
+
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+  if (!contentType.includes("text/event-stream") || !response.body) {
+    const jsonRes = (await response.json()) as ChatbotChatResponse;
+    if (jsonRes.reply) {
+      callbacks.onDelta(jsonRes.reply);
+    }
+    return jsonRes;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let accumulated = "";
+  const streamState: {
+    doneResponse: ChatbotChatResponse | null;
+    lastMeta: ChatStreamMetaEvent | null;
+  } = {
+    doneResponse: null,
+    lastMeta: null,
+  };
+
+  const processFrame = (rawFrame: string) => {
+    const parsed = parseSseFrame(rawFrame);
+    if (!parsed) return;
+    let obj: Record<string, unknown>;
+    try {
+      obj = JSON.parse(parsed.data) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+
+    if (parsed.event === "meta") {
+      streamState.lastMeta = obj as ChatStreamMetaEvent;
+      callbacks.onMeta?.(streamState.lastMeta);
+    } else if (parsed.event === "delta") {
+      const text = typeof obj.text === "string" ? obj.text : "";
+      if (text) {
+        accumulated += text;
+        callbacks.onDelta(text);
+      }
+    } else if (parsed.event === "done") {
+      streamState.doneResponse = obj as unknown as ChatbotChatResponse;
+    } else if (parsed.event === "error") {
+      const detail =
+        typeof obj.detail === "string" && obj.detail.trim()
+          ? obj.detail.trim()
+          : "Không thể kết nối dịch vụ AI lúc này. Vui lòng thử lại.";
+      const code = typeof obj.status === "number" ? obj.status : 502;
+      throw new AuthApiError(detail, code, detail);
+    }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = frames.pop() ?? "";
+      for (const frame of frames) {
+        if (frame.trim()) {
+          processFrame(frame);
+        }
+      }
+    }
+
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      for (const frame of buffer.split(/\r?\n\r?\n/)) {
+        if (frame.trim()) {
+          processFrame(frame);
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (streamState.doneResponse) {
+    return streamState.doneResponse;
+  }
+
+  if (accumulated.trim()) {
+    const meta = streamState.lastMeta;
+    return {
+      reply: accumulated.trim(),
+      intent: meta?.intent ?? "general",
+      suggested_modules: [],
+      follow_up_questions: [],
+      used_llm: meta?.used_llm ?? true,
+      model: meta?.model ?? null,
+      history_window_used: 0,
+      conversation_id:
+        meta?.conversation_id ??
+        response.headers.get("X-Chatbot-Conversation-Id"),
+      persistence_scheduled: false,
+      report_meta: meta?.report_meta ?? null,
+    };
+  }
+
+  throw new AuthApiError(
+    "Không nhận được phản hồi từ trợ lý AI. Vui lòng thử lại.",
+    502,
+    "EMPTY_STREAM"
+  );
 }
 
 export async function detectChatbotModule(

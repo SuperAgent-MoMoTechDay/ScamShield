@@ -6,7 +6,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import Any, Literal, Mapping, Sequence
+from typing import Any, AsyncIterator, Literal, Mapping, Sequence
 
 from langchain_core.language_models.chat_models import BaseChatModel
 
@@ -60,6 +60,16 @@ class ChatbotReply:
             "history_window_used": self.history_window_used,
             "report_meta": self.report_meta,
         }
+
+
+@dataclass
+class ChatStreamEvent:
+    """Single unit yielded by `ChatbotService.chat_stream`."""
+
+    type: Literal["meta", "delta", "done"]
+    text: str | None = None
+    reply: ChatbotReply | None = None
+    meta: dict[str, Any] | None = None
 
 
 def _parse_router_json(raw_text: str) -> dict[str, Any] | None:
@@ -117,6 +127,7 @@ class ChatbotService:
                 return self._llm
             self._router_llm = ScamShieldChatModel(
                 temperature=0.0,
+                max_tokens=320,
                 response_format={"type": "json_object"},
             )
         return self._router_llm
@@ -380,3 +391,195 @@ class ChatbotService:
                 logger.warning("General assistant fallback failed: %s", exc)
 
         return routing_reply
+
+    async def _emit_instant_reply(
+        self, reply: ChatbotReply
+    ) -> AsyncIterator[ChatStreamEvent]:
+        yield ChatStreamEvent(
+            type="meta",
+            meta={
+                "intent": reply.intent,
+                "used_llm": reply.used_llm,
+                "model": reply.model,
+                "report_meta": reply.report_meta,
+            },
+        )
+        if reply.reply:
+            yield ChatStreamEvent(type="delta", text=reply.reply)
+        yield ChatStreamEvent(type="done", reply=reply)
+
+    async def chat_stream(
+        self,
+        message: str,
+        *,
+        history: Sequence[Mapping[str, Any]] | None = None,
+        report_context: ImportedReportContext | None = None,
+        mode: ChatMode = "auto",
+        context_module: str | None = None,
+    ) -> AsyncIterator[ChatStreamEvent]:
+        """Streaming entrypoint yielding token deltas immediately via LangChain `.astream()`."""
+        cleaned_message = message.strip()
+        if not cleaned_message:
+            raise ValueError("Nội dung câu hỏi không được để trống.")
+
+        if mode == "module_router":
+            reply = await self.detect_module(
+                cleaned_message, history=history, allow_llm_fallback=True
+            )
+            async for ev in self._emit_instant_reply(reply):
+                yield ev
+            return
+
+        if report_context is not None:
+            lc_history = build_history_messages(
+                history, max_messages=self.max_history_messages
+            )
+            formatted_context = format_report_for_prompt(report_context)
+            llm = self._get_llm()
+            if not self._can_call_llm(llm):
+                raise ValueError(
+                    "Chưa cấu hình OPENAI_API_KEY (hoặc LLM_API_KEY) trên máy chủ để trả lời câu hỏi về báo cáo."
+                )
+
+            report_meta = report_context.to_metadata_dict()
+            model_label = self._model_label(llm)
+            yield ChatStreamEvent(
+                type="meta",
+                meta={
+                    "intent": "report_qa",
+                    "used_llm": True,
+                    "model": model_label,
+                    "report_meta": report_meta,
+                },
+            )
+
+            chain = build_report_qa_chain(llm, module=report_context.module)
+            parts: list[str] = []
+            async for chunk in chain.astream(
+                {
+                    "report_context": formatted_context,
+                    "history": lc_history,
+                    "question": cleaned_message,
+                }
+            ):
+                if isinstance(chunk, str) and chunk:
+                    parts.append(chunk)
+                    yield ChatStreamEvent(type="delta", text=chunk)
+
+            cleaned_answer = "".join(parts).strip()
+            if not cleaned_answer:
+                raise RuntimeError("Mô hình AI không trả về nội dung phản hồi.")
+
+            yield ChatStreamEvent(
+                type="done",
+                reply=ChatbotReply(
+                    reply=cleaned_answer,
+                    intent="report_qa",
+                    suggested_modules=[],
+                    follow_up_questions=_build_report_followup_questions(
+                        report_context, cleaned_message
+                    ),
+                    used_llm=True,
+                    model=model_label,
+                    history_window_used=len(lc_history),
+                    report_meta=report_meta,
+                ),
+            )
+            return
+
+        if mode == "report_qa":
+            reply = await self.chat(
+                cleaned_message,
+                history=history,
+                report_context=None,
+                mode="report_qa",
+                context_module=context_module,
+            )
+            async for ev in self._emit_instant_reply(reply):
+                yield ev
+            return
+
+        lc_history = build_history_messages(
+            history, max_messages=self.max_history_messages
+        )
+        quick_routing = detect_module_intent(cleaned_message)
+
+        # In a pinned module workspace, route instantly only if the user asks about a different module.
+        # Outside a module workspace, route instantly whenever deterministic keywords match.
+        should_instant_route = (
+            quick_routing.matched
+            and quick_routing.primary is not None
+            and (
+                not (context_module and context_module in MODULE_CATALOG)
+                or quick_routing.primary.module != context_module
+            )
+        )
+        if should_instant_route:
+            reply = ChatbotReply(
+                reply=quick_routing.reply_markdown,
+                intent="module_routing",
+                suggested_modules=quick_routing.suggestions,
+                follow_up_questions=quick_routing.follow_up_questions,
+                used_llm=False,
+                model="lightweight-keyword-router",
+                history_window_used=len(lc_history),
+            )
+            async for ev in self._emit_instant_reply(reply):
+                yield ev
+            return
+
+        # Stream directly with a single general assistant LLM call (eliminates double LLM routing).
+        llm = self._get_llm()
+        if self._can_call_llm(llm):
+            model_label = self._model_label(llm)
+            yield ChatStreamEvent(
+                type="meta",
+                meta={
+                    "intent": "general",
+                    "used_llm": True,
+                    "model": model_label,
+                    "report_meta": None,
+                },
+            )
+            chain = build_general_assistant_chain(
+                llm,
+                context_module=(
+                    context_module if context_module in MODULE_CATALOG else None
+                ),
+            )
+            parts = []
+            async for chunk in chain.astream(
+                {"history": lc_history, "question": cleaned_message}
+            ):
+                if isinstance(chunk, str) and chunk:
+                    parts.append(chunk)
+                    yield ChatStreamEvent(type="delta", text=chunk)
+
+            cleaned_answer = "".join(parts).strip()
+            if cleaned_answer:
+                yield ChatStreamEvent(
+                    type="done",
+                    reply=ChatbotReply(
+                        reply=cleaned_answer,
+                        intent="general",
+                        suggested_modules=[],
+                        follow_up_questions=quick_routing.follow_up_questions,
+                        used_llm=True,
+                        model=model_label,
+                        history_window_used=len(lc_history),
+                    ),
+                )
+                return
+
+        # Fallback template overview when no LLM key is configured or stream produced nothing.
+        fallback_reply = ChatbotReply(
+            reply=quick_routing.reply_markdown,
+            intent="general",
+            suggested_modules=[],
+            follow_up_questions=quick_routing.follow_up_questions,
+            used_llm=False,
+            model="lightweight-keyword-router",
+            history_window_used=len(lc_history),
+        )
+        async for ev in self._emit_instant_reply(fallback_reply):
+            yield ev

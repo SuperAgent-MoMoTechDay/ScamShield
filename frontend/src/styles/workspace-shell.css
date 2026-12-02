@@ -371,12 +371,22 @@
 }
 
 .workspace-theme .ws-page-title {
+  display: inline-block;
   margin: 0;
   font-size: var(--ws-h1-size);
   line-height: var(--ws-h1-line);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: var(--ws-ink);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0D2030;
+  background: linear-gradient(
+    95deg,
+    #0D2030 0%,
+    #135E69 52%,
+    #14B8A6 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .workspace-theme .ws-page-subtitle {

@@ -1,0 +1,22 @@
+name: scamshield
+
+services:
+  scameshield:
+    image: ${APP_IMAGE:?APP_IMAGE is required}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    env_file:
+      - ./backend.env
+    environment:
+      UVICORN_WORKERS: "1"
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/service-account.json
+
+    volumes: 
+      - stock_data:/app/backend/stock/data
+      - gold_data:/app/backend/gold/data
+      - ./service-account.json:/run/secrets/service-account.json:ro
+  
+volumes:
+  stock_data:
+  gold_data:

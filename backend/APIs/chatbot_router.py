@@ -14,9 +14,10 @@ Endpoints:
 
 from __future__ import annotations
 
+import json
 import logging
 from datetime import datetime, timezone
-from typing import Annotated, Any
+from typing import Annotated, Any, AsyncIterator
 from uuid import uuid4
 
 import httpx
@@ -31,6 +32,7 @@ from fastapi import (
     Response,
     status,
 )
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
 
 from backend.Database import (
@@ -78,8 +80,18 @@ HistoryLimit = Annotated[int, Query(ge=1, le=100)]
 HistoryPageToken = Annotated[str | None, Query(min_length=1, max_length=8192)]
 
 
+_DEFAULT_CHATBOT_SERVICE: ChatbotService | None = None
+
+
 def get_chatbot_service() -> ChatbotService:
-    return ChatbotService()
+    global _DEFAULT_CHATBOT_SERVICE
+    if _DEFAULT_CHATBOT_SERVICE is None:
+        _DEFAULT_CHATBOT_SERVICE = ChatbotService()
+    return _DEFAULT_CHATBOT_SERVICE
+
+
+def _sse_frame(event_name: str, data: dict[str, Any]) -> str:
+    return f"event: {event_name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
 def get_chatbot_conversations(
@@ -293,17 +305,16 @@ async def import_report_for_chatbot(
     }
 
 
-@chatbot_router.post("/chat", response_model=ChatbotChatResponse)
-async def chat_with_assistant(
+async def _resolve_chat_inputs(
     payload: ChatbotChatRequest,
     request: Request,
-    response: Response,
-    background_tasks: BackgroundTasks,
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
-    service: ChatbotService = Depends(get_chatbot_service),
-) -> dict[str, Any]:
-    """Unified Chatbot endpoint: answers FIRST, persists to Firebase asynchronously in background."""
-    started_at = datetime.now(timezone.utc)
+    credentials: HTTPAuthorizationCredentials | None,
+) -> tuple[
+    str | None,
+    ChatbotConversations | None,
+    ImportedReportContext | None,
+    list[dict[str, Any]],
+]:
     id_token = _extract_optional_bearer(credentials)
     accounts = _resolve_optional_accounts(request) if id_token else None
     history_store = ChatbotConversations(accounts) if accounts is not None else None
@@ -353,9 +364,13 @@ async def chat_with_assistant(
         except FirebaseError:
             history_items = []
 
-    # If resuming an existing Firebase conversation without inline report, try restoring saved context
+    # Only query Firestore for saved report context when client did NOT supply session state
+    # (e.g. direct API call without `history`) or explicitly asked for `report_qa` without inline context.
+    # Avoids an extra Firestore round-trip before LLM call on every normal UI chat turn.
+    should_lookup_saved_context = payload.history is None or payload.mode == "report_qa"
     if (
-        resolved_context is None
+        should_lookup_saved_context
+        and resolved_context is None
         and payload.conversation_id
         and id_token
         and history_store is not None
@@ -388,6 +403,24 @@ async def chat_with_assistant(
                 )
         except (FirebaseError, HTTPException):
             pass
+
+    return id_token, history_store, resolved_context, history_items
+
+
+@chatbot_router.post("/chat", response_model=ChatbotChatResponse)
+async def chat_with_assistant(
+    payload: ChatbotChatRequest,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    service: ChatbotService = Depends(get_chatbot_service),
+) -> dict[str, Any]:
+    """Unified Chatbot endpoint: answers FIRST, persists to Firebase asynchronously in background."""
+    started_at = datetime.now(timezone.utc)
+    id_token, history_store, resolved_context, history_items = await _resolve_chat_inputs(
+        payload, request, credentials
+    )
 
     # 3. Execute Chatbot logic FIRST to minimize user wait time
     try:
@@ -451,6 +484,124 @@ async def chat_with_assistant(
         "conversation_id": target_conversation_id,
         "persistence_scheduled": persistence_scheduled,
     }
+
+
+@chatbot_router.post("/chat/stream")
+async def chat_with_assistant_stream(
+    payload: ChatbotChatRequest,
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    service: ChatbotService = Depends(get_chatbot_service),
+) -> StreamingResponse:
+    """SSE streaming Chatbot endpoint (`meta` -> `delta`* -> `done` | `error`)."""
+    started_at = datetime.now(timezone.utc)
+    id_token, history_store, resolved_context, history_items = await _resolve_chat_inputs(
+        payload, request, credentials
+    )
+
+    will_persist = bool(payload.persist_to_firebase and id_token and history_store is not None)
+    create_if_missing = payload.conversation_id is None
+    target_conversation_id = (
+        payload.conversation_id or uuid4().hex if will_persist else payload.conversation_id
+    )
+
+    background_tasks = BackgroundTasks()
+    headers: dict[str, str] = {
+        "Cache-Control": "no-cache, no-store",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no",
+    }
+    if target_conversation_id:
+        headers["X-Chatbot-Conversation-Id"] = target_conversation_id
+
+    async def event_generator() -> AsyncIterator[str]:
+        try:
+            async for ev in service.chat_stream(
+                payload.message,
+                history=history_items,
+                report_context=resolved_context,
+                mode=payload.mode,
+                context_module=payload.context_module,
+            ):
+                if ev.type == "meta" and ev.meta is not None:
+                    yield _sse_frame(
+                        "meta",
+                        {
+                            **ev.meta,
+                            "conversation_id": target_conversation_id,
+                        },
+                    )
+                elif ev.type == "delta" and ev.text:
+                    yield _sse_frame("delta", {"text": ev.text})
+                elif ev.type == "done" and ev.reply is not None:
+                    reply = ev.reply
+                    persistence_scheduled = False
+                    if (
+                        will_persist
+                        and id_token
+                        and history_store is not None
+                        and target_conversation_id
+                    ):
+                        background_tasks.add_task(
+                            _persist_chat_turn_background,
+                            history_store,
+                            id_token=id_token,
+                            user_message=payload.message,
+                            assistant_reply=reply.reply,
+                            intent=reply.intent,
+                            suggested_modules=[
+                                item.to_dict() for item in reply.suggested_modules
+                            ],
+                            follow_up_questions=reply.follow_up_questions,
+                            conversation_id=target_conversation_id,
+                            create_conversation_if_missing=create_if_missing,
+                            conversation_title=payload.conversation_title,
+                            report_context=resolved_context,
+                            request_id=uuid4().hex,
+                            created_at=started_at,
+                        )
+                        persistence_scheduled = True
+
+                    yield _sse_frame(
+                        "done",
+                        {
+                            **reply.to_dict(),
+                            "conversation_id": target_conversation_id,
+                            "persistence_scheduled": persistence_scheduled,
+                        },
+                    )
+        except ValueError as exc:
+            detail = str(exc)
+            code = (
+                status.HTTP_503_SERVICE_UNAVAILABLE
+                if "OPENAI_API_KEY" in detail or "LLM_API_KEY" in detail
+                else status.HTTP_422_UNPROCESSABLE_ENTITY
+            )
+            yield _sse_frame("error", {"detail": detail, "status": code})
+        except httpx.TimeoutException:
+            yield _sse_frame(
+                "error",
+                {
+                    "detail": "Trợ lý AI phản hồi quá chậm. Vui lòng thử lại sau giây lát.",
+                    "status": status.HTTP_504_GATEWAY_TIMEOUT,
+                },
+            )
+        except (httpx.HTTPError, RuntimeError) as exc:
+            logger.warning("Chatbot streaming LLM failure: %s", exc)
+            yield _sse_frame(
+                "error",
+                {
+                    "detail": "Không thể kết nối dịch vụ AI lúc này. Vui lòng thử lại.",
+                    "status": status.HTTP_502_BAD_GATEWAY,
+                },
+            )
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers=headers,
+        background=background_tasks,
+    )
 
 
 @chatbot_router.post(

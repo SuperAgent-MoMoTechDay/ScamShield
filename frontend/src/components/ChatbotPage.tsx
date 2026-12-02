@@ -19,6 +19,7 @@ import {
   PaperPlaneRight,
   Plus,
   SignIn,
+  Stop,
   Wallet,
   X,
 } from "@phosphor-icons/react";
@@ -31,7 +32,7 @@ import {
   importReportForChatbot,
   listChatbotConversations,
   listChatbotMessages,
-  sendChatMessage,
+  sendChatMessageStream,
   type ChatHistoryTurn,
   type ChatbotConversation,
   type ChatbotIntentType,
@@ -83,6 +84,7 @@ interface LocalChatMessage {
   suggestedModules?: ModuleSuggestion[];
   followUpQuestions?: string[];
   createdAt?: string;
+  isStreaming?: boolean;
 }
 
 interface ActiveReportState {
@@ -183,19 +185,35 @@ export function ChatbotPage({
   const [importingId, setImportingId] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const messagesScrollRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const consumedHandoffRef = useRef(false);
   const lastImportedQueryKeyRef = useRef<string | null>(null);
-
-  const scrollToBottom = useCallback(() => {
-    window.requestAnimationFrame(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-    });
-  }, []);
+  const streamAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages.length, sending, scrollToBottom]);
+    return () => {
+      streamAbortRef.current?.abort();
+    };
+  }, []);
+
+  const lastMessageLength =
+    messages.length > 0 ? messages[messages.length - 1].content.length : 0;
+
+  useEffect(() => {
+    const container = messagesScrollRef.current;
+    if (container && sending) {
+      const distanceFromBottom =
+        container.scrollHeight - container.scrollTop - container.clientHeight;
+      if (distanceFromBottom > 160) return;
+    }
+    window.requestAnimationFrame(() => {
+      messagesEndRef.current?.scrollIntoView({
+        behavior: sending ? "auto" : "smooth",
+        block: "end",
+      });
+    });
+  }, [messages.length, lastMessageLength, sending]);
 
   // 1. Consume pending report passed from "Hỏi AI" button on module pages (works for guests & authed users)
   useEffect(() => {
@@ -501,7 +519,15 @@ export function ChatbotPage({
     }
   };
 
+  const handleStopStreaming = () => {
+    streamAbortRef.current?.abort();
+    streamAbortRef.current = null;
+  };
+
   const handleStartNewChat = () => {
+    streamAbortRef.current?.abort();
+    streamAbortRef.current = null;
+    setSending(false);
     setActiveConversationId(null);
     setMessages([]);
     setPageError(null);
@@ -531,21 +557,50 @@ export function ChatbotPage({
       }
 
       const historyWindow: ChatHistoryTurn[] = messages
+        .filter((m) => !m.isStreaming && m.content.trim().length > 0)
         .slice(-MAX_HISTORY_WINDOW)
         .map((m) => ({ role: m.role, content: m.content }));
 
+      const now = Date.now();
       const optimisticUserMsg: LocalChatMessage = {
-        id: `user-${Date.now()}`,
+        id: `user-${now}`,
         role: "user",
         content: text,
         createdAt: new Date().toISOString(),
       };
+      const assistantId = `assistant-${now + 1}`;
+      const placeholderAssistant: LocalChatMessage = {
+        id: assistantId,
+        role: "assistant",
+        content: "",
+        createdAt: new Date().toISOString(),
+        isStreaming: true,
+      };
 
-      setMessages((prev) => [...prev, optimisticUserMsg]);
+      setMessages((prev) => [...prev, optimisticUserMsg, placeholderAssistant]);
       setSending(true);
 
+      const controller = new AbortController();
+      streamAbortRef.current = controller;
+
+      let pendingChunk = "";
+      let rafId: number | null = null;
+      let streamedText = "";
+
+      const flushPendingChunk = () => {
+        rafId = null;
+        if (!pendingChunk) return;
+        const batch = pendingChunk;
+        pendingChunk = "";
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId ? { ...m, content: m.content + batch } : m
+          )
+        );
+      };
+
       try {
-        const res = await sendChatMessage(
+        const res = await sendChatMessageStream(
           {
             message: text,
             mode: activeReport ? "report_qa" : "auto",
@@ -565,21 +620,45 @@ export function ChatbotPage({
               : null,
             persist_to_firebase: Boolean(session),
           },
-          session?.idToken ?? null
+          session?.idToken ?? null,
+          {
+            onMeta: (meta) => {
+              if (meta.conversation_id && meta.conversation_id !== activeConversationId) {
+                setActiveConversationId(meta.conversation_id);
+                onSyncConversationUrl(meta.conversation_id, true);
+              }
+            },
+            onDelta: (delta) => {
+              streamedText += delta;
+              pendingChunk += delta;
+              if (rafId === null) {
+                rafId = window.requestAnimationFrame(flushPendingChunk);
+              }
+            },
+          },
+          controller.signal
         );
 
-        const assistantMsg: LocalChatMessage = {
-          id: `assistant-${Date.now()}`,
-          role: "assistant",
-          content: res.reply,
-          intent: res.intent,
-          suggestedModules: res.suggested_modules ?? [],
-          followUpQuestions: res.follow_up_questions ?? [],
-          createdAt: new Date().toISOString(),
-        };
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        pendingChunk = "";
 
-        // Display AI reply immediately first
-        setMessages((prev) => [...prev, assistantMsg]);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  content: res.reply,
+                  intent: res.intent,
+                  suggestedModules: res.suggested_modules ?? [],
+                  followUpQuestions: res.follow_up_questions ?? [],
+                  isStreaming: false,
+                }
+              : m
+          )
+        );
 
         if (res.report_meta && activeReport) {
           setActiveReport({ meta: res.report_meta, report: activeReport.report });
@@ -600,13 +679,51 @@ export function ChatbotPage({
           }
         }
       } catch (err) {
-        setPageError(
-          describeChatbotError(
-            err,
-            "Không thể gửi câu hỏi lúc này. Vui lòng thử lại."
-          )
-        );
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        if (pendingChunk) {
+          const remaining = pendingChunk;
+          pendingChunk = "";
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId ? { ...m, content: m.content + remaining } : m
+            )
+          );
+        }
+
+        const isAborted =
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === "AbortError");
+
+        if (isAborted) {
+          setMessages((prev) =>
+            prev
+              .map((m) =>
+                m.id === assistantId ? { ...m, isStreaming: false } : m
+              )
+              .filter((m) => !(m.id === assistantId && !m.content.trim()))
+          );
+        } else {
+          setMessages((prev) =>
+            prev
+              .map((m) =>
+                m.id === assistantId ? { ...m, isStreaming: false } : m
+              )
+              .filter((m) => !(m.id === assistantId && !streamedText.trim() && !m.content.trim()))
+          );
+          setPageError(
+            describeChatbotError(
+              err,
+              "Không thể gửi câu hỏi lúc này. Vui lòng thử lại."
+            )
+          );
+        }
       } finally {
+        if (streamAbortRef.current === controller) {
+          streamAbortRef.current = null;
+        }
         setSending(false);
       }
     },
@@ -900,7 +1017,7 @@ export function ChatbotPage({
           </div>
 
           {/* Message Stream */}
-          <div className="cb-messages" role="log" aria-live="polite">
+          <div className="cb-messages" ref={messagesScrollRef} role="log" aria-live="polite">
             {messagesLoading ? (
               <WorkspaceSkeletonRows rows={4} />
             ) : messages.length === 0 ? (
@@ -971,15 +1088,38 @@ export function ChatbotPage({
                     </span>
                   )}
 
-                  <div className="cb-msg-bubble">
+                  <div
+                    className={`cb-msg-bubble${
+                      msg.isStreaming && !msg.content ? " is-typing" : ""
+                    }`}
+                  >
                     {msg.role === "user" ? (
                       <span>{msg.content}</span>
+                    ) : msg.isStreaming && !msg.content ? (
+                      <div
+                        className="cb-typing"
+                        role="status"
+                        aria-label="Trợ lý AI đang phân tích"
+                      >
+                        <span className="cb-typing-dots" aria-hidden="true">
+                          <span />
+                          <span />
+                          <span />
+                        </span>
+                        <span className="cb-typing-label">Đang phân tích</span>
+                      </div>
                     ) : (
                       <>
                         <RichMarkdown
                           content={msg.content}
                           onNavigate={onNavigate}
                         />
+                        {msg.isStreaming && (
+                          <span
+                            className="cb-stream-cursor"
+                            aria-label="Đang trả lời"
+                          />
+                        )}
 
                         {msg.suggestedModules && msg.suggestedModules.length > 0 && (
                           <div className="cb-module-cards">
@@ -1047,28 +1187,6 @@ export function ChatbotPage({
               ))
             )}
 
-            {sending && (
-              <div className="cb-msg-row is-assistant">
-                <span className="cb-msg-avatar" aria-hidden="true">
-                  <img
-                    src={mascotLogo}
-                    alt=""
-                    className="cb-msg-avatar-mascot"
-                  />
-                </span>
-                <div className="cb-msg-bubble">
-                  <div className="cb-typing">
-                    <span>Trợ lý AI đang phân tích</span>
-                    <span className="cb-typing-dots" aria-hidden="true">
-                      <span />
-                      <span />
-                      <span />
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {pageError && (
               <WorkspaceErrorCallout
                 message={pageError}
@@ -1101,16 +1219,28 @@ export function ChatbotPage({
                 disabled={sending}
                 maxLength={4000}
               />
-              <button
-                type="button"
-                className="ws-btn ws-btn-primary ws-btn-sm"
-                disabled={sending || !inputValue.trim()}
-                onClick={() => void handleSend()}
-                aria-label="Gửi câu hỏi"
-              >
-                <PaperPlaneRight size={15} weight="bold" aria-hidden="true" />
-                <span>Gửi</span>
-              </button>
+              {sending ? (
+                <button
+                  type="button"
+                  className="ws-btn ws-btn-secondary ws-btn-sm"
+                  onClick={handleStopStreaming}
+                  aria-label="Dừng trả lời"
+                >
+                  <Stop size={15} weight="fill" aria-hidden="true" />
+                  <span>Dừng</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ws-btn ws-btn-primary ws-btn-sm"
+                  disabled={!inputValue.trim()}
+                  onClick={() => void handleSend()}
+                  aria-label="Gửi câu hỏi"
+                >
+                  <PaperPlaneRight size={15} weight="bold" aria-hidden="true" />
+                  <span>Gửi</span>
+                </button>
+              )}
             </div>
             <div className="cb-composer-foot">
               <span>

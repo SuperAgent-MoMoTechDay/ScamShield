@@ -23,6 +23,7 @@ import {
   PaperPlaneRight,
   Plus,
   SignIn,
+  Stop,
   Wallet,
   X,
 } from "@phosphor-icons/react";
@@ -37,7 +38,7 @@ import {
   listChatbotConversations,
   listChatbotMessages,
   savePendingChatbotReport,
-  sendChatMessage,
+  sendChatMessageStream,
   type ActivePageReport,
   type ChatHistoryTurn,
   type ChatbotConversation,
@@ -82,6 +83,7 @@ interface LocalMessage {
   intent?: ChatbotIntentType;
   suggestedModules?: ModuleSuggestion[];
   followUpQuestions?: string[];
+  isStreaming?: boolean;
 }
 
 interface AttachedReportState {
@@ -248,9 +250,11 @@ export function ChatbotWidget({
   const [importingId, setImportingId] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const prevPageReportRef = useRef<Record<string, unknown> | null>(null);
   const lastHandledAttachTickRef = useRef<number>(attachRequestTick);
+  const streamAbortRef = useRef<AbortController | null>(null);
 
   const pageInfo = useMemo(() => getPageModuleInfo(currentPath), [currentPath]);
 
@@ -351,11 +355,31 @@ export function ChatbotWidget({
   }, [currentPath, isSessionLocked]);
 
   useEffect(() => {
+    return () => {
+      streamAbortRef.current?.abort();
+    };
+  }, []);
+
+  const lastMessageLength =
+    messages.length > 0 ? messages[messages.length - 1].content.length : 0;
+
+  useEffect(() => {
     if (!open || viewMode !== "chat") return;
+    const container = bodyScrollRef.current;
+    if (container) {
+      const distanceFromBottom =
+        container.scrollHeight - container.scrollTop - container.clientHeight;
+      if (distanceFromBottom > 140 && sending) {
+        return;
+      }
+    }
     window.requestAnimationFrame(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      messagesEndRef.current?.scrollIntoView({
+        behavior: sending ? "auto" : "smooth",
+        block: "end",
+      });
     });
-  }, [open, viewMode, messages.length, sending]);
+  }, [open, viewMode, messages.length, lastMessageLength, sending]);
 
   useEffect(() => {
     if (open && viewMode === "chat") {
@@ -569,7 +593,15 @@ export function ChatbotWidget({
     setAttachedReport(null);
   };
 
+  const handleStopStreaming = () => {
+    streamAbortRef.current?.abort();
+    streamAbortRef.current = null;
+  };
+
   const handleNewChat = () => {
+    streamAbortRef.current?.abort();
+    streamAbortRef.current = null;
+    setSending(false);
     setActiveConversationId(null);
     setMessages([]);
     setLockedContext(null);
@@ -675,19 +707,47 @@ export function ChatbotWidget({
       }
 
       const historyWindow: ChatHistoryTurn[] = messages
+        .filter((m) => !m.isStreaming && m.content.trim().length > 0)
         .slice(-MAX_HISTORY_WINDOW)
         .map((m) => ({ role: m.role, content: m.content }));
 
+      const now = Date.now();
       const userMsg: LocalMessage = {
-        id: `u-${Date.now()}`,
+        id: `u-${now}`,
         role: "user",
         content: text,
       };
-      setMessages((prev) => [...prev, userMsg]);
+      const assistantId = `a-${now + 1}`;
+      const placeholderAssistant: LocalMessage = {
+        id: assistantId,
+        role: "assistant",
+        content: "",
+        isStreaming: true,
+      };
+      setMessages((prev) => [...prev, userMsg, placeholderAssistant]);
       setSending(true);
 
+      const controller = new AbortController();
+      streamAbortRef.current = controller;
+
+      let pendingChunk = "";
+      let rafId: number | null = null;
+      let streamedText = "";
+
+      const flushPendingChunk = () => {
+        rafId = null;
+        if (!pendingChunk) return;
+        const batch = pendingChunk;
+        pendingChunk = "";
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId ? { ...m, content: m.content + batch } : m
+          )
+        );
+      };
+
       try {
-        const res = await sendChatMessage(
+        const res = await sendChatMessageStream(
           {
             message: text,
             mode: attachedReport ? "report_qa" : "auto",
@@ -708,20 +768,44 @@ export function ChatbotWidget({
               : null,
             persist_to_firebase: Boolean(session),
           },
-          session?.idToken ?? null
+          session?.idToken ?? null,
+          {
+            onMeta: (meta) => {
+              if (meta.conversation_id) {
+                setActiveConversationId((prev) => prev ?? meta.conversation_id ?? null);
+              }
+            },
+            onDelta: (delta) => {
+              streamedText += delta;
+              pendingChunk += delta;
+              if (rafId === null) {
+                rafId = window.requestAnimationFrame(flushPendingChunk);
+              }
+            },
+          },
+          controller.signal
         );
 
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a-${Date.now()}`,
-            role: "assistant",
-            content: res.reply,
-            intent: res.intent,
-            suggestedModules: res.suggested_modules ?? [],
-            followUpQuestions: res.follow_up_questions ?? [],
-          },
-        ]);
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        pendingChunk = "";
+
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  content: res.reply,
+                  intent: res.intent,
+                  suggestedModules: res.suggested_modules ?? [],
+                  followUpQuestions: res.follow_up_questions ?? [],
+                  isStreaming: false,
+                }
+              : m
+          )
+        );
 
         if (res.report_meta && attachedReport) {
           setAttachedReport({ meta: res.report_meta, report: attachedReport.report });
@@ -734,13 +818,51 @@ export function ChatbotWidget({
           }
         }
       } catch (err) {
-        setErrorMsg(
-          describeChatbotError(
-            err,
-            "Không thể gửi câu hỏi lúc này. Vui lòng thử lại."
-          )
-        );
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        if (pendingChunk) {
+          const remaining = pendingChunk;
+          pendingChunk = "";
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId ? { ...m, content: m.content + remaining } : m
+            )
+          );
+        }
+
+        const isAborted =
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === "AbortError");
+
+        if (isAborted) {
+          setMessages((prev) =>
+            prev
+              .map((m) =>
+                m.id === assistantId ? { ...m, isStreaming: false } : m
+              )
+              .filter((m) => !(m.id === assistantId && !m.content.trim()))
+          );
+        } else {
+          setMessages((prev) =>
+            prev
+              .map((m) =>
+                m.id === assistantId ? { ...m, isStreaming: false } : m
+              )
+              .filter((m) => !(m.id === assistantId && !streamedText.trim() && !m.content.trim()))
+          );
+          setErrorMsg(
+            describeChatbotError(
+              err,
+              "Không thể gửi câu hỏi lúc này. Vui lòng thử lại."
+            )
+          );
+        }
       } finally {
+        if (streamAbortRef.current === controller) {
+          streamAbortRef.current = null;
+        }
         setSending(false);
       }
     },
@@ -790,28 +912,41 @@ export function ChatbotWidget({
       aria-hidden={hidden || undefined}
     >
       {!open ? (
-        <button
-          type="button"
-          className="cbw-launcher"
-          onClick={() => onOpenChange(true)}
-          aria-label="Mở Trợ lý AI ScamShield"
-          title={
-            isSessionLocked
-              ? `Tiếp tục phiên hỏi đáp (${effectiveContext.label})`
-              : "Hỏi AI"
-          }
-          aria-expanded={false}
-          aria-haspopup="dialog"
-        >
-          <span className="cbw-launcher-mascot-wrap" aria-hidden="true">
-            <img
-              src={mascotLogo}
-              alt=""
-              className="cbw-launcher-mascot"
-            />
-            <span className="cbw-online-dot" />
-          </span>
-        </button>
+        <div className="cbw-launcher-shell">
+          <button
+            type="button"
+            className="cbw-launcher-pill"
+            onClick={() => onOpenChange(true)}
+            aria-label="Mở Trợ lý AI ScamShield"
+          >
+            <span className="cbw-launcher-pill-dot" aria-hidden="true" />
+            <span>{isSessionLocked ? "Tiếp tục hỏi AI" : "Hỏi trợ lý AI"}</span>
+          </button>
+
+          <button
+            type="button"
+            className="cbw-launcher"
+            onClick={() => onOpenChange(true)}
+            aria-label="Mở Trợ lý AI ScamShield"
+            title={
+              isSessionLocked
+                ? `Tiếp tục phiên hỏi đáp (${effectiveContext.label})`
+                : "Hỏi AI"
+            }
+            aria-expanded={false}
+            aria-haspopup="dialog"
+          >
+            <span className="cbw-launcher-ring" aria-hidden="true" />
+            <span className="cbw-launcher-mascot-wrap" aria-hidden="true">
+              <img
+                src={mascotLogo}
+                alt=""
+                className="cbw-launcher-mascot"
+              />
+              <span className="cbw-online-dot" />
+            </span>
+          </button>
+        </div>
       ) : (
         <section
           className="cbw-panel"
@@ -1009,7 +1144,7 @@ export function ChatbotWidget({
           )}
 
           {/* Body: Chat | History | Import */}
-          <div className="cbw-body">
+          <div className="cbw-body" ref={bodyScrollRef}>
             {viewMode === "history" ? (
               <>
                 <div className="cbw-subview-head">
@@ -1207,15 +1342,38 @@ export function ChatbotWidget({
                       </span>
                     )}
 
-                    <div className="cbw-bubble">
+                    <div
+                      className={`cbw-bubble${
+                        msg.isStreaming && !msg.content ? " is-typing" : ""
+                      }`}
+                    >
                       {msg.role === "user" ? (
                         <span>{msg.content}</span>
+                      ) : msg.isStreaming && !msg.content ? (
+                        <div
+                          className="cb-typing"
+                          role="status"
+                          aria-label="Trợ lý AI đang phân tích"
+                        >
+                          <span className="cb-typing-dots" aria-hidden="true">
+                            <span />
+                            <span />
+                            <span />
+                          </span>
+                          <span className="cb-typing-label">Đang phân tích</span>
+                        </div>
                       ) : (
                         <>
                           <RichMarkdown
                             content={msg.content}
                             onNavigate={onNavigate}
                           />
+                          {msg.isStreaming && (
+                            <span
+                              className="cb-stream-cursor"
+                              aria-label="Đang trả lời"
+                            />
+                          )}
 
                           {msg.suggestedModules &&
                             msg.suggestedModules.length > 0 && (
@@ -1277,24 +1435,6 @@ export function ChatbotWidget({
                     </div>
                   </div>
                 ))}
-
-                {sending && (
-                  <div className="cbw-msg-row is-assistant">
-                    <span className="cbw-msg-mascot-wrap" aria-hidden="true">
-                      <img src={mascotLogo} alt="" className="cbw-msg-mascot" />
-                    </span>
-                    <div className="cbw-bubble">
-                      <div className="cb-typing">
-                        <span>Đang phân tích</span>
-                        <span className="cb-typing-dots" aria-hidden="true">
-                          <span />
-                          <span />
-                          <span />
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </>
             )}
 
@@ -1334,15 +1474,27 @@ export function ChatbotWidget({
                   disabled={sending}
                   maxLength={4000}
                 />
-                <button
-                  type="button"
-                  className="cbw-send-btn"
-                  disabled={sending || !inputValue.trim()}
-                  onClick={() => void handleSend()}
-                  aria-label="Gửi câu hỏi"
-                >
-                  <PaperPlaneRight size={15} weight="bold" />
-                </button>
+                {sending ? (
+                  <button
+                    type="button"
+                    className="cbw-send-btn is-stop"
+                    onClick={handleStopStreaming}
+                    aria-label="Dừng trả lời"
+                    title="Dừng trả lời"
+                  >
+                    <Stop size={14} weight="fill" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="cbw-send-btn"
+                    disabled={!inputValue.trim()}
+                    onClick={() => void handleSend()}
+                    aria-label="Gửi câu hỏi"
+                  >
+                    <PaperPlaneRight size={15} weight="bold" />
+                  </button>
+                )}
               </div>
               <div className="cbw-foot">
                 <span>

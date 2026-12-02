@@ -1,5 +1,6 @@
+import json
 import unittest
-from typing import Any, List, Optional
+from typing import Any, AsyncIterator, List, Optional
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -8,8 +9,8 @@ from langchain_core.callbacks.manager import (
     CallbackManagerForLLMRun,
 )
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage
-from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
+from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 
 from backend.APIs.app import create_app
 from backend.APIs.chatbot_router import get_chatbot_service
@@ -72,6 +73,25 @@ class FakeChatModel(BaseChatModel):
     ) -> ChatResult:
         self.captured_messages.append(list(messages))
         return ChatResult(generations=[ChatGeneration(message=AIMessage(content=self.reply_text))])
+
+
+class StreamingFakeChatModel(FakeChatModel):
+    """Fake LangChain model yielding multiple token chunks via `_astream`."""
+
+    chunks: list[str] = ["### Tóm tắt\n\n", "- Rủi ro ", "**78/100**."]
+
+    async def _astream(
+        self,
+        messages: List[BaseMessage],
+        stop: Optional[List[str]] = None,
+        run_manager: Optional[AsyncCallbackManagerForLLMRun] = None,
+        **kwargs: Any,
+    ) -> AsyncIterator[ChatGenerationChunk]:
+        self.captured_messages.append(list(messages))
+        for piece in self.chunks:
+            if run_manager:
+                await run_manager.on_llm_new_token(piece)
+            yield ChatGenerationChunk(message=AIMessageChunk(content=piece))
 
 
 class ChatbotCoreTests(unittest.IsolatedAsyncioTestCase):
@@ -588,6 +608,153 @@ class ChatbotApiTests(unittest.IsolatedAsyncioTestCase):
         prompt_text = format_report_for_prompt(ctx)
         self.assertIn("HIGH_RISK_AVOID", prompt_text)
         self.assertIn("Kiểm tra lại giấy phép kinh doanh", prompt_text)
+
+    async def test_chat_stream_endpoint_emits_meta_deltas_done_and_persists(self):
+        fake_llm = StreamingFakeChatModel(
+            chunks=["### Kết quả\n\n", "- Điều khoản ", "**có rủi ro cao**."],
+            captured_messages=[],
+        )
+        app = self._build_app(fake_llm)
+        mock_save = AsyncMock(
+            return_value={
+                "conversation_id": "conv-stream-1",
+                "user_message_id": "u1",
+                "assistant_message_id": "a1",
+                "request_id": "r1",
+            }
+        )
+        with patch.object(ChatbotConversations, "save_chat_turn", mock_save):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                resp = await client.post(
+                    "/api/chatbot/chat/stream",
+                    headers=HEADERS,
+                    json={
+                        "message": "Giải thích rủi ro chính trong báo cáo này?",
+                        "report_context": {
+                            "module": "fraud",
+                            "title": "Hợp đồng góp vốn XYZ",
+                            "report": {
+                                "risk": {
+                                    "verdict": "HIGH",
+                                    "risk_score": 85,
+                                    "triggered_rules": [{"rule_id": "IC-R01"}],
+                                }
+                            },
+                        },
+                    },
+                )
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/event-stream", resp.headers.get("content-type", ""))
+        self.assertIsNotNone(resp.headers.get("X-Chatbot-Conversation-Id"))
+
+        events: list[tuple[str, dict[str, Any]]] = []
+        for block in resp.text.strip().split("\n\n"):
+            ev_name = "message"
+            data_str = ""
+            for line in block.splitlines():
+                if line.startswith("event:"):
+                    ev_name = line[6:].strip()
+                elif line.startswith("data:"):
+                    data_str += line[5:].strip()
+            if data_str:
+                events.append((ev_name, json.loads(data_str)))
+
+        event_names = [name for name, _ in events]
+        self.assertEqual(event_names[0], "meta")
+        self.assertEqual(event_names[-1], "done")
+        deltas = [payload["text"] for name, payload in events if name == "delta"]
+        self.assertEqual(deltas, ["### Kết quả\n\n", "- Điều khoản ", "**có rủi ro cao**."])
+
+        done_payload = events[-1][1]
+        self.assertEqual(done_payload["reply"], "### Kết quả\n\n- Điều khoản **có rủi ro cao**.")
+        self.assertEqual(done_payload["intent"], "report_qa")
+        self.assertTrue(done_payload["persistence_scheduled"])
+        self.assertEqual(
+            done_payload["conversation_id"],
+            resp.headers.get("X-Chatbot-Conversation-Id"),
+        )
+        mock_save.assert_awaited_once()
+
+    async def test_chat_stream_skips_redundant_firestore_lookup_for_normal_ui_chat(self):
+        fake_llm = StreamingFakeChatModel(
+            chunks=["Xin chào, ", "tôi có thể hỗ trợ bạn."],
+            captured_messages=[],
+        )
+        app = self._build_app(fake_llm)
+        mock_get_conv = AsyncMock()
+        mock_save = AsyncMock(return_value={})
+        with (
+            patch.object(ChatbotConversations, "get_conversation", mock_get_conv),
+            patch.object(ChatbotConversations, "save_chat_turn", mock_save),
+        ):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                resp = await client.post(
+                    "/api/chatbot/chat/stream",
+                    headers=HEADERS,
+                    json={
+                        "message": "Chào bạn, hôm nay mình cần lưu ý gì khi đầu tư?",
+                        "mode": "auto",
+                        "conversation_id": "existing-conv-1",
+                        "history": [
+                            {"role": "user", "content": "Xin chào"},
+                            {"role": "assistant", "content": "Chào bạn!"},
+                        ],
+                        "persist_to_firebase": True,
+                    },
+                )
+
+        self.assertEqual(resp.status_code, 200)
+        # Should NOT issue a blocking Firestore get_conversation before streaming LLM reply
+        mock_get_conv.assert_not_awaited()
+        mock_save.assert_awaited_once()
+
+    async def test_scamshield_chat_model_astream_parses_sse_and_falls_back(self):
+        from backend.chatbot.llm import ScamShieldChatModel
+        from langchain_core.messages import HumanMessage
+
+        sse_body = (
+            'data: {"choices":[{"delta":{"role":"assistant"}}]}\n\n'
+            'data: {"choices":[{"delta":{"reasoning_content":"hidden"}}]}\n\n'
+            'data: {"choices":[{"delta":{"content":"Xin "}}]}\n\n'
+            'data: {"choices":[{"delta":{"content":"chào!"}}]}\n\n'
+            "data: [DONE]\n\n"
+        )
+        seen_urls: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen_urls.append(str(request.url))
+            if "primary.example" in str(request.url):
+                return httpx.Response(502, text="bad gateway")
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                text=sse_body,
+            )
+
+        mock_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        model = ScamShieldChatModel(
+            api_key="pk-test",
+            base_url="https://primary.example/v1",
+            fallback_api_key="fb-test",
+            fallback_url="https://fallback.example/v1/chat/completions",
+        )
+        try:
+            with patch("backend.chatbot.llm._get_shared_async_client", return_value=mock_client):
+                chunks = [
+                    str(chunk.content)
+                    async for chunk in model.astream([HumanMessage(content="Hi")])
+                    if chunk.content
+                ]
+        finally:
+            await mock_client.aclose()
+
+        self.assertEqual(chunks, ["Xin ", "chào!"])
+        self.assertEqual(len(seen_urls), 2)
+        self.assertIn("primary.example", seen_urls[0])
+        self.assertIn("fallback.example", seen_urls[1])
 
 
 if __name__ == "__main__":

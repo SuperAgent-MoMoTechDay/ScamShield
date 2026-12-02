@@ -7,12 +7,14 @@ from typing import Any, Mapping, Sequence
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
 MAX_HISTORY_MESSAGES = 10
+MAX_HISTORY_MSG_CHARS = 2400
 
 
 def trim_history_records(
     raw_messages: Sequence[Mapping[str, Any]] | None,
     *,
     max_messages: int = MAX_HISTORY_MESSAGES,
+    max_chars_per_message: int = MAX_HISTORY_MSG_CHARS,
 ) -> list[dict[str, str]]:
     """Normalize and slice raw history dictionaries to the latest `max_messages` turns."""
     if not raw_messages or max_messages <= 0:
@@ -24,6 +26,8 @@ def trim_history_records(
         content = str(item.get("content") or "").strip()
         if not content:
             continue
+        if max_chars_per_message > 0 and len(content) > max_chars_per_message:
+            content = content[: max_chars_per_message - 1].rstrip() + "…"
         if role in ("user", "human"):
             cleaned.append({"role": "user", "content": content})
         elif role in ("assistant", "ai"):
