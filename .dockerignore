@@ -1,0 +1,50 @@
+# Git & metadata
+.git
+.github
+.gitignore
+.vscode
+.idea
+.agents
+.codex
+.pytest_cache
+.DS_Store
+Thumbs.db
+
+# Secrets & environment files (pass at runtime via --env-file or docker-compose)
+.env
+*.env
+backend/.env
+*.key
+*.pem
+
+# Python virtualenvs & caches
+.venv
+venv
+env
+**/__pycache__
+**/*.py[cod]
+**/*$py.class
+
+# Frontend build artifacts & local dependencies
+node_modules
+frontend/node_modules
+frontend/dist
+frontend/.vite
+*.tsbuildinfo
+
+# Large non-runtime directories (PDF archives, datasets, tests, docs, notebooks)
+BCTC
+tests
+benchmarks
+docs
+results
+real-estate-test-dataset
+real-estate-realistic-dataset
+backend/VentureAdvisor/train
+backend/VentureAdvisor/*.joblib
+backend/VentureAdvisor/data/vn_student_ventures_dataset.csv
+
+# Misc temporary files
+*.log
+*.tmp
+*.temp

@@ -1,0 +1,25 @@
+services:
+  scamshield:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: scamshield:latest
+    container_name: scamshield
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-80}:80"
+    env_file:
+      - ./backend/.env
+    environment:
+      UVICORN_WORKERS: "${UVICORN_WORKERS:-1}"
+      # Optional: uncomment if mounting a Firebase/GCP service account JSON below
+      # GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/gcp-service-account.json
+    volumes:
+      - stock_data:/app/backend/stock/data
+      - gold_data:/app/backend/gold/data
+      # Optional: mount GCP service-account JSON read-only if backend writes to Firestore via ADC
+      # - ./service-account.json:/run/secrets/gcp-service-account.json:ro
+
+volumes:
+  stock_data:
+  gold_data:
