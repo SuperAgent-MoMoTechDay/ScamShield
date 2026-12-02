@@ -69,11 +69,8 @@ export interface UspItem {
 }
 
 export const NAV_LINKS = [
-  { href: "#he-sinh-thai", label: "5 Module" },
-  { href: "#diem-khac-biet", label: "Điểm khác biệt" },
-  { href: "#trai-nghiem", label: "Kiểm tra rủi ro" },
-  { href: "#tai-chinh-ca-nhan", label: "Dòng tiền cá nhân" },
-  { href: "#cau-hoi-thuong-gap", label: "FAQ" },
+  { href: "/introduction", label: "Giới thiệu" },
+  { href: "/about", label: "About" },
 ] as const;
 
 export const HERO_METRICS = [

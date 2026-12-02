@@ -1,12 +1,132 @@
+import type { MouseEvent } from "react";
 import { ArrowUpRight } from "@phosphor-icons/react";
 import mascotLogo from "../assets/mascot.png";
 import { NAV_LINKS } from "../data/content";
 
-interface FinalCtaFooterProps {
+interface SiteFooterProps {
+  currentPath: string;
+  isAuthenticated: boolean;
+  onNavigate: (path: string) => void;
+}
+
+interface FinalCtaFooterProps extends SiteFooterProps {
   onJumpToDemo: () => void;
 }
 
-export function FinalCtaFooter({ onJumpToDemo }: FinalCtaFooterProps) {
+function handleFooterSpaClick(
+  event: MouseEvent<HTMLAnchorElement>,
+  targetPath: string,
+  currentPath: string,
+  onNavigate: (path: string) => void
+) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return;
+  }
+  event.preventDefault();
+  if (targetPath === currentPath) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+  onNavigate(targetPath);
+}
+
+export function SiteFooter({
+  currentPath,
+  isAuthenticated,
+  onNavigate,
+}: SiteFooterProps) {
+  return (
+    <footer className="site-footer">
+      <div className="container footer-inner">
+        <div className="footer-brand">
+          <a
+            href="/"
+            className="wordmark"
+            aria-label="Quay về trang chủ ScamShield"
+            onClick={(e) => handleFooterSpaClick(e, "/", currentPath, onNavigate)}
+          >
+            <img
+              src={mascotLogo}
+              alt=""
+              aria-hidden="true"
+              className="wordmark-logo"
+            />
+            <span className="wordmark-text">
+              Scam<span className="wordmark-accent">Shield</span>
+            </span>
+          </a>
+          <p className="footer-tagline">
+            ScamShield – Trợ lý AI đầu tư thông minh và bảo vệ tài chính cá
+            nhân. Invest Smarter. Stay Protected.
+          </p>
+          <p className="footer-meta">
+            AI FinTech · WealthTech · Fraud Detection — Intelligence ·
+            Personalization · Protection
+          </p>
+        </div>
+
+        <nav aria-label="Liên kết chân trang">
+          <ul className="footer-links">
+            <li>
+              <a
+                href="/"
+                className={`footer-link ${currentPath === "/" ? "is-active" : ""}`}
+                aria-current={currentPath === "/" ? "page" : undefined}
+                onClick={(e) => handleFooterSpaClick(e, "/", currentPath, onNavigate)}
+              >
+                Trang chủ
+              </a>
+            </li>
+            {NAV_LINKS.map((item) => {
+              const isActive = currentPath === item.href;
+              return (
+                <li key={item.href}>
+                  <a
+                    href={item.href}
+                    className={`footer-link ${isActive ? "is-active" : ""}`}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={(e) =>
+                      handleFooterSpaClick(e, item.href, currentPath, onNavigate)
+                    }
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              );
+            })}
+            {isAuthenticated && (
+              <li>
+                <a
+                  href="/dashboard"
+                  className="footer-link"
+                  onClick={(e) =>
+                    handleFooterSpaClick(e, "/dashboard", currentPath, onNavigate)
+                  }
+                >
+                  Dashboard
+                </a>
+              </li>
+            )}
+          </ul>
+        </nav>
+      </div>
+    </footer>
+  );
+}
+
+export function FinalCtaFooter({
+  currentPath,
+  isAuthenticated,
+  onNavigate,
+  onJumpToDemo,
+}: FinalCtaFooterProps) {
   return (
     <>
       <section
@@ -64,57 +184,11 @@ export function FinalCtaFooter({ onJumpToDemo }: FinalCtaFooterProps) {
         </div>
       </section>
 
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <div className="footer-brand">
-            <a
-              href="#top"
-              className="wordmark"
-              aria-label="Quay về đầu trang ScamShield"
-            >
-              <img
-                src={mascotLogo}
-                alt=""
-                aria-hidden="true"
-                className="wordmark-logo"
-              />
-              <span className="wordmark-text">
-                Scam<span className="wordmark-accent">Shield</span>
-              </span>
-            </a>
-            <p className="footer-tagline">
-              ScamShield – Trợ lý AI đầu tư thông minh và bảo vệ tài chính cá
-              nhân. Invest Smarter. Stay Protected.
-            </p>
-            <p className="footer-meta">
-              AI FinTech · WealthTech · Fraud Detection — Intelligence ·
-              Personalization · Protection
-            </p>
-          </div>
-
-          <nav aria-label="Liên kết chân trang">
-            <ul className="footer-links">
-              {NAV_LINKS.map((item) => (
-                <li key={item.href}>
-                  <a href={item.href} className="footer-link">
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-              <li>
-                <a href="#ra-soat-bds" className="footer-link">
-                  Thẩm định BĐS
-                </a>
-              </li>
-              <li>
-                <a href="#nguyen-tac" className="footer-link">
-                  Nguyên tắc rủi ro
-                </a>
-              </li>
-            </ul>
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter
+        currentPath={currentPath}
+        isAuthenticated={isAuthenticated}
+        onNavigate={onNavigate}
+      />
     </>
   );
 }

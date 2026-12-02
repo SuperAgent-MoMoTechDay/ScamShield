@@ -9,7 +9,9 @@ import { HowItWorks } from "./components/HowItWorks";
 import { PersonalFinance } from "./components/PersonalFinance";
 import { ControlAndLimits } from "./components/ControlAndLimits";
 import { FaqSection } from "./components/FaqSection";
-import { FinalCtaFooter } from "./components/FinalCtaFooter";
+import { FinalCtaFooter, SiteFooter } from "./components/FinalCtaFooter";
+import { IntroductionPage } from "./components/IntroductionPage";
+import { AboutPage } from "./components/AboutPage";
 import { AuthView, type AuthMode } from "./components/AuthView";
 import { ChatbotPage, type ChatbotRouteParams } from "./components/ChatbotPage";
 import { ChatbotWidget } from "./components/chatbot/ChatbotWidget";
@@ -63,6 +65,14 @@ function isVentureAdvisorRoute(pathname: string): boolean {
 
 function isChatbotRoute(pathname: string): boolean {
   return normalizePathname(pathname) === "/chatbot";
+}
+
+function isIntroductionRoute(pathname: string): boolean {
+  return normalizePathname(pathname) === "/introduction";
+}
+
+function isAboutRoute(pathname: string): boolean {
+  return normalizePathname(pathname) === "/about";
 }
 
 function parseChatbotQuery(search: string): ChatbotRouteParams {
@@ -349,7 +359,19 @@ export function App() {
     if (isVentureAdvisorRoute(pathname)) return "Quay lại Tư vấn khởi nghiệp";
     if (pathname === "/stock") return "Quay lại Phân tích cổ phiếu";
     if (pathname === "/gold") return "Quay lại Thị trường vàng";
+    if (isIntroductionRoute(pathname)) return "Quay lại Giới thiệu";
+    if (isAboutRoute(pathname)) return "Quay lại About";
     return "Quay lại trang chủ";
+  }, [pathname]);
+
+  useEffect(() => {
+    if (isIntroductionRoute(pathname)) {
+      document.title = "Giới thiệu — ScamShield";
+    } else if (isAboutRoute(pathname)) {
+      document.title = "About — ScamShield";
+    } else {
+      document.title = "ScamShield – AI Investment & Financial Risk Intelligence";
+    }
   }, [pathname]);
 
   const MarketPage = pathname === "/stock" ? StockPage : pathname === "/gold" ? GoldPage : null;
@@ -523,6 +545,9 @@ export function App() {
       </div>
     );
   } else {
+    const isIntroduction = isIntroductionRoute(pathname);
+    const isAbout = isAboutRoute(pathname);
+
     pageContent = (
       <div className="page-shell">
         <a href="#main-content" className="skip-link">
@@ -530,7 +555,9 @@ export function App() {
         </a>
 
         <Header
+          currentPath={pathname}
           session={session}
+          onNavigate={navigateTo}
           onOpenAuth={openAuth}
           onOpenCashflow={handleOpenCashflow}
           onLogout={handleLogout}
@@ -559,24 +586,59 @@ export function App() {
           </div>
         )}
 
-        <main id="main-content">
-          <Hero onJumpToDemo={handleJumpToDemo} />
-          <EcosystemModules />
-          <UniqueSellingPoints />
-          <ScamDemo demoHeadingRef={demoHeadingRef} />
-          <RealEstateReview
-            onNavigateRealEstate={() => navigateTo("/real-estate")}
-          />
-          <HowItWorks />
-          <PersonalFinance
-            session={session}
-            onOpenCashflow={handleOpenCashflow}
-          />
-          <ControlAndLimits />
-          <FaqSection />
-        </main>
+        {isIntroduction ? (
+          <>
+            <IntroductionPage
+              session={session}
+              onNavigate={navigateTo}
+              onOpenAuth={openAuth}
+            />
+            <SiteFooter
+              currentPath={pathname}
+              isAuthenticated={Boolean(session)}
+              onNavigate={navigateTo}
+            />
+          </>
+        ) : isAbout ? (
+          <>
+            <AboutPage
+              session={session}
+              onNavigate={navigateTo}
+              onOpenAuth={openAuth}
+            />
+            <SiteFooter
+              currentPath={pathname}
+              isAuthenticated={Boolean(session)}
+              onNavigate={navigateTo}
+            />
+          </>
+        ) : (
+          <>
+            <main id="main-content">
+              <Hero onJumpToDemo={handleJumpToDemo} />
+              <EcosystemModules />
+              <UniqueSellingPoints />
+              <ScamDemo demoHeadingRef={demoHeadingRef} />
+              <RealEstateReview
+                onNavigateRealEstate={() => navigateTo("/real-estate")}
+              />
+              <HowItWorks />
+              <PersonalFinance
+                session={session}
+                onOpenCashflow={handleOpenCashflow}
+              />
+              <ControlAndLimits />
+              <FaqSection />
+            </main>
 
-        <FinalCtaFooter onJumpToDemo={handleJumpToDemo} />
+            <FinalCtaFooter
+              currentPath={pathname}
+              isAuthenticated={Boolean(session)}
+              onNavigate={navigateTo}
+              onJumpToDemo={handleJumpToDemo}
+            />
+          </>
+        )}
       </div>
     );
   }
