@@ -378,85 +378,40 @@ export function VentureReportView({
             </div>
           ) : (
             <>
-              <div className="wa-metric-strip">
-                <div className="wa-metric-cell">
-                  <span>Xác suất lỗ sau {mc.horizon_months} tháng</span>
-                  <strong
-                    className={
-                      mc.prob_loss_pct >= 50
-                        ? "is-danger"
-                        : mc.prob_loss_pct >= 25
-                          ? "is-warning"
-                          : "is-positive"
-                    }
-                  >
-                    {formatDecimalVi(mc.prob_loss_pct)}%
-                  </strong>
-                  <small>Tỷ lệ lần tính thử có lãi ròng âm</small>
+              <div className="va-profit-overview">
+                <div className="va-loss-summary">
+                  <div>
+                    <h3>Xác suất bị lỗ</h3>
+                    <p>Tỷ lệ kết quả có lãi ròng âm sau {mc.horizon_months} tháng</p>
+                  </div>
+                  <strong>{formatDecimalVi(mc.prob_loss_pct)}%</strong>
+                  <meter min={0} max={100} value={mc.prob_loss_pct} aria-label="Xác suất bị lỗ" />
                 </div>
-
-                <div className="wa-metric-cell">
-                  <span>Lãi / lỗ ở kết quả tính thử</span>
-                  <strong
-                    className={
-                      mc.p50_net_profit_vnd >= 0 ? "is-positive" : "is-danger"
-                    }
-                  >
-                    {formatVnd(mc.p50_net_profit_vnd)}
-                  </strong>
-                  <small>Xem trường hợp bất lợi và thuận lợi ở bảng dưới</small>
+                <div className="va-profit-scenarios" aria-label="Ba kịch bản lãi hoặc lỗ ròng">
+                  {[
+                    { label: "Bất lợi", percentile: "P05", value: mc.p05_net_profit_vnd, note: "5% kết quả thấp hơn mức này." },
+                    { label: "Trung vị", percentile: "P50", value: mc.p50_net_profit_vnd, note: "Một nửa kết quả thấp hơn, một nửa cao hơn.", featured: true },
+                    { label: "Thuận lợi", percentile: "P90", value: mc.p90_net_profit_vnd, note: "10% kết quả cao hơn mức này." },
+                  ].map((scenario) => (
+                    <article key={scenario.percentile} className={scenario.featured ? "va-profit-scenario is-featured" : "va-profit-scenario"}>
+                      <h3>{scenario.label}<span>{scenario.percentile}</span></h3>
+                      <span className="va-profit-direction">{scenario.value < 0 ? "Lỗ ròng" : scenario.value > 0 ? "Lãi ròng" : "Hòa vốn"}</span>
+                      <strong className={scenario.value < 0 ? "is-loss" : "is-profit"}>{formatVnd(Math.abs(scenario.value))}</strong>
+                      <p>{scenario.note}</p>
+                    </article>
+                  ))}
                 </div>
-
-                <div className="wa-metric-cell">
-                  <span>Mức lỗ ở ngưỡng 95% lần tính thử</span>
-                  <strong className="is-danger">
-                    {formatVnd(mc.mc_var_95_loss_vnd)}
-                  </strong>
-                  <small>Lỗ trung bình trong 5% lần tính thử xấu nhất {formatVnd(mc.mc_cvar_95_loss_vnd)}</small>
-                </div>
-
-                <div className="wa-metric-cell">
-                  <span>Thu nhập mỗi giờ ở kết quả tính thử</span>
-                  <strong>{formatVnd(mc.effective_hourly_wage_p50_vnd)} / giờ</strong>
-                  <small>Vốn đã dành cho kinh doanh {formatVnd(mc.locked_capital_vnd)}</small>
-                </div>
+                <p className="va-profit-note">Lãi / lỗ ròng trong {mc.horizon_months} tháng. Các mốc trên không phải mức tối thiểu hay tối đa; kết quả thực tế có thể nằm ngoài khoảng này.</p>
               </div>
-
-              {/* Percentile Range Table (Honest summary without inventing histogram bars) */}
-              <div className="wa-table-scroll">
-                <table className="wa-table">
-                  <thead>
-                    <tr>
-                      <th>Trường hợp</th>
-                      <th>Diễn giải</th>
-                      <th className="is-num">Lãi / lỗ ròng ({mc.horizon_months} tháng)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>
-                        <strong>Bất lợi</strong>
-                      </td>
-                      <td>Chỉ 5% lần tính thử thấp hơn mức này</td>
-                      <td className="is-num">{formatVnd(mc.p05_net_profit_vnd)}</td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <strong>Ở giữa</strong>
-                      </td>
-                      <td>Mức giữa của {mc.n_simulations.toLocaleString("vi-VN")} lần tính thử</td>
-                      <td className="is-num">{formatVnd(mc.p50_net_profit_vnd)}</td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <strong>Thuận lợi</strong>
-                      </td>
-                      <td>Chỉ 10% lần tính thử cho kết quả cao hơn mức này</td>
-                      <td className="is-num">{formatVnd(mc.p90_net_profit_vnd)}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              <details className="va-risk-details">
+                <summary>Chi tiết rủi ro, thu nhập theo giờ và vốn</summary>
+                <dl className="va-risk-metrics">
+                  <div><dt>Mức lỗ ở ngưỡng 95% lần tính thử</dt><dd>{formatVnd(mc.mc_var_95_loss_vnd)}</dd></div>
+                  <div><dt>Lỗ trung bình trong 5% lần tính thử xấu nhất</dt><dd>{formatVnd(mc.mc_cvar_95_loss_vnd)}</dd></div>
+                  <div><dt>Thu nhập mỗi giờ ở mức trung vị</dt><dd>{formatVnd(mc.effective_hourly_wage_p50_vnd)} / giờ</dd></div>
+                  <div><dt>Vốn đã dành cho kinh doanh</dt><dd>{formatVnd(mc.locked_capital_vnd)}</dd></div>
+                </dl>
+              </details>
 
               {breakingEntries.length > 0 && (
                 <div className="wa-table-scroll">

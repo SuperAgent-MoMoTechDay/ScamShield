@@ -826,10 +826,10 @@ body:has([role="dialog"][aria-modal="true"]) .cbw-root {
 }
 
 body:has(.cbw-root:not(.is-hidden)) .workspace-theme .ws-main {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
 }
 
-body:has(.cbw-root:not(.is-hidden)) .page-shell {
+body:has(.cbw-root:not(.is-hidden)) .page-shell:not(.workspace-theme) {
   padding-bottom: calc(88px + env(safe-area-inset-bottom));
 }
 
