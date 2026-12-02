@@ -14,6 +14,8 @@ Thumbs.db
 .env
 *.env
 backend/.env
+**/service-account.json
+opt/scamshield/ssl
 *.key
 *.pem
 

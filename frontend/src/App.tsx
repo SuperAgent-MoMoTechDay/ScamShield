@@ -15,6 +15,10 @@ import { AboutPage } from "./components/AboutPage";
 import { AuthView, type AuthMode } from "./components/AuthView";
 import { ChatbotPage, type ChatbotRouteParams } from "./components/ChatbotPage";
 import { ChatbotWidget } from "./components/chatbot/ChatbotWidget";
+import {
+  CashflowCornerNudge,
+  CashflowOnboardingModal,
+} from "./components/CashflowPrompt";
 import { PersonalCashflowModal } from "./components/PersonalCashflowModal";
 import { DashboardPage } from "./components/DashboardPage";
 import { FraudDetectionPage } from "./components/FraudDetectionPage";
@@ -97,6 +101,57 @@ function parseChatbotQuery(search: string): ChatbotRouteParams {
   };
 }
 
+const CASHFLOW_ONBOARDING_KEY = "scamshield_cashflow_onboarding_uid";
+const CASHFLOW_NUDGE_DISMISSED_KEY = "scamshield_cashflow_nudge_dismissed";
+
+function loadPendingOnboardingUid(): string | null {
+  try {
+    return window.sessionStorage.getItem(CASHFLOW_ONBOARDING_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function savePendingOnboardingUid(uid: string | null): void {
+  try {
+    if (uid) {
+      window.sessionStorage.setItem(CASHFLOW_ONBOARDING_KEY, uid);
+    } else {
+      window.sessionStorage.removeItem(CASHFLOW_ONBOARDING_KEY);
+    }
+  } catch {
+    // Ignore storage errors in private browsing mode
+  }
+}
+
+function loadDismissedNudgePaths(uid: string | null): string[] {
+  if (!uid) return [];
+  try {
+    const raw = window.sessionStorage.getItem(CASHFLOW_NUDGE_DISMISSED_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { uid?: string; paths?: unknown };
+    if (parsed.uid !== uid || !Array.isArray(parsed.paths)) return [];
+    return parsed.paths.filter((item): item is string => typeof item === "string");
+  } catch {
+    return [];
+  }
+}
+
+function saveDismissedNudgePaths(uid: string | null, paths: string[]): void {
+  try {
+    if (!uid || paths.length === 0) {
+      window.sessionStorage.removeItem(CASHFLOW_NUDGE_DISMISSED_KEY);
+    } else {
+      window.sessionStorage.setItem(
+        CASHFLOW_NUDGE_DISMISSED_KEY,
+        JSON.stringify({ uid, paths })
+      );
+    }
+  } catch {
+    // Ignore storage errors in private browsing mode
+  }
+}
+
 export function App() {
   const demoHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const [pathname, setPathname] = useState<string>(() =>
@@ -111,6 +166,12 @@ export function App() {
   );
   const [cashflowModalOpen, setCashflowModalOpen] = useState(false);
   const [pendingCashflowAfterAuth, setPendingCashflowAfterAuth] = useState(false);
+  const [pendingOnboardingUid, setPendingOnboardingUid] = useState<string | null>(
+    () => loadPendingOnboardingUid()
+  );
+  const [dismissedNudgePaths, setDismissedNudgePaths] = useState<string[]>(() =>
+    loadDismissedNudgePaths(loadStoredSession()?.uid ?? null)
+  );
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [chatbotPopupOpen, setChatbotPopupOpen] = useState(false);
   const [activePageReport, setActivePageReport] = useState<ActivePageReport | null>(
@@ -156,6 +217,10 @@ export function App() {
         };
         setSession(nextSession);
         saveStoredSession(nextSession);
+        if (profile.account.PersonalCashflow) {
+          setPendingOnboardingUid(null);
+          savePendingOnboardingUid(null);
+        }
       } catch (err) {
         if (cancelled) return;
         if (err instanceof AuthApiError && err.status === 401) {
@@ -277,6 +342,7 @@ export function App() {
   const handleAuthenticated = (nextSession: AuthSession, mode: AuthMode) => {
     setSession(nextSession);
     saveStoredSession(nextSession);
+    setDismissedNudgePaths(loadDismissedNudgePaths(nextSession.uid));
     setAuthNotice(
       mode === "register"
         ? `Đăng ký thành công. Chào mừng ${nextSession.account.Name}!`
@@ -285,7 +351,15 @@ export function App() {
     navigateTo("/dashboard");
     if (pendingCashflowAfterAuth) {
       setPendingCashflowAfterAuth(false);
+      setPendingOnboardingUid(null);
+      savePendingOnboardingUid(null);
       setCashflowModalOpen(true);
+    } else if (mode === "register" && !nextSession.account.PersonalCashflow) {
+      setPendingOnboardingUid(nextSession.uid);
+      savePendingOnboardingUid(nextSession.uid);
+    } else {
+      setPendingOnboardingUid(null);
+      savePendingOnboardingUid(null);
     }
   };
 
@@ -293,6 +367,10 @@ export function App() {
     (nextSession: AuthSession, notice?: string) => {
       setSession(nextSession);
       saveStoredSession(nextSession);
+      if (nextSession.account.PersonalCashflow) {
+        setPendingOnboardingUid(null);
+        savePendingOnboardingUid(null);
+      }
       if (notice) {
         setAuthNotice(notice);
       }
@@ -304,6 +382,10 @@ export function App() {
     clearStoredSession();
     setSession(null);
     setCashflowModalOpen(false);
+    setPendingOnboardingUid(null);
+    savePendingOnboardingUid(null);
+    setDismissedNudgePaths([]);
+    saveDismissedNudgePaths(null, []);
     setAuthNotice("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
     openAuth("login");
   }, [openAuth]);
@@ -313,10 +395,35 @@ export function App() {
     setSession(null);
     setCashflowModalOpen(false);
     setPendingCashflowAfterAuth(false);
+    setPendingOnboardingUid(null);
+    savePendingOnboardingUid(null);
+    setDismissedNudgePaths([]);
+    saveDismissedNudgePaths(null, []);
     setAuthNotice("Bạn đã đăng xuất khỏi tài khoản ScamShield.");
     setChatbotPopupOpen(false);
     navigateTo("/");
   }, [navigateTo]);
+
+  const handleDismissOnboarding = useCallback(() => {
+    setPendingOnboardingUid(null);
+    savePendingOnboardingUid(null);
+  }, []);
+
+  const handleSetupCashflowFromOnboarding = useCallback(() => {
+    setPendingOnboardingUid(null);
+    savePendingOnboardingUid(null);
+    setCashflowModalOpen(true);
+  }, []);
+
+  const handleDismissCornerNudge = useCallback(() => {
+    const uid = session?.uid ?? null;
+    setDismissedNudgePaths((prev) => {
+      if (prev.includes(pathname)) return prev;
+      const next = [...prev, pathname];
+      saveDismissedNudgePaths(uid, next);
+      return next;
+    });
+  }, [pathname, session?.uid]);
 
   const handleOpenCashflow = useCallback(() => {
     if (!session) {
@@ -375,16 +482,35 @@ export function App() {
   }, [pathname]);
 
   const MarketPage = pathname === "/stock" ? StockPage : pathname === "/gold" ? GoldPage : null;
-  const isWorkspacePage = Boolean(
-    isDashboardRoute(pathname) ||
-      isChatbotRoute(pathname) ||
+  const isFeatureRoute = Boolean(
+    isChatbotRoute(pathname) ||
       isRealEstateRoute(pathname) ||
       isFraudDetectionRoute(pathname) ||
       isVentureAdvisorRoute(pathname) ||
       MarketPage
   );
+  const isWorkspacePage = Boolean(isDashboardRoute(pathname) || isFeatureRoute);
+  const hasCashflow = Boolean(session?.account.PersonalCashflow);
+  const showOnboardingModal = Boolean(
+    session &&
+      !hasCashflow &&
+      !authMode &&
+      !cashflowModalOpen &&
+      isDashboardRoute(pathname) &&
+      pendingOnboardingUid === session.uid
+  );
   const hideChatbotWidget = Boolean(
-    authMode || isChatbotRoute(pathname) || cashflowModalOpen
+    authMode || isChatbotRoute(pathname) || cashflowModalOpen || showOnboardingModal
+  );
+  const showCashflowCornerNudge = Boolean(
+    session &&
+      !hasCashflow &&
+      !authMode &&
+      !cashflowModalOpen &&
+      !showOnboardingModal &&
+      !chatbotPopupOpen &&
+      isFeatureRoute &&
+      !dismissedNudgePaths.includes(pathname)
   );
 
   let pageContent: ReactNode;
@@ -528,6 +654,24 @@ export function App() {
             onSessionExpired={handleSessionExpired}
           />
         )}
+
+        {session && (
+          <CashflowOnboardingModal
+            open={showOnboardingModal}
+            userName={session.account.Name}
+            onSetupNow={handleSetupCashflowFromOnboarding}
+            onDismiss={handleDismissOnboarding}
+          />
+        )}
+
+        <CashflowCornerNudge
+          open={showCashflowCornerNudge}
+          featurePath={pathname}
+          hasChatbotWidget={!hideChatbotWidget}
+          hasBottomToast={Boolean(authNotice)}
+          onSetupNow={handleOpenCashflow}
+          onDismiss={handleDismissCornerNudge}
+        />
 
         {authNotice && (
           <div className="ws-toast" role="status" aria-live="polite">

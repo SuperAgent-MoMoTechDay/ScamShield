@@ -363,3 +363,262 @@
     padding: 16px;
   }
 }
+
+/* ---------- Post-Registration Cashflow Onboarding Pop-up ---------- */
+.workspace-theme .wcf-onboard-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  background-color: var(--ws-surface);
+  border: 1px solid var(--ws-line-strong);
+  border-radius: var(--ws-radius-dialog);
+  box-shadow: var(--ws-shadow-overlay);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.workspace-theme .wcf-onboard-head {
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--ws-line);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.workspace-theme .wcf-onboard-title-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.workspace-theme .wcf-onboard-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background-color: var(--ws-accent-soft);
+  border: 1px solid var(--ws-accent-border);
+  color: var(--ws-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.workspace-theme .wcf-onboard-eyebrow {
+  margin: 0 0 2px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--ws-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.workspace-theme .wcf-onboard-title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 25px;
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.workspace-theme .wcf-onboard-body {
+  padding: 18px 22px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.workspace-theme .wcf-onboard-lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--ws-ink-secondary);
+}
+
+.workspace-theme .wcf-onboard-lead strong {
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+
+.workspace-theme .wcf-onboard-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.workspace-theme .wcf-onboard-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--ws-ink);
+}
+
+.workspace-theme .wcf-onboard-item svg {
+  color: var(--ws-accent);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.workspace-theme .wcf-onboard-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: var(--ws-radius-surface);
+  background-color: var(--ws-surface-subtle);
+  border: 1px solid var(--ws-line);
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ws-muted);
+}
+
+.workspace-theme .wcf-onboard-hint svg {
+  color: var(--ws-accent);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.workspace-theme .wcf-onboard-hint strong {
+  color: var(--ws-ink-secondary);
+  font-weight: 500;
+}
+
+.workspace-theme .wcf-onboard-foot {
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--ws-line);
+  background-color: var(--ws-surface-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Corner Cashflow Nudge (Feature Pages) ---------- */
+.workspace-theme .wcf-corner-nudge {
+  position: fixed;
+  right: 16px;
+  bottom: 20px;
+  z-index: 45;
+  width: min(352px, calc(100vw - 32px));
+  background-color: var(--ws-surface);
+  border: 1px solid var(--ws-accent-border);
+  border-left: 3px solid var(--ws-accent);
+  border-radius: var(--ws-radius-dialog);
+  box-shadow: var(--ws-shadow-overlay);
+  padding: 13px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: wcf-nudge-in 200ms var(--ws-ease);
+}
+
+.workspace-theme .wcf-corner-nudge.is-above-chatbot {
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 72px);
+}
+
+.workspace-theme .wcf-corner-nudge.is-above-toast {
+  bottom: 78px;
+}
+
+@keyframes wcf-nudge-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.workspace-theme .wcf-corner-nudge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.workspace-theme .wcf-corner-nudge-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workspace-theme .wcf-corner-nudge-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background-color: var(--ws-accent-soft);
+  color: var(--ws-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.workspace-theme .wcf-corner-nudge-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.workspace-theme .wcf-corner-nudge-close {
+  width: 28px;
+  height: 28px;
+}
+
+.workspace-theme .wcf-corner-nudge-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ws-ink-secondary);
+}
+
+.workspace-theme .wcf-corner-nudge-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .workspace-theme .wcf-onboard-head,
+  .workspace-theme .wcf-onboard-body,
+  .workspace-theme .wcf-onboard-foot {
+    padding-inline: 16px;
+  }
+
+  .workspace-theme .wcf-onboard-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .workspace-theme .wcf-corner-nudge {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    bottom: 16px;
+  }
+
+  .workspace-theme .wcf-corner-nudge.is-above-chatbot {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 70px);
+  }
+}
+
+@media print {
+  .workspace-theme .wcf-corner-nudge {
+    display: none !important;
+  }
+}

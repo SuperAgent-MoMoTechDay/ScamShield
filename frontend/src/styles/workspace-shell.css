@@ -809,6 +809,27 @@
   color: var(--ws-muted);
 }
 
+.workspace-theme .ws-sidebar .ws-account-email.is-pending,
+.workspace-theme .ws-account-email.is-pending {
+  color: var(--ws-accent);
+  font-weight: 500;
+}
+
+.workspace-theme .ws-avatar {
+  position: relative;
+}
+
+.workspace-theme .ws-avatar-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--ws-accent);
+  border: 1.5px solid #F7F8F8;
+}
+
 .workspace-theme .ws-sidebar .ws-avatar {
   background: #E3E9E7;
   color: #355B50;

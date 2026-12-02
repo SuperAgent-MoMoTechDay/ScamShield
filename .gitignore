@@ -83,3 +83,4 @@ BCTC/
 backend/gold/data/pnj_history_cache.json
 backend.env
 service-account.json
+/opt/scamshield/ssl/

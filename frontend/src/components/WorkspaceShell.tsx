@@ -294,6 +294,8 @@ export function WorkspaceShell({
   }, [commandItems, commandQuery]);
 
   const userInitials = session ? getUserInitials(session.account.Name) : "KH";
+  const hasCashflow = Boolean(session?.account.PersonalCashflow);
+  const accountSubLabel = hasCashflow ? "Hồ sơ của tôi" : "Thiết lập dòng tiền";
   const areaLabel = AREA_LABELS[activeNav] ?? "Tổng quan";
 
   return (
@@ -351,14 +353,19 @@ export function WorkspaceShell({
                 type="button"
                 className="ws-sidebar-account"
                 onClick={onOpenCashflow}
-                title={`${session.account.Name} — Mở hồ sơ của tôi`}
+                title={`${session.account.Name} — ${accountSubLabel}`}
               >
                 <span className="ws-avatar" aria-hidden="true">
                   {userInitials}
+                  {!hasCashflow && <span className="ws-avatar-dot" />}
                 </span>
                 <span className="ws-account-meta">
                   <span className="ws-account-name">{session.account.Name}</span>
-                  <span className="ws-account-email">Hồ sơ của tôi</span>
+                  <span
+                    className={`ws-account-email ${hasCashflow ? "" : "is-pending"}`.trim()}
+                  >
+                    {accountSubLabel}
+                  </span>
                 </span>
               </button>
 
@@ -574,10 +581,15 @@ export function WorkspaceShell({
               >
                 <span className="ws-avatar" aria-hidden="true">
                   {userInitials}
+                  {!hasCashflow && <span className="ws-avatar-dot" />}
                 </span>
                 <span className="ws-account-meta">
                   <span className="ws-account-name">{session.account.Name}</span>
-                  <span className="ws-account-email">Hồ sơ của tôi</span>
+                  <span
+                    className={`ws-account-email ${hasCashflow ? "" : "is-pending"}`.trim()}
+                  >
+                    {accountSubLabel}
+                  </span>
                 </span>
               </button>
 
