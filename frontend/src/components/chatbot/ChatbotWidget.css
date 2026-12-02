@@ -1118,3 +1118,45 @@ body:has(.cbw-root:not(.is-hidden)) .page-shell:not(.workspace-theme) {
     padding-right: max(var(--ws-gutter), 88px);
   }
 }
+
+/* Quiet launcher mode while reading decision reports (no looping motion or duplicate CTA). */
+.cbw-root.is-quiet .cbw-launcher,
+.cbw-root.is-quiet .cbw-launcher-mascot,
+.cbw-root.is-quiet .cbw-online-dot,
+.cbw-root.is-quiet .cbw-welcome-mascot {
+  animation: none;
+}
+
+.cbw-root.is-quiet .cbw-launcher {
+  width: 46px;
+  height: 46px;
+  border-width: 1px;
+  border-color: var(--cbw-line-strong);
+  box-shadow: 0 4px 12px rgba(32, 33, 36, 0.08);
+  opacity: 0.9;
+}
+
+.cbw-root.is-quiet .cbw-launcher:hover,
+.cbw-root.is-quiet .cbw-launcher:focus-visible {
+  opacity: 1;
+  transform: translateY(-1px);
+  border-color: var(--cbw-accent);
+  box-shadow: 0 6px 16px rgba(32, 33, 36, 0.12);
+}
+
+.cbw-root.is-quiet .cbw-launcher-mascot-wrap {
+  width: 38px;
+  height: 38px;
+  border-color: transparent;
+  background: var(--cbw-subtle);
+}
+
+.cbw-root.is-quiet .cbw-launcher-mascot {
+  width: 30px;
+  height: 30px;
+}
+
+.cbw-root.is-quiet .cbw-online-dot {
+  width: 9px;
+  height: 9px;
+}

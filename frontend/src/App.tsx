@@ -24,6 +24,7 @@ import { DashboardPage } from "./components/DashboardPage";
 import { FraudDetectionPage } from "./components/FraudDetectionPage";
 import { RealEstatePage } from "./components/RealEstatePage";
 import { VentureAdvisorPage } from "./components/VentureAdvisorPage";
+import { WorkspaceShell } from "./components/WorkspaceShell";
 import type { ActivePageReport, ImportableFirebaseModule } from "./api/chatbot";
 import {
   AuthApiError,
@@ -555,7 +556,69 @@ export function App() {
         </a>
 
         {MarketPage ? (
-          <Suspense fallback={<main id="main-content"><p role="status">Đang mở trang thị trường…</p></main>}>
+          <Suspense
+            fallback={
+              <WorkspaceShell
+                activeNav={pathname === "/stock" ? "stocks" : "gold"}
+                title={pathname === "/stock" ? "Phân tích cổ phiếu" : "Thị trường vàng"}
+                subtitle={
+                  pathname === "/stock"
+                    ? "Đang tải dữ liệu thị trường và bảng danh mục cổ phiếu..."
+                    : "Đang tải dữ liệu giá vàng và diễn biến thị trường..."
+                }
+                session={session}
+                onNavigate={navigateTo}
+                onOpenAuth={openAuth}
+                onOpenCashflow={handleOpenCashflow}
+                onLogout={handleLogout}
+              >
+                <div className="ws-page-loading" role="status" aria-live="polite">
+                  <div className="ws-page-loading-head">
+                    <span className="ws-spinner" aria-hidden="true" />
+                    <span>
+                      {pathname === "/stock"
+                        ? "Đang tải trang Phân tích cổ phiếu..."
+                        : "Đang tải trang Thị trường vàng..."}
+                    </span>
+                  </div>
+                  <div className="ws-page-loading-grid" aria-hidden="true">
+                    <div className="ws-page-loading-card">
+                      <span className="ws-skeleton-bar" style={{ width: "38%" }} />
+                      <span className="ws-skeleton-bar is-lg" style={{ width: "62%" }} />
+                      <span className="ws-skeleton-bar" style={{ width: "84%" }} />
+                    </div>
+                    <div className="ws-page-loading-card">
+                      <span className="ws-skeleton-bar" style={{ width: "44%" }} />
+                      <span className="ws-skeleton-bar is-lg" style={{ width: "54%" }} />
+                      <span className="ws-skeleton-bar" style={{ width: "76%" }} />
+                    </div>
+                    <div className="ws-page-loading-card">
+                      <span className="ws-skeleton-bar" style={{ width: "34%" }} />
+                      <span className="ws-skeleton-bar is-lg" style={{ width: "58%" }} />
+                      <span className="ws-skeleton-bar" style={{ width: "80%" }} />
+                    </div>
+                  </div>
+                  <div className="ws-page-loading-list" aria-hidden="true">
+                    <div className="ws-skeleton-row">
+                      <span className="ws-skeleton-bar" style={{ width: "52%" }} />
+                      <span className="ws-skeleton-bar" style={{ width: "70%" }} />
+                      <span className="ws-skeleton-bar" style={{ width: "60%" }} />
+                    </div>
+                    <div className="ws-skeleton-row">
+                      <span className="ws-skeleton-bar" style={{ width: "68%" }} />
+                      <span className="ws-skeleton-bar" style={{ width: "55%" }} />
+                      <span className="ws-skeleton-bar" style={{ width: "75%" }} />
+                    </div>
+                    <div className="ws-skeleton-row">
+                      <span className="ws-skeleton-bar" style={{ width: "46%" }} />
+                      <span className="ws-skeleton-bar" style={{ width: "64%" }} />
+                      <span className="ws-skeleton-bar" style={{ width: "50%" }} />
+                    </div>
+                  </div>
+                </div>
+              </WorkspaceShell>
+            }
+          >
             {pathname === "/stock" ? (
               <StockPage
                 session={session}
@@ -793,6 +856,9 @@ export function App() {
       <ChatbotWidget
         open={chatbotPopupOpen}
         hidden={hideChatbotWidget}
+        quietLauncher={Boolean(
+          isVentureAdvisorRoute(pathname) && activePageReport?.module === "venture"
+        )}
         onOpenChange={setChatbotPopupOpen}
         session={session}
         currentPath={pathname}

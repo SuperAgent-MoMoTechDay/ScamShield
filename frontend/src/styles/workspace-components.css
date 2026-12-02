@@ -1173,3 +1173,49 @@
     display: contents;
   }
 }
+
+/* ---------- Lazy Workspace Route Loading Skeleton ---------- */
+.workspace-theme .ws-page-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-top: 4px;
+}
+
+.workspace-theme .ws-page-loading-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14.5px;
+  color: var(--ws-muted);
+}
+
+.workspace-theme .ws-page-loading-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.workspace-theme .ws-page-loading-card {
+  padding: 18px 20px;
+  border: 1px solid var(--ws-line);
+  border-radius: 6px;
+  background-color: var(--ws-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.workspace-theme .ws-skeleton-bar.is-lg {
+  height: 24px;
+}
+
+.workspace-theme .ws-page-loading-list {
+  border-top: 1px solid var(--ws-line);
+}
+
+@media (max-width: 767px) {
+  .workspace-theme .ws-page-loading-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

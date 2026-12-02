@@ -38,6 +38,8 @@ interface VentureConversationPanelProps {
   analysisLoading: boolean;
   analysisError: string | null;
   syncState: HistorySyncState;
+  /** When true, VentureReportHeader already shows title/metadata/sync; render only expandable messages here. */
+  embeddedHeaderMode?: boolean;
   onOpenDrawer: () => void;
   onOpenAuth: (mode?: AuthMode) => void;
   onToggleMessages: () => void;
@@ -81,6 +83,7 @@ export function VentureConversationPanel({
   analysisLoading,
   analysisError,
   syncState,
+  embeddedHeaderMode = false,
   onToggleMessages,
   onDetachConversation,
   onRefreshConversation,
@@ -90,10 +93,10 @@ export function VentureConversationPanel({
   onDismissSync,
 }: VentureConversationPanelProps) {
   const showContextBar = Boolean(
-    activeConversation || syncState.status !== "idle"
+    !embeddedHeaderMode && (activeConversation || syncState.status !== "idle")
   );
   const showAnalysisStrip = Boolean(
-    analysisLoading || analysisError || activeAnalysis
+    !embeddedHeaderMode && (analysisLoading || analysisError || activeAnalysis)
   );
   const showMessages = Boolean(activeConversation && messagesExpanded);
 
@@ -187,7 +190,7 @@ export function VentureConversationPanel({
                   onClick={onToggleMessages}
                 >
                   <ChatCircleText size={15} weight="regular" aria-hidden="true" />
-                  <span>Lịch sử trao đổi ({messages.length})</span>
+                  <span>Trao đổi trong phương án ({messages.length})</span>
                   {messagesExpanded ? (
                     <CaretUp size={13} weight="bold" aria-hidden="true" />
                   ) : (
@@ -200,7 +203,7 @@ export function VentureConversationPanel({
                   onClick={onDetachConversation}
                 >
                   <Plus size={15} weight="bold" aria-hidden="true" />
-                  <span>Phiên mới</span>
+                  <span>Tách phiên mới</span>
                 </button>
               </>
             )}
@@ -208,7 +211,7 @@ export function VentureConversationPanel({
         </div>
       )}
 
-      {(analysisLoading || analysisError || activeAnalysis) && (
+      {showAnalysisStrip && (
         <div className="wa-sync-strip">
           {analysisLoading ? (
             <div className="ws-callout" role="status">
@@ -298,10 +301,10 @@ export function VentureConversationPanel({
           <div className="ws-surface-head">
             <div>
               <h2 id="va-messages-title" className="ws-section-title">
-                Lịch sử phiên bản &amp; trao đổi — {activeConversation.title}
+                Trao đổi &amp; phiên bản trong phương án — {activeConversation.title}
               </h2>
               <p className="ws-section-sub">
-                {messages.length} mục đã ghi nhận trong hồ sơ này
+                {messages.length} mục đã ghi nhận trong phương án này
               </p>
             </div>
             <button

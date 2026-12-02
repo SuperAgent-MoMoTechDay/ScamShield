@@ -60,6 +60,7 @@ import "./ChatbotWidget.css";
 interface ChatbotWidgetProps {
   open: boolean;
   hidden?: boolean;
+  quietLauncher?: boolean;
   onOpenChange: (nextOpen: boolean) => void;
   session: AuthSession | null;
   currentPath: string;
@@ -204,6 +205,7 @@ function moduleIcon(module: string) {
 export function ChatbotWidget({
   open,
   hidden = false,
+  quietLauncher = false,
   onOpenChange,
   session,
   currentPath,
@@ -312,6 +314,26 @@ export function ChatbotWidget({
         );
         setAttachedReport({ meta, report: activePageReport.report });
       }
+      return;
+    }
+
+    if (
+      attachedReport &&
+      attachedReport.report === activePageReport.report &&
+      (attachedReport.meta.conversation_id !==
+        (activePageReport.conversationId ?? null) ||
+        attachedReport.meta.analysis_id !==
+          (activePageReport.analysisId ?? null) ||
+        attachedReport.meta.title !== activePageReport.title)
+    ) {
+      const meta = buildInlineReportMeta(
+        activePageReport.module,
+        activePageReport.title,
+        activePageReport.report,
+        activePageReport.conversationId,
+        activePageReport.analysisId
+      );
+      setAttachedReport({ meta, report: activePageReport.report });
     }
   }, [activePageReport, attachedReport, detachedPageReportRef, isSessionLocked]);
 
@@ -907,21 +929,23 @@ export function ChatbotWidget({
 
   return (
     <div
-      className={`cbw-root${hidden ? " is-hidden" : ""}`}
+      className={`cbw-root${hidden ? " is-hidden" : ""}${quietLauncher ? " is-quiet" : ""}`}
       aria-live="polite"
       aria-hidden={hidden || undefined}
     >
       {!open ? (
         <div className="cbw-launcher-shell">
-          <button
-            type="button"
-            className="cbw-launcher-pill"
-            onClick={() => onOpenChange(true)}
-            aria-label="Mở Trợ lý AI ScamShield"
-          >
-            <span className="cbw-launcher-pill-dot" aria-hidden="true" />
-            <span>{isSessionLocked ? "Tiếp tục hỏi AI" : "Hỏi trợ lý AI"}</span>
-          </button>
+          {!quietLauncher && (
+            <button
+              type="button"
+              className="cbw-launcher-pill"
+              onClick={() => onOpenChange(true)}
+              aria-label="Mở Trợ lý AI ScamShield"
+            >
+              <span className="cbw-launcher-pill-dot" aria-hidden="true" />
+              <span>{isSessionLocked ? "Tiếp tục hỏi AI" : "Hỏi trợ lý AI"}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -936,7 +960,9 @@ export function ChatbotWidget({
             aria-expanded={false}
             aria-haspopup="dialog"
           >
-            <span className="cbw-launcher-ring" aria-hidden="true" />
+            {!quietLauncher && (
+              <span className="cbw-launcher-ring" aria-hidden="true" />
+            )}
             <span className="cbw-launcher-mascot-wrap" aria-hidden="true">
               <img
                 src={mascotLogo}

@@ -7,11 +7,8 @@ import {
   type FormEvent,
 } from "react";
 import {
-  CaretDown,
   ChatCircleDots,
   ClockCounterClockwise,
-  Lightbulb,
-  Printer,
   SignIn,
   WarningCircle,
 } from "@phosphor-icons/react";
@@ -58,6 +55,7 @@ import {
   type VentureSampleIdea,
 } from "./venture/VentureIntakeForm";
 import "./VentureAdvisorPage.css";
+import { VentureReportHeader } from "./venture/VentureReportHeader";
 import { VentureReportView } from "./venture/VentureReportView";
 
 interface VentureAdvisorPageProps {
@@ -128,22 +126,24 @@ const BREAKING_POINT_LABELS: Record<
   string,
   { label: string; unit: "vnd" | "pct" | "num" | "months" }
 > = {
-  min_daily_revenue_vnd: { label: "Doanh thu mỗi ngày cần đạt để đủ bù chi phí", unit: "vnd" },
-  min_monthly_orders_to_cover_deadstock: { label: "Số đơn mỗi tháng cần bán để bù chi phí hàng tồn", unit: "num" },
+  min_daily_revenue_vnd: { label: "Doanh thu tối thiểu mỗi ngày để hòa vốn", unit: "vnd" },
+  min_monthly_orders_to_cover_deadstock: { label: "Số đơn mỗi tháng cần bán để bù hàng tồn", unit: "num" },
   estimated_capital_recovery_months: { label: "Thời gian dự kiến thu hồi vốn", unit: "months" },
   min_viable_selling_price_vnd: { label: "Giá bán tối thiểu để hòa vốn", unit: "vnd" },
   max_tolerable_return_rate_pct: { label: "Tỷ lệ hoàn đơn tối đa chịu được", unit: "pct" },
   min_monthly_orders_to_cover_dead_stock: { label: "Số đơn tối thiểu/tháng bù hàng tồn", unit: "num" },
   daily_breakeven_cups_or_orders: { label: "Số ly / đơn hòa vốn mỗi ngày", unit: "num" },
-  liquidation_loss_if_exit_2m_vnd: { label: "Mức lỗ thanh lý nếu dừng sau 2 tháng", unit: "vnd" },
+  liquidation_loss_if_exit_2m_vnd: { label: "Mức lỗ thanh lý ước tính nếu dừng sau 2 tháng", unit: "vnd" },
+  expected_zero_or_low_income_months_in_3m: { label: "Số tháng thu nhập rất thấp (trong 3 tháng đầu)", unit: "months" },
+  prob_low_income_first_2_months_pct: { label: "Xác suất thu nhập thấp trong 2 tháng đầu", unit: "pct" },
   min_monthly_views_for_parttime_parity: { label: "Lượt xem/tháng tối thiểu ngang lương làm thêm", unit: "num" },
-  min_conversion_rate_pct_for_parttime_parity: { label: "Tỷ lệ người mua tối thiểu để thu nhập bằng làm thêm", unit: "pct" },
-  max_drawdown_p95_pct: { label: "Mức giảm vốn ở ngưỡng 95% kịch bản", unit: "pct" },
-  var_95_drawdown_loss_vnd: { label: "Mức lỗ ở ngưỡng 95% kịch bản", unit: "vnd" },
-  payback_jobs_count: { label: "Số việc cần nhận để thu hồi vốn", unit: "num" },
-  economic_payback_jobs_after_salvage: { label: "Số việc cần nhận để thu hồi vốn sau khi bán thiết bị", unit: "num" },
-  payback_months_p50: { label: "Thời gian thu hồi vốn ở kịch bản giữa", unit: "months" },
-  min_monthly_jobs_for_6m_payback: { label: "Số việc tối thiểu mỗi tháng để thu hồi vốn trong 6 tháng", unit: "num" },
+  min_conversion_rate_pct_for_parttime_parity: { label: "Tỷ lệ người mua tối thiểu để ngang lương làm thêm", unit: "pct" },
+  max_drawdown_p95_pct: { label: "Mức giảm vốn tối đa ở ngưỡng 95% tình huống", unit: "pct" },
+  var_95_drawdown_loss_vnd: { label: "Mức lỗ ở ngưỡng 95% tình huống", unit: "vnd" },
+  payback_jobs_count: { label: "Số đơn việc cần nhận để thu hồi vốn", unit: "num" },
+  economic_payback_jobs_after_salvage: { label: "Số đơn việc để thu hồi vốn sau thanh lý thiết bị", unit: "num" },
+  payback_months_p50: { label: "Thời gian thu hồi vốn ở mức trung vị", unit: "months" },
+  min_monthly_jobs_for_6m_payback: { label: "Số đơn việc tối thiểu/tháng để hoàn vốn trong 6 tháng", unit: "num" },
 };
 
 const UNIT_ECON_LABELS: Record<
@@ -151,40 +151,43 @@ const UNIT_ECON_LABELS: Record<
   { label: string; unit: "vnd" | "pct" | "num" }
 > = {
   gross_margin_per_unit_vnd: { label: "Chênh lệch giá bán và giá vốn mỗi sản phẩm", unit: "vnd" },
-  gross_margin_pct: { label: "Tỷ lệ tiền còn lại sau khi trừ giá vốn, chưa trừ chi phí khác", unit: "pct" },
-  at_user_price_vnd: { label: "Giá bán bạn dự kiến", unit: "vnd" },
+  gross_margin_pct: { label: "Tỷ lệ tiền còn lại sau giá vốn (chưa trừ chi phí khác)", unit: "pct" },
+  at_user_price_vnd: { label: "Giá bán dự kiến", unit: "vnd" },
   naive_gross_profit_per_unit_vnd: { label: "Tiền còn lại mỗi sản phẩm trước phí bán hàng", unit: "vnd" },
-  at_market_p50_price_vnd: { label: "Giá bán ở mức giữa của thị trường", unit: "vnd" },
-  net_profit_at_market_p50_vnd: { label: "Lãi mỗi sản phẩm nếu bán theo giá giữa của thị trường", unit: "vnd" },
-  estimated_initial_batch_units: { label: "Số sản phẩm nhập ban đầu dự kiến", unit: "num" },
-  videos_per_month: { label: "Số video làm mỗi tháng", unit: "num" },
-  median_views_per_video: { label: "Lượt xem mỗi video ở mức giữa", unit: "num" },
-  avg_order_value_vnd: { label: "Số tiền trung bình mỗi đơn hàng", unit: "vnd" },
-  commission_rate_pct: { label: "Tỷ lệ hoa hồng được nhận", unit: "pct" },
-  expected_commission_per_order_vnd: { label: "Hoa hồng dự kiến mỗi đơn hàng", unit: "vnd" },
-  monthly_prop_sample_cost_vnd: { label: "Chi phí đồ quay và hàng mẫu mỗi tháng", unit: "vnd" },
+  at_market_p50_price_vnd: { label: "Giá bán ở mức trung vị thị trường", unit: "vnd" },
+  net_profit_at_market_p50_vnd: { label: "Lãi ước tính mỗi sản phẩm theo giá trung vị thị trường", unit: "vnd" },
+  estimated_initial_batch_units: { label: "Số sản phẩm nhập ban đầu ước tính", unit: "num" },
+  expected_monthly_units: { label: "Số sản phẩm dự kiến bán / tháng", unit: "num" },
+  videos_per_month: { label: "Số video dự kiến mỗi tháng", unit: "num" },
+  median_views_per_video: { label: "Lượt xem trung vị mỗi video", unit: "num" },
+  avg_order_value_vnd: { label: "Giá trị trung bình mỗi đơn hàng", unit: "vnd" },
+  commission_rate_pct: { label: "Tỷ lệ hoa hồng ước tính", unit: "pct" },
+  expected_commission_per_order_vnd: { label: "Hoa hồng ước tính mỗi đơn hàng", unit: "vnd" },
+  monthly_prop_sample_cost_vnd: { label: "Chi phí đồ quay và hàng mẫu / tháng", unit: "vnd" },
   capital_committed_vnd: { label: "Số tiền dành cho đầu tư", unit: "vnd" },
-  expected_monthly_return_pct: { label: "Tỷ lệ lãi dự kiến mỗi tháng", unit: "pct" },
-  monthly_volatility_pct: { label: "Mức dao động giá trị vốn mỗi tháng", unit: "pct" },
-  illiquidity_or_dispute_risk_pct: { label: "Khả năng khó rút vốn hoặc có tranh chấp", unit: "pct" },
-  unit_cost_vnd: { label: "Giá vốn mỗi sản phẩm", unit: "vnd" },
-  expected_price_vnd: { label: "Giá bán kỳ vọng", unit: "vnd" },
+  expected_monthly_return_pct: { label: "Tỷ lệ lãi ước tính mỗi tháng", unit: "pct" },
+  monthly_volatility_pct: { label: "Mức biến động giá trị vốn mỗi tháng", unit: "pct" },
+  illiquidity_or_dispute_risk_pct: { label: "Khả năng khó rút vốn hoặc tranh chấp", unit: "pct" },
+  unit_cost_vnd: { label: "Giá vốn mỗi sản phẩm / suất", unit: "vnd" },
+  expected_price_vnd: { label: "Giá bán dự kiến", unit: "vnd" },
   naive_gross_margin_vnd: { label: "Chênh lệch giá bán và giá vốn mỗi sản phẩm", unit: "vnd" },
-  real_net_profit_per_unit_vnd: { label: "Lãi ròng thực tế sau phí sàn & hoàn đơn / sp", unit: "vnd" },
-  real_net_margin_pct: { label: "Tỷ lệ lợi nhuận sau chi phí", unit: "pct" },
-  net_at_market_p50_vnd: { label: "Lãi sau chi phí nếu bán theo giá giữa của thị trường", unit: "vnd" },
+  real_net_profit_per_unit_vnd: { label: "Lãi ròng ước tính sau phí sàn & hoàn đơn / sản phẩm", unit: "vnd" },
+  real_net_margin_pct: { label: "Tỷ lệ lãi ròng ước tính sau chi phí", unit: "pct" },
+  net_at_market_p50_vnd: { label: "Lãi ước tính sau chi phí theo giá trung vị thị trường", unit: "vnd" },
   monthly_fixed_rent_vnd: { label: "Chi phí mặt bằng cố định / tháng", unit: "vnd" },
   sunk_equipment_capex_vnd: { label: "Chi phí thiết bị ban đầu", unit: "vnd" },
   avg_ticket_vnd: { label: "Giá trị đơn trung bình", unit: "vnd" },
-  gross_margin_per_order_vnd: { label: "Lãi gộp mỗi đơn / ly", unit: "vnd" },
+  gross_margin_per_order_vnd: { label: "Lãi gộp ước tính mỗi đơn / ly", unit: "vnd" },
   expected_daily_customers: { label: "Số khách dự kiến / ngày", unit: "num" },
   upfront_outlay_vnd: { label: "Vốn đầu tư thiết bị / khóa học ban đầu", unit: "vnd" },
   estimated_resale_salvage_vnd: { label: "Giá trị thanh lý ước tính", unit: "vnd" },
-  net_sunk_cost_vnd: { label: "Chi phí không thu hồi được nếu dừng", unit: "vnd" },
-  expected_job_fee_vnd: { label: "Tiền thu dự kiến mỗi việc", unit: "vnd" },
-  variable_cost_per_job_vnd: { label: "Chi phí phát sinh mỗi việc", unit: "vnd" },
-  net_profit_per_job_vnd: { label: "Lãi sau chi phí mỗi việc", unit: "vnd" },
-  expected_jobs_per_month: { label: "Số việc dự kiến mỗi tháng", unit: "num" },
+  net_sunk_cost_vnd: { label: "Chi phí ước tính không thu hồi được nếu dừng", unit: "vnd" },
+  expected_job_fee_vnd: { label: "Tiền thu dự kiến mỗi đơn việc", unit: "vnd" },
+  job_fee_vnd: { label: "Tiền thu dự kiến mỗi đơn việc", unit: "vnd" },
+  jobs_per_month: { label: "Số đơn việc dự kiến mỗi tháng", unit: "num" },
+  variable_cost_per_job_vnd: { label: "Chi phí phát sinh mỗi đơn việc", unit: "vnd" },
+  net_profit_per_job_vnd: { label: "Lãi ước tính sau chi phí mỗi đơn việc", unit: "vnd" },
+  expected_jobs_per_month: { label: "Số đơn việc dự kiến mỗi tháng", unit: "num" },
 };
 
 function formatNumberInput(value: string): string {
@@ -337,6 +340,7 @@ export function VentureAdvisorPage({
     string | null
   >(null);
   const [intakeExpanded, setIntakeExpanded] = useState(false);
+  const [reportFocusTrigger, setReportFocusTrigger] = useState(0);
 
   // Independent AI Memo state
   const [memoBusy, setMemoBusy] = useState(false);
@@ -402,12 +406,6 @@ export function VentureAdvisorPage({
   useEffect(() => {
     activeAnalysisIdRef.current = activeAnalysisId;
   }, [activeAnalysisId]);
-
-  useEffect(() => {
-    if (report) {
-      setIntakeExpanded(false);
-    }
-  }, [report]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -598,7 +596,11 @@ export function VentureAdvisorPage({
 
   const restoreInputsFromSnapshot = useCallback(
     (snapshot?: VentureAnalyzePayload | null) => {
-      if (!snapshot) return;
+      if (!snapshot) {
+        setLastInputSnapshot(null);
+        setLastSubmittedSignature(null);
+        return;
+      }
       setLastInputSnapshot(snapshot);
       const nextIdea = typeof snapshot.idea_text === "string" ? snapshot.idea_text : ideaText;
       const nextCapital =
@@ -708,14 +710,10 @@ export function VentureAdvisorPage({
         restoreInputsFromSnapshot(cached.input_snapshot);
         if (cached.status === "completed" && cached.result) {
           setReport(cached.result);
+          setIntakeExpanded(false);
 
           if (options?.scrollToReport) {
-            window.requestAnimationFrame(() => {
-              reportTopRef.current?.scrollIntoView({
-                behavior: "auto",
-                block: "start",
-              });
-            });
+            setReportFocusTrigger((n) => n + 1);
           }
         }
         return;
@@ -749,14 +747,10 @@ export function VentureAdvisorPage({
 
         if (data.status === "completed" && data.result) {
           setReport(data.result);
+          setIntakeExpanded(false);
 
           if (options?.scrollToReport) {
-            window.requestAnimationFrame(() => {
-              reportTopRef.current?.scrollIntoView({
-                behavior: "auto",
-                block: "start",
-              });
-            });
+            setReportFocusTrigger((n) => n + 1);
           }
         } else {
           setReport(null);
@@ -1092,7 +1086,7 @@ export function VentureAdvisorPage({
         message: "Đang lưu báo cáo vào lịch sử...",
       });
 
-      const pollDelaysMs = [500, 1200, 2200];
+      const pollDelaysMs = [800, 1400, 2000, 2600, 3400, 4200, 5000];
       let latestSession = activeSession;
       let persistedAnalysis: VentureAnalysis | null = null;
       let lastError: unknown = null;
@@ -1115,7 +1109,14 @@ export function VentureAdvisorPage({
             return;
           }
           lastError = err;
-          if (!(err instanceof AuthApiError && err.status === 404)) {
+          const retryableStatus =
+            err instanceof AuthApiError &&
+            (err.status === 404 ||
+              err.status === 429 ||
+              err.status === 502 ||
+              err.status === 503 ||
+              err.status === 504);
+          if (!retryableStatus) {
             break;
           }
         }
@@ -1132,6 +1133,7 @@ export function VentureAdvisorPage({
         if (activeConversationIdRef.current === conversationId) {
           setActiveAnalysis(persistedAnalysis);
         }
+        lastHandledRouteKeyRef.current = `${latestSession.uid}:${conversationId}:${analysisId}`;
         onSyncRouteCase?.(conversationId, analysisId, true);
 
         void (async () => {
@@ -1454,17 +1456,14 @@ export function VentureAdvisorPage({
       setReport(analyzedReport);
       setLastInputSnapshot(payload);
       setLastSubmittedSignature(submittedSig);
+      setIntakeExpanded(false);
       setBusy(false);
+      setReportFocusTrigger((n) => n + 1);
       if (analyzeAbortRef.current === controller) {
         analyzeAbortRef.current = null;
       }
 
       window.requestAnimationFrame(() => {
-        reportTopRef.current?.scrollIntoView({
-          behavior: "auto",
-          block: "start",
-        });
-
         const activeSession = sessionRef.current;
         if (activeSession) {
           const derivedTitle = buildVentureConversationTitle(
@@ -1645,6 +1644,26 @@ export function VentureAdvisorPage({
     };
   }, [activeAnalysisId, activeConversation?.title, activeConversationId, report]);
 
+  const handleOpenChatbot = useCallback(() => {
+    if (onOpenChatbot) {
+      onOpenChatbot(currentChatbotReport);
+      return;
+    }
+    if (currentChatbotReport) {
+      savePendingChatbotReport(currentChatbotReport);
+      onNavigate(
+        buildChatbotReportUrl({
+          module: "venture",
+          conversationId: currentChatbotReport.conversationId,
+          analysisId: currentChatbotReport.analysisId,
+          title: currentChatbotReport.title,
+        })
+      );
+    } else {
+      onNavigate("/chatbot");
+    }
+  }, [currentChatbotReport, onNavigate, onOpenChatbot]);
+
   useEffect(() => {
     onActiveReportChange?.(currentChatbotReport);
   }, [currentChatbotReport, onActiveReportChange]);
@@ -1655,12 +1674,25 @@ export function VentureAdvisorPage({
     };
   }, [onActiveReportChange]);
 
+  const hasActiveReport = Boolean(report && !busy);
+  const activeReportArchetypeLabel = useMemo(() => {
+    if (!report) return "";
+    return (
+      report.ml_classification?.archetype_label ||
+      (report.ml_classification?.archetype
+        ? ARCHETYPE_LABELS[report.ml_classification.archetype] ??
+          report.ml_classification.archetype
+        : "Chưa phân loại")
+    );
+  }, [report]);
+
   return (
     <WorkspaceShell
       activeNav="venture"
       title="Tư vấn khởi nghiệp"
       subtitle="Xem ý tưởng có phù hợp với vốn và thời gian của bạn, rồi lên kế hoạch thử nhỏ trước khi bỏ tiền."
       breadcrumbCaseTitle={activeConversation?.title ?? null}
+      hidePageHeader={hasActiveReport}
       session={session}
       onNavigate={onNavigate}
       onOpenAuth={onOpenAuth}
@@ -1676,7 +1708,7 @@ export function VentureAdvisorPage({
           >
             <ClockCounterClockwise size={16} weight="regular" aria-hidden="true" />
             <span>
-              Lịch sử
+              Lịch sử phương án
               {session && conversations.length > 0
                 ? ` (${conversations.length})`
                 : ""}
@@ -1685,53 +1717,15 @@ export function VentureAdvisorPage({
           <button
             type="button"
             className="ws-btn ws-btn-secondary ws-btn-sm"
-            onClick={() => {
-              if (onOpenChatbot) {
-                onOpenChatbot(currentChatbotReport);
-                return;
-              }
-              if (currentChatbotReport) {
-                savePendingChatbotReport(currentChatbotReport);
-                onNavigate(
-                  buildChatbotReportUrl({
-                    module: "venture",
-                    conversationId: currentChatbotReport.conversationId,
-                    analysisId: currentChatbotReport.analysisId,
-                    title: currentChatbotReport.title,
-                  })
-                );
-              } else {
-                onNavigate("/chatbot");
-              }
-            }}
+            onClick={handleOpenChatbot}
           >
             <ChatCircleDots size={15} weight="regular" aria-hidden="true" />
             <span>Hỏi AI</span>
           </button>
-          {report && (
-            <>
-              <button
-                type="button"
-                className="ws-btn ws-btn-secondary ws-btn-sm"
-                onClick={() => window.print()}
-              >
-                <Printer size={15} weight="regular" aria-hidden="true" />
-                <span>In báo cáo</span>
-              </button>
-              <button
-                type="button"
-                className="ws-btn ws-btn-primary ws-btn-sm"
-                onClick={handleResetAll}
-              >
-                <Lightbulb size={15} weight="bold" aria-hidden="true" />
-                <span>Phân tích phương án khác</span>
-              </button>
-            </>
-          )}
         </>
       }
     >
-      <div className="va-page">
+      <div className={`va-page ${hasActiveReport ? "is-report-mode" : ""}`}>
       {!session && routeConversationId && (
         <div className="ws-callout is-accent" style={{ marginBottom: "16px" }}>
           <WarningCircle size={19} weight="fill" aria-hidden="true" />
@@ -1755,6 +1749,44 @@ export function VentureAdvisorPage({
         </div>
       )}
 
+      {hasActiveReport && report && (
+        <VentureReportHeader
+          report={report}
+          inputSnapshot={lastInputSnapshot}
+          archetypeLabel={activeReportArchetypeLabel}
+          activeConversation={activeConversation}
+          activeAnalysis={activeAnalysis}
+          activeAnalysisId={activeAnalysisId}
+          analysisLoading={analysisLoading}
+          analysisError={analysisError}
+          syncState={syncState}
+          hasSession={Boolean(session)}
+          conversationsCount={conversations.length}
+          messagesCount={messages.length}
+          messagesExpanded={messagesExpanded}
+          intakeExpanded={intakeExpanded}
+          isDirtyAfterReport={isDirtyAfterReport}
+          onToggleIntake={() => setIntakeExpanded((prev) => !prev)}
+          onOpenChatbot={handleOpenChatbot}
+          onOpenHistory={() => setHistoryDrawerOpen(true)}
+          onToggleMessages={() => setMessagesExpanded((prev) => !prev)}
+          onPrint={() => window.print()}
+          onDetachConversation={handleDetachConversation}
+          onResetAll={handleResetAll}
+          onSelectAnalysisId={(analysisId) => {
+            if (activeConversationId) {
+              void loadSavedAnalysis(activeConversationId, analysisId, {
+                bypassCache: true,
+                scrollToReport: true,
+                syncUrl: true,
+              });
+            }
+          }}
+          onRetrySync={handleRetrySync}
+          onDismissSync={() => setSyncState({ status: "idle" })}
+        />
+      )}
+
       <VentureConversationPanel
         session={session}
         conversationsCount={conversations.length}
@@ -1770,6 +1802,7 @@ export function VentureAdvisorPage({
         analysisLoading={analysisLoading}
         analysisError={analysisError}
         syncState={syncState}
+        embeddedHeaderMode={hasActiveReport}
         onOpenDrawer={() => setHistoryDrawerOpen(true)}
         onOpenAuth={onOpenAuth}
         onToggleMessages={() => setMessagesExpanded((prev) => !prev)}
@@ -1818,82 +1851,62 @@ export function VentureAdvisorPage({
         }
       />
 
-      {report && !intakeExpanded ? (
-        <div className="wa-source-bar" aria-label="Tóm tắt giả định đang xem">
-          <div className="wa-source-bar-copy">
-            <strong>
-              Vốn {formatVnd(lastInputSnapshot?.capital_vnd ?? parsedCapitalVnd)} ·{" "}
-              {lastInputSnapshot?.weekly_hours ?? weeklyHours} giờ/tuần
-            </strong>
-            <span>
-              {isDirtyAfterReport
-                ? "Có thay đổi chưa chạy lại"
-                : "Kết quả theo thông tin đã nhập"}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="ws-btn ws-btn-secondary ws-btn-sm"
-            onClick={() => setIntakeExpanded(true)}
-          >
-            <span>Sửa thông tin</span>
-            <CaretDown size={14} weight="bold" aria-hidden="true" />
-          </button>
+      {(!report || intakeExpanded) && (
+        <div className={hasActiveReport ? "va-inline-intake-wrap" : undefined}>
+          <VentureIntakeForm
+            sampleIdeas={SAMPLE_IDEAS}
+            archetypeLabels={ARCHETYPE_LABELS}
+            ideaText={ideaText}
+            onChangeIdeaText={setIdeaText}
+            capitalInput={capitalInput}
+            onChangeCapitalInput={(val) => setCapitalInput(formatNumberInput(val))}
+            weeklyHours={weeklyHours}
+            onChangeWeeklyHours={setWeeklyHours}
+            minReserveMonths={minReserveMonths}
+            onChangeMinReserveMonths={setMinReserveMonths}
+            useSavedCashflow={useSavedCashflow}
+            onChangeUseSavedCashflow={setUseSavedCashflow}
+            includeWebSignals={includeWebSignals}
+            onChangeIncludeWebSignals={setIncludeWebSignals}
+            enableMarketWebSearch={enableMarketWebSearch}
+            onChangeEnableMarketWebSearch={setEnableMarketWebSearch}
+            autoMemoAfterResult={autoMemoAfterResult}
+            onChangeAutoMemoAfterResult={setAutoMemoAfterResult}
+            advancedOpen={advancedOpen}
+            onToggleAdvanced={() => setAdvancedOpen((prev) => !prev)}
+            ovUnitCost={ovUnitCost}
+            onChangeOvUnitCost={(val) => setOvUnitCost(formatNumberInput(val))}
+            ovExpectedPrice={ovExpectedPrice}
+            onChangeOvExpectedPrice={(val) =>
+              setOvExpectedPrice(formatNumberInput(val))
+            }
+            ovMonthlyUnits={ovMonthlyUnits}
+            onChangeOvMonthlyUnits={setOvMonthlyUnits}
+            ovDailyCustomers={ovDailyCustomers}
+            onChangeOvDailyCustomers={setOvDailyCustomers}
+            ovFixedRent={ovFixedRent}
+            onChangeOvFixedRent={(val) => setOvFixedRent(formatNumberInput(val))}
+            ovCapex={ovCapex}
+            onChangeOvCapex={(val) => setOvCapex(formatNumberInput(val))}
+            ovPromisedPct={ovPromisedPct}
+            onChangeOvPromisedPct={setOvPromisedPct}
+            benchmarksData={benchmarksData}
+            benchmarksLoading={benchmarksLoading}
+            benchmarksError={benchmarksError}
+            selectedBenchArchetype={selectedBenchArchetype}
+            onSelectBenchArchetype={setSelectedBenchArchetype}
+            onApplySampleIdea={handleApplySampleIdea}
+            onApplyBenchmark={handleApplyBenchmark}
+            hasSession={Boolean(session)}
+            hasReport={Boolean(report)}
+            isDirtyAfterReport={isDirtyAfterReport}
+            busy={busy}
+            canSubmit={canSubmit}
+            error={error}
+            onCollapseIntake={() => setIntakeExpanded(false)}
+            onSubmit={handleSubmit}
+          />
         </div>
-      ) : (
-        <VentureIntakeForm
-          sampleIdeas={SAMPLE_IDEAS}
-          archetypeLabels={ARCHETYPE_LABELS}
-          ideaText={ideaText}
-          onChangeIdeaText={setIdeaText}
-          capitalInput={capitalInput}
-          onChangeCapitalInput={(val) => setCapitalInput(formatNumberInput(val))}
-          weeklyHours={weeklyHours}
-          onChangeWeeklyHours={setWeeklyHours}
-          minReserveMonths={minReserveMonths}
-          onChangeMinReserveMonths={setMinReserveMonths}
-          useSavedCashflow={useSavedCashflow}
-          onChangeUseSavedCashflow={setUseSavedCashflow}
-          includeWebSignals={includeWebSignals}
-          onChangeIncludeWebSignals={setIncludeWebSignals}
-          enableMarketWebSearch={enableMarketWebSearch}
-          onChangeEnableMarketWebSearch={setEnableMarketWebSearch}
-          autoMemoAfterResult={autoMemoAfterResult}
-          onChangeAutoMemoAfterResult={setAutoMemoAfterResult}
-          advancedOpen={advancedOpen}
-          onToggleAdvanced={() => setAdvancedOpen((prev) => !prev)}
-          ovUnitCost={ovUnitCost}
-          onChangeOvUnitCost={(val) => setOvUnitCost(formatNumberInput(val))}
-          ovExpectedPrice={ovExpectedPrice}
-          onChangeOvExpectedPrice={(val) =>
-            setOvExpectedPrice(formatNumberInput(val))
-          }
-          ovMonthlyUnits={ovMonthlyUnits}
-          onChangeOvMonthlyUnits={setOvMonthlyUnits}
-          ovDailyCustomers={ovDailyCustomers}
-          onChangeOvDailyCustomers={setOvDailyCustomers}
-          ovFixedRent={ovFixedRent}
-          onChangeOvFixedRent={(val) => setOvFixedRent(formatNumberInput(val))}
-          ovCapex={ovCapex}
-          onChangeOvCapex={(val) => setOvCapex(formatNumberInput(val))}
-          ovPromisedPct={ovPromisedPct}
-          onChangeOvPromisedPct={setOvPromisedPct}
-          benchmarksData={benchmarksData}
-          benchmarksLoading={benchmarksLoading}
-          benchmarksError={benchmarksError}
-          selectedBenchArchetype={selectedBenchArchetype}
-          onSelectBenchArchetype={setSelectedBenchArchetype}
-          onApplySampleIdea={handleApplySampleIdea}
-          onApplyBenchmark={handleApplyBenchmark}
-          hasSession={Boolean(session)}
-          hasReport={Boolean(report)}
-          isDirtyAfterReport={isDirtyAfterReport}
-          busy={busy}
-          canSubmit={canSubmit}
-          error={error}
-          onCollapseIntake={() => setIntakeExpanded(false)}
-          onSubmit={handleSubmit}
-        />
       )}
 
       <WorkspaceWaitingPanel
@@ -1903,11 +1916,11 @@ export function VentureAdvisorPage({
         onStopWaiting={handleStopWaiting}
       />
 
-      {report && !busy && (
+      {hasActiveReport && report && (
         <div
           ref={reportTopRef}
           className="wa-report-anchor"
-          style={{ marginTop: intakeExpanded ? "24px" : "0" }}
+          style={{ marginTop: intakeExpanded ? "28px" : "0" }}
         >
           <VentureReportView
             report={report}
@@ -1916,7 +1929,7 @@ export function VentureAdvisorPage({
             breakingPointLabels={BREAKING_POINT_LABELS}
             unitEconLabels={UNIT_ECON_LABELS}
             isDirtyAfterReport={isDirtyAfterReport}
-            onRerunForm={() => setIntakeExpanded(true)}
+            focusTrigger={reportFocusTrigger}
             memoBusy={memoBusy}
             memoError={memoError}
             memoCached={memoCached}

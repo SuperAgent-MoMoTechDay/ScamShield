@@ -71,8 +71,8 @@ export function VentureHistoryDrawer({
     >
       <div className="wa-drawer-head">
         <div>
-          <h2 id="va-history-drawer-title">Lịch sử tư vấn khởi nghiệp</h2>
-          <p>Hồ sơ lưu riêng theo tài khoản của bạn</p>
+          <h2 id="va-history-drawer-title">Lịch sử phương án khởi nghiệp</h2>
+          <p>Các phương án đã lưu riêng theo tài khoản của bạn</p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
