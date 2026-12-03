@@ -1,0 +1,13 @@
+{
+  "indexes": [
+    {"collectionGroup":"VentureV2Jobs","queryScope":"COLLECTION","fields":[{"fieldPath":"state","order":"ASCENDING"},{"fieldPath":"next_attempt_at","order":"ASCENDING"}]},
+    {"collectionGroup":"VentureV2Jobs","queryScope":"COLLECTION","fields":[{"fieldPath":"state","order":"ASCENDING"},{"fieldPath":"lease_until","order":"ASCENDING"}]}
+  ],
+  "fieldOverrides": [
+    {"collectionGroup":"ResearchReports","fieldPath":"sections","indexes":[]},
+    {"collectionGroup":"VentureV2Jobs","fieldPath":"payload","indexes":[]},
+    {"collectionGroup":"VentureV2Jobs","fieldPath":"checkpoint","indexes":[]},
+    {"collectionGroup":"Rows","fieldPath":"rows","indexes":[]},
+    {"collectionGroup":"Candidates","fieldPath":"rows","indexes":[]}
+  ]
+}

@@ -202,7 +202,7 @@ export function WorkspaceShell({
       {
         id: "cmd-venture",
         label: "Tư vấn khởi nghiệp",
-        hint: "Kiểm tra giả định vốn, thời gian và kế hoạch kiểm chứng",
+        hint: "Nghiên cứu chuyên sâu, kiểm tra nhu cầu và theo dõi kết quả",
         group: "Điều hướng",
         icon: Lightbulb,
         onSelect: () => handleModuleSelect("venture"),

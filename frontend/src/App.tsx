@@ -23,6 +23,8 @@ import { PersonalCashflowModal } from "./components/PersonalCashflowModal";
 import { DashboardPage } from "./components/DashboardPage";
 import { FraudDetectionPage } from "./components/FraudDetectionPage";
 import { RealEstatePage } from "./components/RealEstatePage";
+import { VentureAdvisorV2Page } from "./components/VentureAdvisorV2Page";
+import { PublicOrderPage } from "./components/venture-v2/PublicOrderPage";
 import { VentureAdvisorPage } from "./components/VentureAdvisorPage";
 import { WorkspaceShell } from "./components/WorkspaceShell";
 import type { ActivePageReport, ImportableFirebaseModule } from "./api/chatbot";
@@ -65,7 +67,8 @@ function isFraudDetectionRoute(pathname: string): boolean {
 }
 
 function isVentureAdvisorRoute(pathname: string): boolean {
-  return normalizePathname(pathname) === "/venture-advisor";
+  const normalized = normalizePathname(pathname);
+  return normalized === "/venture-advisor" || normalized === "/venture-advisor-v2";
 }
 
 function isChatbotRoute(pathname: string): boolean {
@@ -477,6 +480,8 @@ export function App() {
       document.title = "Giới thiệu — ScamShield";
     } else if (isAboutRoute(pathname)) {
       document.title = "About — ScamShield";
+    } else if (isVentureAdvisorRoute(pathname)) {
+      document.title = "Tư vấn khởi nghiệp — ScamShield";
     } else {
       document.title = "ScamShield – AI Investment & Financial Risk Intelligence";
     }
@@ -501,7 +506,7 @@ export function App() {
       pendingOnboardingUid === session.uid
   );
   const hideChatbotWidget = Boolean(
-    authMode || isChatbotRoute(pathname) || cashflowModalOpen || showOnboardingModal
+    isVentureAdvisorRoute(pathname) || pathname.startsWith("/venture-order/") || authMode || isChatbotRoute(pathname) || cashflowModalOpen || showOnboardingModal
   );
   const showCashflowCornerNudge = Boolean(
     session &&
@@ -516,7 +521,9 @@ export function App() {
 
   let pageContent: ReactNode;
 
-  if (authMode) {
+  if (pathname.startsWith("/venture-order/")) {
+    pageContent = <PublicOrderPage token={pathname.slice("/venture-order/".length)} />;
+  } else if (authMode) {
     pageContent = (
       <div className="page-shell workspace-theme">
         <a href="#main-content" className="skip-link">
@@ -683,7 +690,7 @@ export function App() {
             onActiveReportChange={setActivePageReport}
             onOpenChatbot={handleOpenChatbotPopup}
           />
-        ) : isVentureAdvisor ? (
+        ) : isVentureAdvisor && caseQuery.conversationId ? (
           <VentureAdvisorPage
             session={session}
             routeConversationId={caseQuery.conversationId}
@@ -698,6 +705,16 @@ export function App() {
             onLogout={handleLogout}
             onActiveReportChange={setActivePageReport}
             onOpenChatbot={handleOpenChatbotPopup}
+          />
+        ) : isVentureAdvisor ? (
+          <VentureAdvisorV2Page
+            session={session}
+            search={search}
+            onNavigate={navigateTo}
+            onOpenAuth={openAuth}
+            onOpenCashflow={handleOpenCashflow}
+            onSessionUpdate={handleSessionUpdate}
+            onLogout={handleLogout}
           />
         ) : (
           <DashboardPage

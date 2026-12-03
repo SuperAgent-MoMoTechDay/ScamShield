@@ -45,7 +45,10 @@ class UserAccount:
         except ValueError:
             data = {}
         if response.is_error:
-            error = data.get("error", {}) if isinstance(data, dict) else {}
+            if isinstance(data, list) and data and isinstance(data[0], dict):
+                error = data[0].get("error", {}) if isinstance(data[0].get("error"), dict) else {}
+            else:
+                error = data.get("error", {}) if isinstance(data, dict) else {}
             error_status = str(error.get("status") or "").strip()
             error_message = str(error.get("message") or "").strip()
             if error_status and error_message and not error_message.startswith(error_status):

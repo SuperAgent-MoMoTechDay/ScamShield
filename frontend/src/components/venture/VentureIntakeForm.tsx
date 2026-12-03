@@ -40,6 +40,7 @@ export interface VentureSampleIdea {
 }
 
 interface VentureIntakeFormProps {
+  mode?: "v1" | "v2";
   sampleIdeas: VentureSampleIdea[];
   archetypeLabels: Record<string, string>;
   ideaText: string;
@@ -169,6 +170,7 @@ function parseCapitalDigits(raw: string): number {
 }
 
 export function VentureIntakeForm({
+  mode = "v1",
   sampleIdeas,
   archetypeLabels,
   ideaText,
@@ -300,7 +302,15 @@ export function VentureIntakeForm({
   }, [ideaValid, stepHintError]);
 
   const progressPct = Math.round(((currentStep + 1) / TOTAL_STEPS) * 100);
-  const activeMeta = WIZARD_STEPS[currentStep];
+  const activeMeta =
+    mode === "v2" && currentStep === 4
+      ? {
+          ...WIZARD_STEPS[currentStep],
+          title: "Kiểm tra nhanh & bắt đầu Deep Research",
+          subtitle:
+            "Nghiên cứu thị trường có trích dẫn nguồn, tính chi phí thực tế và mở hai trợ lý triển khai.",
+        }
+      : WIZARD_STEPS[currentStep];
 
   const mascotSpeech = useMemo(() => {
     if (stepHintError) {
@@ -325,6 +335,9 @@ export function VentureIntakeForm({
       if (hoursNote.isWarn) {
         return `Chú ý nhẹ: ${weeklyHours} giờ/tuần dễ làm bạn quá tải lịch học và mùa thi đấy. Nếu vẫn giữ mức này, nhấn Enter để đi tiếp nhé.`;
       }
+      if (mode === "v2") {
+        return `Quỹ ${weeklyHours} giờ/tuần giúp giới hạn công suất tìm khách, chuẩn bị và phục vụ mỗi đơn trong lịch học của bạn.`;
+      }
       return `Mức ${weeklyHours} giờ/tuần (${hoursNote.label.toLowerCase()}) giúp mình tính lương quy đổi theo giờ và so sánh với đi làm thêm.`;
     }
     if (currentStep === 3) {
@@ -333,8 +346,12 @@ export function VentureIntakeForm({
       }
       return `Giữ riêng ít nhất ${minReserveMonths} tháng tiền trọ và ăn ở là lá chắn quan trọng nhất. Nếu chưa có giá vốn cụ thể cứ để trống rồi nhấn Enter!`;
     }
+    if (mode === "v2") {
+      return "Đủ thông tin rồi! Bấm bắt đầu để hệ thống thực hiện Deep Research có nguồn. Sau khi có báo cáo, bạn có thể chọn một trong hai trợ lý để triển khai ngay.";
+    }
     return "Đủ dữ liệu rồi! Kiểm tra nhanh tóm tắt bên dưới, chọn các mục kiểm tra bổ sung rồi nhấn Enter để mình chạy 2.000 kịch bản mô phỏng nhé.";
   }, [
+    mode,
     stepHintError,
     currentStep,
     ideaText,
@@ -453,8 +470,10 @@ export function VentureIntakeForm({
             <div className="ws-callout-body">
               <strong>Chưa chạy lại với thay đổi này.</strong>
               <span>
-                Bạn đã chỉnh sửa ý tưởng hoặc giả định sau lần chạy gần nhất. Bấm
-                “Chạy lại phương án” để cập nhật mô phỏng.
+                Bạn đã chỉnh sửa ý tưởng hoặc giả định sau lần chạy gần nhất. Bấm{" "}
+                {mode === "v2"
+                  ? "“Nghiên cứu lại” để cập nhật báo cáo theo đầu vào mới."
+                  : "“Chạy lại phương án” để cập nhật mô phỏng."}
               </span>
             </div>
           </div>
@@ -969,12 +988,22 @@ export function VentureIntakeForm({
                       <strong>Đối chiếu hồ sơ dòng tiền đã lưu</strong>
                       <span>
                         {hasSession
-                          ? "Kiểm tra số tháng dự phòng còn lại nếu kịch bản lỗ xảy ra."
+                          ? mode === "v2" ? "Giữ khoản dự phòng sinh hoạt trước khi xác định vốn thử." : "Kiểm tra số tháng dự phòng còn lại nếu kịch bản lỗ xảy ra."
                           : "Đăng nhập để gắn tự động hồ sơ dòng tiền của bạn."}
                       </span>
                     </span>
                   </label>
 
+                  {mode === "v2" ? (
+                    <div className="ws-callout is-accent" style={{ marginTop: "4px" }}>
+                      <div className="ws-callout-body">
+                        <strong>Quy trình nghiên cứu chuyên sâu (Deep Research)</strong>
+                        <span>
+                          Hệ thống tự động tra cứu nguồn web, lập báo cáo 8 hạng mục và tính chi phí trong giới hạn vốn/giờ. Sau đó bạn chọn một trong hai trợ lý để kiểm tra nhu cầu hoặc theo dõi kết quả.
+                        </span>
+                      </div>
+                    </div>
+                  ) : <>
                   <label className="wa-option-check">
                     <input
                       type="checkbox"
@@ -1013,6 +1042,7 @@ export function VentureIntakeForm({
                       <span>Nếu tắt, bạn vẫn có thể bấm tạo riêng trong báo cáo.</span>
                     </span>
                   </label>
+                  </>}
                 </div>
               </div>
             )}
@@ -1086,10 +1116,10 @@ export function VentureIntakeForm({
                 >
                   <span>
                     {busy
-                      ? "Đang phân tích..."
+                      ? "Đang nghiên cứu..."
                       : hasReport
-                        ? "Chạy lại phương án"
-                        : "Phân tích phương án"}
+                        ? (mode === "v2" ? "Nghiên cứu lại" : "Chạy lại phương án")
+                        : (mode === "v2" ? "Bắt đầu Deep Research" : "Phân tích phương án")}
                   </span>
                   {!busy && (
                     <kbd className="va-wizard-btn-kbd" aria-hidden="true">
