@@ -30,6 +30,17 @@ const DATA_TIER_LABELS: Record<string, string> = {
   "TIER1_CURATED_BENCHMARK + TIER2_LIVE_SIGNAL":
     "Bộ dữ liệu chuẩn ngành + tín hiệu trực tuyến",
   TIER2_LIVE_SIGNAL: "Tín hiệu trực tuyến",
+  USER_INPUT_ONLY: "Dữ liệu người dùng cung cấp",
+  "USER_INPUT + INTERNAL_CHANNEL_REFERENCE":
+    "Dữ liệu người dùng + biểu phí tham khảo theo kênh",
+  "USER_INPUT + CORROBORATED_WEB_REFERENCE":
+    "Dữ liệu người dùng + nguồn web có đối khớp liên kết",
+  "USER_INPUT + UNVERIFIED_WEB_REFERENCE":
+    "Dữ liệu người dùng + nguồn web tham khảo (chưa đối khớp)",
+  "USER_INPUT + EXPLORATORY_WEB_REFERENCE":
+    "Dữ liệu người dùng + gợi ý khám phá trên web",
+  "USER_INPUT + VERIFIED_WEB_REFERENCE":
+    "Dữ liệu người dùng + nguồn tham khảo web",
 };
 
 const LIFECYCLE_LABELS: Record<string, string> = {
@@ -168,7 +179,13 @@ export function deriveReportDisplayTitle(params: {
   const convTitle = params.conversationTitle?.trim();
   if (convTitle) return convTitle;
 
-  const subLabel = params.report.ml_classification?.sub_category_label?.trim();
+  const isUnknownSub =
+    (params.report.ml_classification?.sub_category_id ?? "").toLowerCase() ===
+    "unknown";
+  const subLabel = isUnknownSub
+    ? undefined
+    : params.report.ml_classification?.sub_category_label?.trim();
+  const productLabel = params.report.idea_understanding?.product?.value?.trim();
   const compactIdea = params.inputSnapshot?.idea_text
     ?.replace(/\s+/g, " ")
     .trim();
@@ -177,6 +194,11 @@ export function deriveReportDisplayTitle(params: {
     const snippet =
       compactIdea.length > 52 ? `${compactIdea.slice(0, 52)}...` : compactIdea;
     return `${subLabel} — ${snippet}`;
+  }
+  if (productLabel && compactIdea) {
+    const snippet =
+      compactIdea.length > 56 ? `${compactIdea.slice(0, 56)}...` : compactIdea;
+    return `${productLabel.charAt(0).toUpperCase() + productLabel.slice(1)} — ${snippet}`;
   }
   if (subLabel) return subLabel;
   if (compactIdea) {
@@ -212,18 +234,25 @@ export function buildVentureReportSections(
 
   const sections: VentureReportSectionItem[] = [
     { id: "va-summary-heading", label: "Kết luận" },
-    { id: "va-actions-heading", label: "Rủi ro & kiểm chứng" },
-    { id: "va-finance-heading", label: "Tài chính & dòng tiền" },
   ];
+
+  if (report.market_reference?.market_overview?.length || report.market_reference?.options?.length) {
+    sections.push({id: "va-market-heading", label: "Thị trường & hướng đi"});
+  }
+  sections.push(
+    { id: "va-finance-heading", label: "Kinh tế & nguồn lực" },
+    { id: "va-actions-heading", label: "Rủi ro & phép thử" }
+  );
 
   if (report.opportunity_cost_comparison.length > 0) {
     sections.push({ id: "va-compare-heading", label: "So sánh phương án" });
   }
 
-  sections.push(
-    { id: "va-memo-heading", label: "Phản biện AI" },
-    { id: "va-assumptions-heading", label: "Giả định & chi tiết" }
-  );
+  sections.push({ id: "va-memo-heading", label: "Phản biện AI" });
+  if (report.clarification?.questions.length || report.clarification?.answered.length || report.market_reference?.exploratory_offers?.length) {
+    sections.push({id: "va-clarify-heading", label: "Tinh chỉnh tùy chọn"});
+  }
+  sections.push({ id: "va-assumptions-heading", label: "Giả định & chi tiết" });
 
   return sections;
 }

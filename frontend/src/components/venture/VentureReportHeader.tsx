@@ -39,6 +39,11 @@ interface VentureReportHeaderProps {
   messagesExpanded: boolean;
   intakeExpanded: boolean;
   isDirtyAfterReport: boolean;
+  updating?: boolean;
+  updatingElapsedSeconds?: number;
+  updateError?: string | null;
+  onCancelUpdate?: () => void;
+  onDismissUpdateError?: () => void;
   onToggleIntake: () => void;
   onOpenChatbot: () => void;
   onOpenHistory: () => void;
@@ -73,6 +78,11 @@ export function VentureReportHeader({
   messagesExpanded,
   intakeExpanded,
   isDirtyAfterReport,
+  updating = false,
+  updatingElapsedSeconds = 0,
+  updateError = null,
+  onCancelUpdate,
+  onDismissUpdateError,
   onToggleIntake,
   onOpenChatbot,
   onOpenHistory,
@@ -164,6 +174,7 @@ export function VentureReportHeader({
             type="button"
             className="ws-btn ws-btn-secondary ws-btn-sm va-action-btn"
             aria-expanded={intakeExpanded}
+            disabled={updating}
             onClick={onToggleIntake}
           >
             <PencilSimple size={15} weight="regular" aria-hidden="true" />
@@ -335,15 +346,67 @@ export function VentureReportHeader({
         )}
       </div>
 
-      {/* Priority status banners — rendered only for stale/error/processing states */}
-      {(showHeaderDirtyBanner ||
+      {/* Priority status banners — rendered only for updating/stale/error/processing states */}
+      {(updating ||
+        Boolean(updateError) ||
+        showHeaderDirtyBanner ||
         syncState.status === "error" ||
         analysisLoading ||
         Boolean(analysisError) ||
         activeAnalysis?.status === "processing" ||
         activeAnalysis?.status === "failed") && (
         <div className="va-header-alerts">
-          {showHeaderDirtyBanner && (
+          {updating && (
+            <div className="ws-callout is-accent va-updating-banner" role="status" aria-live="polite">
+              <span className="ws-spinner" aria-hidden="true" />
+              <div className="ws-callout-body">
+                <strong>
+                  Đang cập nhật phân tích theo thông tin mới
+                  {updatingElapsedSeconds > 0 ? ` (${updatingElapsedSeconds}s)` : "..."}
+                </strong>
+                <span>
+                  Báo cáo hiện tại vẫn được giữ nguyên để bạn tiếp tục đọc. Các thao tác tính lại đang tạm khóa để tránh gửi trùng.
+                </span>
+                {onCancelUpdate && (
+                  <div className="ws-callout-actions">
+                    <button
+                      type="button"
+                      className="ws-btn ws-btn-secondary ws-btn-sm"
+                      onClick={onCancelUpdate}
+                    >
+                      Dừng cập nhật
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {!updating && updateError && (
+            <div className="ws-callout is-danger" role="alert">
+              <WarningCircle size={18} weight="fill" aria-hidden="true" />
+              <div className="ws-callout-body">
+                <strong>Không thể cập nhật phân tích lúc này.</strong>
+                <span>
+                  {updateError} Dữ liệu báo cáo đang xem bên dưới vẫn được giữ nguyên.
+                </span>
+                {onDismissUpdateError && (
+                  <div className="ws-callout-actions">
+                    <button
+                      type="button"
+                      className="ws-btn ws-btn-ghost ws-btn-sm"
+                      onClick={onDismissUpdateError}
+                    >
+                      <X size={14} weight="bold" aria-hidden="true" />
+                      <span>Đóng</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {showHeaderDirtyBanner && !updating && (
             <div className="ws-callout is-warning va-dirty-banner" role="status">
               <WarningCircle size={18} weight="fill" aria-hidden="true" />
               <div className="ws-callout-body">

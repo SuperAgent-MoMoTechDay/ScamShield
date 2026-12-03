@@ -32,9 +32,13 @@ import {
   listVentureMessages,
   type VentureAnalysis,
   type VentureAnalyzePayload,
+  type VentureAssumptionAdjustments,
   type VentureBenchmarkItem,
   type VentureBenchmarksResponse,
+  type VentureClarificationAnswer,
   type VentureConversation,
+  type VentureExploratoryOffer,
+  type VentureMarketReference,
   type VentureMessage,
   type VentureReport,
   type VentureUserOverrides,
@@ -46,10 +50,7 @@ import type { HistorySyncState } from "./RealEstateConversationPanel";
 import { VentureConversationPanel } from "./VentureConversationPanel";
 import { VentureHistoryDrawer } from "./VentureHistoryDrawer";
 import { WorkspaceShell, type CommandCaseItem } from "./WorkspaceShell";
-import {
-  WorkspaceWaitingPanel,
-  type WaitingStep,
-} from "./workspace/AsyncState";
+import { WorkspaceWaitingPanel, type ServerWaitingStep } from "./workspace/AsyncState";
 import {
   VentureIntakeForm,
   type VentureSampleIdea,
@@ -309,7 +310,7 @@ export function VentureAdvisorPage({
   const [minReserveMonths, setMinReserveMonths] = useState(2);
   const [useSavedCashflow, setUseSavedCashflow] = useState(true);
   const [includeWebSignals, setIncludeWebSignals] = useState(true);
-  const [enableMarketWebSearch, setEnableMarketWebSearch] = useState(false);
+  const [enableMarketWebSearch, setEnableMarketWebSearch] = useState(true);
   const [autoMemoAfterResult, setAutoMemoAfterResult] = useState(false);
 
   // Optional Economic Overrides
@@ -322,6 +323,15 @@ export function VentureAdvisorPage({
   const [ovCapex, setOvCapex] = useState("");
   const [ovPromisedPct, setOvPromisedPct] = useState("");
 
+  // 7-Step Clarification Answers, Assumption Adjustments & Search Snapshot Reuse
+  const [clarificationAnswers, setClarificationAnswers] = useState<
+    VentureClarificationAnswer[]
+  >([]);
+  const [assumptionAdjustments, setAssumptionAdjustments] =
+    useState<VentureAssumptionAdjustments>({});
+  const [marketSearchSnapshot, setMarketSearchSnapshot] =
+    useState<VentureMarketReference | null>(null);
+
   // Tier 1 Benchmarks Catalog
   const [benchmarksData, setBenchmarksData] =
     useState<VentureBenchmarksResponse | null>(null);
@@ -332,6 +342,8 @@ export function VentureAdvisorPage({
 
   // Execution & Report States
   const [busy, setBusy] = useState(false);
+  const [analysisSteps, setAnalysisSteps] = useState<ServerWaitingStep[]>([]);
+  const [busyElapsedSeconds, setBusyElapsedSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<VentureReport | null>(null);
   const [lastInputSnapshot, setLastInputSnapshot] =
@@ -382,6 +394,18 @@ export function VentureAdvisorPage({
   const [syncState, setSyncState] = useState<HistorySyncState>({
     status: "idle",
   });
+
+  useEffect(() => {
+    if (!busy) {
+      setBusyElapsedSeconds(0);
+      return;
+    }
+    setBusyElapsedSeconds(0);
+    const id = window.setInterval(() => {
+      setBusyElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [busy]);
 
   // Persist non-sensitive draft across auth transitions
   useEffect(() => {
@@ -454,8 +478,16 @@ export function VentureAdvisorPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const currentFormSignature = useMemo(
-    () =>
+  const buildFormSignature = useCallback(
+    (overrides?: {
+      ovUnitCost?: string;
+      ovExpectedPrice?: string;
+      ovMonthlyUnits?: string;
+      ovDailyCustomers?: string;
+      ovFixedRent?: string;
+      ovCapex?: string;
+      ovPromisedPct?: string;
+    }) =>
       JSON.stringify({
         ideaText: ideaText.trim(),
         capitalInput: capitalInput.trim(),
@@ -464,13 +496,13 @@ export function VentureAdvisorPage({
         useSavedCashflow,
         includeWebSignals,
         enableMarketWebSearch,
-        ovUnitCost: ovUnitCost.trim(),
-        ovExpectedPrice: ovExpectedPrice.trim(),
-        ovMonthlyUnits: ovMonthlyUnits.trim(),
-        ovDailyCustomers: ovDailyCustomers.trim(),
-        ovFixedRent: ovFixedRent.trim(),
-        ovCapex: ovCapex.trim(),
-        ovPromisedPct: ovPromisedPct.trim(),
+        ovUnitCost: (overrides?.ovUnitCost ?? ovUnitCost).trim(),
+        ovExpectedPrice: (overrides?.ovExpectedPrice ?? ovExpectedPrice).trim(),
+        ovMonthlyUnits: (overrides?.ovMonthlyUnits ?? ovMonthlyUnits).trim(),
+        ovDailyCustomers: (overrides?.ovDailyCustomers ?? ovDailyCustomers).trim(),
+        ovFixedRent: (overrides?.ovFixedRent ?? ovFixedRent).trim(),
+        ovCapex: (overrides?.ovCapex ?? ovCapex).trim(),
+        ovPromisedPct: (overrides?.ovPromisedPct ?? ovPromisedPct).trim(),
       }),
     [
       ideaText,
@@ -489,6 +521,8 @@ export function VentureAdvisorPage({
       ovPromisedPct,
     ]
   );
+
+  const currentFormSignature = useMemo(() => buildFormSignature(), [buildFormSignature]);
 
   const isDirtyAfterReport = Boolean(
     report &&
@@ -648,6 +682,12 @@ export function VentureAdvisorPage({
       setOvFixedRent(nextOvFixedRent);
       setOvCapex(nextOvCapex);
       setOvPromisedPct(nextOvPromisedPct);
+      setClarificationAnswers(
+        Array.isArray(snapshot.clarification_answers)
+          ? snapshot.clarification_answers
+          : []
+      );
+      setAssumptionAdjustments(snapshot.assumption_adjustments ?? {});
 
       setLastSubmittedSignature(
         JSON.stringify({
@@ -710,6 +750,14 @@ export function VentureAdvisorPage({
         restoreInputsFromSnapshot(cached.input_snapshot);
         if (cached.status === "completed" && cached.result) {
           setReport(cached.result);
+          if (cached.result.clarification?.answered?.length) {
+            setClarificationAnswers(cached.result.clarification.answered);
+          }
+          setMarketSearchSnapshot(
+            cached.result.market_reference ??
+              cached.result.market_intelligence?.external_search_snapshot ??
+              null
+          );
           setIntakeExpanded(false);
 
           if (options?.scrollToReport) {
@@ -747,6 +795,14 @@ export function VentureAdvisorPage({
 
         if (data.status === "completed" && data.result) {
           setReport(data.result);
+          if (data.result.clarification?.answered?.length) {
+            setClarificationAnswers(data.result.clarification.answered);
+          }
+          setMarketSearchSnapshot(
+            data.result.market_reference ??
+              data.result.market_intelligence?.external_search_snapshot ??
+              null
+          );
           setIntakeExpanded(false);
 
           if (options?.scrollToReport) {
@@ -994,6 +1050,9 @@ export function VentureAdvisorPage({
       setActiveAnalysisId(null);
       setAnalysisError(null);
       setReport(null);
+      setClarificationAnswers([]);
+      setAssumptionAdjustments({});
+      setMarketSearchSnapshot(null);
       setHistoryDrawerOpen(false);
       onSyncRouteCase?.(created.id, null, false);
       setSyncState({
@@ -1367,16 +1426,160 @@ export function VentureAdvisorPage({
     );
   }, [busy, ideaText, parsedCapitalVnd]);
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!canSubmit) return;
+  const executeVentureAnalysis = useCallback(
+    async (
+      payload: VentureAnalyzePayload,
+      submittedSig: string,
+      options?: { keepExistingReportVisible?: boolean }
+    ) => {
+      const submitSession = sessionRef.current;
+      const targetConversationId = activeConversationIdRef.current;
+      const targetParentAnalysisId = targetConversationId
+        ? activeAnalysisIdRef.current
+        : null;
 
-    const trimmedIdea = ideaText.trim();
-    if (trimmedIdea.length < MIN_VENTURE_IDEA_LENGTH) {
-      setError("Vui lòng mô tả ý tưởng kinh doanh ít nhất 5 ký tự.");
-      return;
-    }
+      analyzeAbortRef.current?.abort();
+      memoAbortRef.current?.abort();
+      syncAbortRef.current?.abort();
+      const controller = new AbortController();
+      analyzeAbortRef.current = controller;
 
+      const keepVisible = Boolean(options?.keepExistingReportVisible);
+      setError(null);
+      if (!keepVisible) {
+        setReport(null);
+        setActiveAnalysis(null);
+        setActiveAnalysisId(null);
+        activeAnalysisIdRef.current = null;
+        setMemoBusy(false);
+        setMemoError(null);
+        setMemoCached(false);
+        setSyncState({ status: "idle" });
+      }
+      setAnalysisError(null);
+      setAnalysisSteps([
+        {id: "intake", label: "Hiểu ý tưởng và kiểm tra rủi ro", state: "pending"},
+        {id: "research", label: "Tra cứu thị trường/ngách", state: "pending"},
+        {id: "economics", label: "Tính chi phí, lời/lỗ và đối chiếu nguồn lực", state: "pending"},
+        {id: "report", label: "Tổng hợp rủi ro, phép thử và báo cáo", state: "pending"},
+      ]);
+      setBusy(true);
+
+      const clientRequestId = `va_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+      try {
+        const {
+          report: analyzedReport,
+          conversationId: persistedConversationId,
+          analysisId: persistedAnalysisId,
+        } = await analyzeVentureIdea(
+          { ...payload, client_request_id: clientRequestId },
+          {
+            idToken: submitSession?.idToken,
+            conversationId: targetConversationId,
+            parentAnalysisId: targetParentAnalysisId,
+            signal: controller.signal,
+            onProgress: (event) => {
+              if (!mountedRef.current || controller.signal.aborted || analyzeAbortRef.current !== controller || event.request_id !== clientRequestId) return;
+              setAnalysisSteps(steps => steps.map(step => step.id === event.step ? {...step, state: event.state, cache_hit: event.cache_hit} : step));
+            },
+          }
+        );
+
+        if (!mountedRef.current || controller.signal.aborted) return;
+
+        if (persistedConversationId && persistedAnalysisId) {
+          activeConversationIdRef.current = persistedConversationId;
+          activeAnalysisIdRef.current = persistedAnalysisId;
+          setActiveAnalysisId(persistedAnalysisId);
+        } else if (keepVisible) {
+          setActiveAnalysis(null);
+        }
+
+        setReport(analyzedReport);
+        setMemoBusy(false);
+        setMemoError(null);
+        setMemoCached(false);
+        setLastInputSnapshot(payload);
+        setLastSubmittedSignature(submittedSig);
+        if (analyzedReport.clarification?.answered) {
+          setClarificationAnswers(analyzedReport.clarification.answered);
+        }
+        const nextSnap =
+          analyzedReport.market_reference ??
+          analyzedReport.market_intelligence?.external_search_snapshot ??
+          null;
+        if (nextSnap && (nextSnap.status === "ok" || nextSnap.status === "partial")) {
+          setMarketSearchSnapshot(nextSnap);
+        } else if (nextSnap && nextSnap.search_mode === "skipped_needs_scope") {
+          setMarketSearchSnapshot(null);
+        }
+        setIntakeExpanded(false);
+        setBusy(false);
+        if (!keepVisible) {
+          setReportFocusTrigger((n) => n + 1);
+        }
+        if (analyzeAbortRef.current === controller) {
+          analyzeAbortRef.current = null;
+        }
+
+        window.requestAnimationFrame(() => {
+          const activeSession = sessionRef.current;
+          if (activeSession) {
+            const derivedTitle = buildVentureConversationTitle(
+              payload.idea_text,
+              analyzedReport
+            );
+            if (persistedConversationId && persistedAnalysisId) {
+              void reconcileBackendPersistence(
+                activeSession,
+                persistedConversationId,
+                persistedAnalysisId,
+                analyzedReport,
+                derivedTitle
+              );
+            } else {
+              void syncConversationAfterAnalysis(
+                activeSession,
+                analyzedReport,
+                derivedTitle
+              );
+            }
+          }
+
+          if (autoMemoAfterResult) {
+            void triggerDevilAdvocateMemo(analyzedReport, {
+              conversationId: persistedConversationId,
+              analysisId: persistedAnalysisId,
+            });
+          }
+        });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (!mountedRef.current) return;
+        if (err instanceof VentureApiError) {
+          setError(err.message);
+        } else if (err instanceof Error) {
+          setError(err.message);
+        } else {
+          setError("Không thể hoàn tất phân tích phương án lúc này. Vui lòng thử lại.");
+        }
+      } finally {
+        if (mountedRef.current && analyzeAbortRef.current === controller) {
+          analyzeAbortRef.current = null;
+          setBusy(false);
+        }
+      }
+    },
+    [
+      autoMemoAfterResult,
+      reconcileBackendPersistence,
+      syncConversationAfterAnalysis,
+      triggerDevilAdvocateMemo,
+    ]
+  );
+
+  const buildCurrentOverrides = useCallback((): VentureUserOverrides => {
     const overrides: VentureUserOverrides = {};
     const uCost = parseOptionalNumber(ovUnitCost);
     const ePrice = parseOptionalNumber(ovExpectedPrice);
@@ -1393,12 +1596,55 @@ export function VentureAdvisorPage({
     if (fRent !== null) overrides.monthly_fixed_rent_vnd = fRent;
     if (capex !== null) overrides.sunk_equipment_capex_vnd = capex;
     if (promPct !== null) overrides.promised_return_pct_per_month = promPct;
+    return overrides;
+  }, [
+    ovCapex,
+    ovDailyCustomers,
+    ovExpectedPrice,
+    ovFixedRent,
+    ovMonthlyUnits,
+    ovPromisedPct,
+    ovUnitCost,
+  ]);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canSubmit) return;
+
+    const trimmedIdea = ideaText.trim();
+    if (trimmedIdea.length < MIN_VENTURE_IDEA_LENGTH) {
+      setError("Vui lòng mô tả ý tưởng kinh doanh ít nhất 5 ký tự.");
+      return;
+    }
+
+    const overrides = buildCurrentOverrides();
+    const ideaChanged = Boolean(
+      lastInputSnapshot?.idea_text &&
+        lastInputSnapshot.idea_text.trim() !== trimmedIdea
+    );
+    const activeAnswers = ideaChanged ? [] : clarificationAnswers;
+    const activeSnapshot = ideaChanged ? null : marketSearchSnapshot;
+    const activeAdjustments = ideaChanged ? {} : assumptionAdjustments;
+
+    if (ideaChanged) {
+      setClarificationAnswers([]);
+      setAssumptionAdjustments({});
+      setMarketSearchSnapshot(null);
+    }
+
+    const cleanedAdj = Object.fromEntries(
+      Object.entries(activeAdjustments).filter(([, v]) => v != null)
+    ) as VentureAssumptionAdjustments;
 
     const payload: VentureAnalyzePayload = {
       idea_text: trimmedIdea,
       capital_vnd: parsedCapitalVnd,
       weekly_hours: weeklyHours,
       user_overrides: Object.keys(overrides).length > 0 ? overrides : null,
+      assumption_adjustments:
+        Object.keys(cleanedAdj).length > 0 ? cleanedAdj : null,
+      clarification_answers: activeAnswers.length > 0 ? activeAnswers : null,
+      previous_market_search_snapshot: activeSnapshot,
       use_saved_cashflow: useSavedCashflow,
       include_web_signals: includeWebSignals,
       enable_market_web_search: enableMarketWebSearch,
@@ -1408,116 +1654,279 @@ export function VentureAdvisorPage({
       reasoning_effort: "low",
     };
 
-    const submittedSig = currentFormSignature;
-    const submitSession = sessionRef.current;
-    const targetConversationId = activeConversationIdRef.current;
-    const targetParentAnalysisId = targetConversationId
-      ? activeAnalysisIdRef.current
-      : null;
+    await executeVentureAnalysis(payload, currentFormSignature, {
+      keepExistingReportVisible: Boolean(report && !ideaChanged),
+    });
+  };
 
-    analyzeAbortRef.current?.abort();
-    memoAbortRef.current?.abort();
-    syncAbortRef.current?.abort();
-    const controller = new AbortController();
-    analyzeAbortRef.current = controller;
+  const handleSubmitClarificationAnswers = useCallback(
+    async (
+      incomingAnswers: VentureClarificationAnswer[],
+      signatureOverride?: string
+    ) => {
+      if (busy) return;
+      const trimmedIdea = (lastInputSnapshot?.idea_text ?? ideaText).trim();
+      if (trimmedIdea.length < MIN_VENTURE_IDEA_LENGTH) return;
 
-    setError(null);
-    setReport(null);
-    setMemoBusy(false);
-    setMemoError(null);
-    setMemoCached(false);
-    setActiveAnalysis(null);
-    setActiveAnalysisId(null);
-    activeAnalysisIdRef.current = null;
-    setAnalysisError(null);
+      // Merge new answers with previous answers (replacing same field_path)
+      const byPath = new Map<string, VentureClarificationAnswer>();
+      for (const ans of clarificationAnswers) {
+        byPath.set(ans.field_path, ans);
+      }
+      for (const ans of incomingAnswers) {
+        byPath.set(ans.field_path, ans);
+      }
+      const mergedAnswers = Array.from(byPath.values());
+      setClarificationAnswers(mergedAnswers);
 
-    setSyncState({ status: "idle" });
-    setBusy(true);
+      const overrides = buildCurrentOverrides();
+      const cleanedAdj = Object.fromEntries(
+        Object.entries(assumptionAdjustments).filter(([, v]) => v != null)
+      ) as VentureAssumptionAdjustments;
 
-    try {
-      const {
-        report: analyzedReport,
-        conversationId: persistedConversationId,
-        analysisId: persistedAnalysisId,
-      } = await analyzeVentureIdea(payload, {
-        idToken: submitSession?.idToken,
-        conversationId: targetConversationId,
-        parentAnalysisId: targetParentAnalysisId,
-        signal: controller.signal,
+      const payload: VentureAnalyzePayload = {
+        idea_text: trimmedIdea,
+        capital_vnd: lastInputSnapshot?.capital_vnd ?? parsedCapitalVnd,
+        weekly_hours: lastInputSnapshot?.weekly_hours ?? weeklyHours,
+        user_overrides: Object.keys(overrides).length > 0 ? overrides : null,
+        assumption_adjustments:
+          Object.keys(cleanedAdj).length > 0 ? cleanedAdj : null,
+        clarification_answers: mergedAnswers,
+        previous_market_search_snapshot: marketSearchSnapshot,
+        use_saved_cashflow: useSavedCashflow,
+        include_web_signals: includeWebSignals,
+        enable_market_web_search: enableMarketWebSearch,
+        include_ai_memo: false,
+        minimum_reserve_months: minReserveMonths,
+        n_simulations: 2000,
+        reasoning_effort: "low",
+      };
+
+      await executeVentureAnalysis(payload, signatureOverride ?? currentFormSignature, {
+        keepExistingReportVisible: true,
       });
+    },
+    [
+      assumptionAdjustments,
+      buildCurrentOverrides,
+      busy,
+      clarificationAnswers,
+      currentFormSignature,
+      enableMarketWebSearch,
+      executeVentureAnalysis,
+      ideaText,
+      includeWebSignals,
+      lastInputSnapshot,
+      marketSearchSnapshot,
+      minReserveMonths,
+      parsedCapitalVnd,
+      useSavedCashflow,
+      weeklyHours,
+    ]
+  );
 
-      if (!mountedRef.current || controller.signal.aborted) return;
+  const handleRecalculateWithAssumptions = useCallback(
+    async (
+      overridesPatch: VentureUserOverrides,
+      adjustmentsPatch: VentureAssumptionAdjustments
+    ) => {
+      if (busy) return;
+      const trimmedIdea = (lastInputSnapshot?.idea_text ?? ideaText).trim();
+      if (trimmedIdea.length < MIN_VENTURE_IDEA_LENGTH) return;
 
-      if (persistedConversationId && persistedAnalysisId) {
-        activeConversationIdRef.current = persistedConversationId;
-        activeAnalysisIdRef.current = persistedAnalysisId;
+      const nextOverrides: VentureUserOverrides = {
+        ...buildCurrentOverrides(),
+        ...overridesPatch,
+      };
+      // Sync form override inputs with quick adjustment changes
+      const sigOverrides: {
+        ovUnitCost?: string;
+        ovExpectedPrice?: string;
+        ovFixedRent?: string;
+        ovMonthlyUnits?: string;
+        ovCapex?: string;
+      } = {};
+      if (overridesPatch.unit_cost_vnd !== undefined) {
+        const nextStr =
+          overridesPatch.unit_cost_vnd != null
+            ? formatNumberInput(String(overridesPatch.unit_cost_vnd))
+            : "";
+        setOvUnitCost(nextStr);
+        sigOverrides.ovUnitCost = nextStr;
+      }
+      if (overridesPatch.expected_price_vnd !== undefined) {
+        const nextStr =
+          overridesPatch.expected_price_vnd != null
+            ? formatNumberInput(String(overridesPatch.expected_price_vnd))
+            : "";
+        setOvExpectedPrice(nextStr);
+        sigOverrides.ovExpectedPrice = nextStr;
+      }
+      if (overridesPatch.monthly_fixed_rent_vnd !== undefined) {
+        const nextStr =
+          overridesPatch.monthly_fixed_rent_vnd != null
+            ? formatNumberInput(String(overridesPatch.monthly_fixed_rent_vnd))
+            : "";
+        setOvFixedRent(nextStr);
+        sigOverrides.ovFixedRent = nextStr;
+      }
+      if (overridesPatch.expected_monthly_units !== undefined) {
+        const nextStr =
+          overridesPatch.expected_monthly_units != null
+            ? String(overridesPatch.expected_monthly_units)
+            : "";
+        setOvMonthlyUnits(nextStr);
+        sigOverrides.ovMonthlyUnits = nextStr;
       }
 
-      setReport(analyzedReport);
-      setLastInputSnapshot(payload);
-      setLastSubmittedSignature(submittedSig);
-      setIntakeExpanded(false);
-      setBusy(false);
-      setReportFocusTrigger((n) => n + 1);
-      if (analyzeAbortRef.current === controller) {
-        analyzeAbortRef.current = null;
+      if (overridesPatch.sunk_equipment_capex_vnd !== undefined) {
+        const nextStr = overridesPatch.sunk_equipment_capex_vnd == null ? "" : formatNumberInput(String(overridesPatch.sunk_equipment_capex_vnd));
+        setOvCapex(nextStr);
+        sigOverrides.ovCapex = nextStr;
       }
 
-      window.requestAnimationFrame(() => {
-        const activeSession = sessionRef.current;
-        if (activeSession) {
-          const derivedTitle = buildVentureConversationTitle(
-            trimmedIdea,
-            analyzedReport
-          );
-          if (persistedConversationId && persistedAnalysisId) {
-            void reconcileBackendPersistence(
-              activeSession,
-              persistedConversationId,
-              persistedAnalysisId,
-              analyzedReport,
-              derivedTitle
-            );
-          } else {
-            void syncConversationAfterAnalysis(
-              activeSession,
-              analyzedReport,
-              derivedTitle
-            );
-          }
+      const nextAdjustments: VentureAssumptionAdjustments = {
+        ...assumptionAdjustments,
+        ...adjustmentsPatch,
+      };
+      setAssumptionAdjustments(nextAdjustments);
+
+      // Update any clarification answers whose field_path was explicitly overridden so the new value takes precedence
+      const overriddenKeys = new Set<string>([
+        ...Object.keys(overridesPatch),
+        ...Object.keys(adjustmentsPatch),
+      ]);
+      const updatedAnswers = clarificationAnswers.map((ans) => {
+        if (!overriddenKeys.has(ans.field_path)) return ans;
+        const fromOv = (overridesPatch as Record<string, number | null | undefined>)[ans.field_path];
+        const fromAdj = (adjustmentsPatch as Record<string, number | null | undefined>)[ans.field_path];
+        const nextVal = fromOv !== undefined ? fromOv : fromAdj;
+        if (nextVal === undefined) return ans;
+        return {
+          ...ans,
+          value: nextVal,
+          is_unknown: nextVal === null,
+        };
+      });
+      setClarificationAnswers(updatedAnswers);
+
+      const cleanedOv = Object.fromEntries(
+        Object.entries(nextOverrides).filter(([, v]) => v != null)
+      ) as VentureUserOverrides;
+      const cleanedAdj = Object.fromEntries(
+        Object.entries(nextAdjustments).filter(([, v]) => v != null)
+      ) as VentureAssumptionAdjustments;
+
+      const payload: VentureAnalyzePayload = {
+        idea_text: trimmedIdea,
+        capital_vnd: lastInputSnapshot?.capital_vnd ?? parsedCapitalVnd,
+        weekly_hours: lastInputSnapshot?.weekly_hours ?? weeklyHours,
+        user_overrides: Object.keys(cleanedOv).length > 0 ? cleanedOv : null,
+        assumption_adjustments:
+          Object.keys(cleanedAdj).length > 0 ? cleanedAdj : null,
+        clarification_answers: updatedAnswers.length > 0 ? updatedAnswers : null,
+        previous_market_search_snapshot: marketSearchSnapshot,
+        use_saved_cashflow: useSavedCashflow,
+        include_web_signals: includeWebSignals,
+        enable_market_web_search: enableMarketWebSearch,
+        include_ai_memo: false,
+        minimum_reserve_months: minReserveMonths,
+        n_simulations: 2000,
+        reasoning_effort: "low",
+      };
+
+      await executeVentureAnalysis(payload, buildFormSignature(sigOverrides), {
+        keepExistingReportVisible: true,
+      });
+    },
+    [
+      assumptionAdjustments,
+      buildCurrentOverrides,
+      buildFormSignature,
+      busy,
+      clarificationAnswers,
+      enableMarketWebSearch,
+      executeVentureAnalysis,
+      ideaText,
+      includeWebSignals,
+      lastInputSnapshot,
+      marketSearchSnapshot,
+      minReserveMonths,
+      parsedCapitalVnd,
+      useSavedCashflow,
+      weeklyHours,
+    ]
+  );
+
+  const handleSelectExploratoryOffer = useCallback(
+    async (offer: VentureExploratoryOffer) => {
+      if (busy) return;
+      const specParts = [offer.brand, offer.product_name, offer.pack_spec]
+        .map((s) => (s ?? "").trim())
+        .filter(Boolean);
+      const uniqueSpec: string[] = [];
+      for (const part of specParts) {
+        if (!uniqueSpec.some((prev) => prev.toLowerCase().includes(part.toLowerCase()))) {
+          uniqueSpec.push(part);
         }
-
-        if (autoMemoAfterResult) {
-          void triggerDevilAdvocateMemo(analyzedReport, {
-            conversationId: persistedConversationId,
-            analysisId: persistedAnalysisId,
+      }
+      const productLabel = uniqueSpec.join(" — ") || offer.product_name;
+      const incoming: VentureClarificationAnswer[] = [
+        {
+          question_id: "q_product_specific",
+          field_path: "product_specific",
+          label: "Sản phẩm & quy cách chọn tính",
+          value: productLabel,
+          is_unknown: false,
+        },
+      ];
+      if (offer.pricing_unit) {
+        incoming.push({
+          question_id: "q_pricing_unit",
+          field_path: "pricing_unit",
+          label: "Đơn vị tính",
+          value: offer.pricing_unit,
+          is_unknown: false,
+        });
+      }
+      const sigOverrides: { ovUnitCost?: string; ovExpectedPrice?: string } = {};
+      if (typeof offer.price_vnd === "number" && offer.price_vnd > 0) {
+        const formatted = formatNumberInput(String(Math.round(offer.price_vnd)));
+        if (offer.price_type === "wholesale") {
+          setOvUnitCost(formatted);
+          sigOverrides.ovUnitCost = formatted;
+          incoming.push({
+            question_id: "q_unit_cost",
+            field_path: "unit_cost_vnd",
+            label: "Giá nhập tham khảo đã chọn",
+            value: offer.price_vnd,
+            is_unknown: false,
+          });
+        } else {
+          setOvExpectedPrice(formatted);
+          sigOverrides.ovExpectedPrice = formatted;
+          incoming.push({
+            question_id: "q_expected_price",
+            field_path: "expected_price_vnd",
+            label: "Giá bán tham khảo đã chọn",
+            value: offer.price_vnd,
+            is_unknown: false,
           });
         }
-      });
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      if (!mountedRef.current) return;
-      if (err instanceof VentureApiError) {
-        setError(err.message);
-      } else if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Không thể hoàn tất phân tích phương án lúc này. Vui lòng thử lại.");
       }
-    } finally {
-      if (mountedRef.current && analyzeAbortRef.current === controller) {
-        analyzeAbortRef.current = null;
-        setBusy(false);
-      }
-    }
-  };
+      await handleSubmitClarificationAnswers(incoming, buildFormSignature(sigOverrides));
+    },
+    [buildFormSignature, busy, handleSubmitClarificationAnswers]
+  );
 
   const handleStopWaiting = () => {
     analyzeAbortRef.current?.abort();
     analyzeAbortRef.current = null;
     setBusy(false);
     setError(
-      "Đã dừng chờ phản hồi trên trình duyệt. Giả định bạn đã nhập vẫn được giữ nguyên."
+      report
+        ? "Đã dừng chờ cập nhật trên trình duyệt. Báo cáo hiện tại vẫn được giữ nguyên."
+        : "Đã dừng chờ phản hồi trên trình duyệt. Giả định bạn đã nhập vẫn được giữ nguyên."
     );
   };
 
@@ -1531,6 +1940,9 @@ export function VentureAdvisorPage({
     setReport(null);
     setLastInputSnapshot(null);
     setLastSubmittedSignature(null);
+    setClarificationAnswers([]);
+    setAssumptionAdjustments({});
+    setMarketSearchSnapshot(null);
     setIntakeExpanded(false);
 
     handleDetachConversation();
@@ -1578,56 +1990,12 @@ export function VentureAdvisorPage({
     [conversations, openConversation]
   );
 
-  const waitingSteps = useMemo<WaitingStep[]>(() => {
-    const checkWeb = includeWebSignals || enableMarketWebSearch;
-    const steps: WaitingStep[] = [
-      {
-        id: "va-screen",
-        label: "Rà soát mô hình và dấu hiệu bẫy tài chính",
-        speech:
-          "ScamShield đang tiến hành đọc mô tả phương án và kiểm tra sớm các dấu hiệu bẫy tài chính...",
-        afterSeconds: 0,
-      },
-      {
-        id: "va-benchmark",
-        label: "Đối chiếu chuẩn ngành và giả định kinh tế",
-        speech:
-          "ScamShield đang tiến hành đối chiếu bộ chuẩn ngành và xác định các tham số kinh tế đơn vị...",
-        afterSeconds: 3,
-      },
-    ];
-
-    if (checkWeb) {
-      steps.push({
-        id: "va-web",
-        label: "Kiểm tra tín hiệu đối tác và thị trường",
-        speech:
-          "ScamShield đang tiến hành tra cứu tín hiệu đối tác công khai và ghi chú thị trường liên quan...",
-        afterSeconds: 7,
-      });
+  const waitingDescription = useMemo(() => {
+    if (useSavedCashflow && session) {
+      return "Đang đọc mô tả ý tưởng, kiểm tra rủi ro ban đầu và đối chiếu hồ sơ dòng tiền đã lưu...";
     }
-
-    steps.push(
-      {
-        id: "va-sim",
-        label: "Ước tính lãi, lỗ và mức bán đủ bù chi phí",
-        speech:
-          "ScamShield đang tiến hành chạy 2.000 kịch bản mô phỏng rủi ro, điểm hòa vốn và chi phí cơ hội...",
-        afterSeconds: checkWeb ? 12 : 7,
-      },
-      {
-        id: "va-playbook",
-        label: "Lập kế hoạch kiểm chứng và giới hạn vốn thử",
-        speech:
-          useSavedCashflow && session
-            ? "ScamShield đang tiến hành đối chiếu dòng tiền đã lưu và tổng hợp kế hoạch kiểm chứng an toàn..."
-            : "ScamShield đang tiến hành tổng hợp ngân sách thử tối đa và kế hoạch kiểm chứng phương án...",
-        afterSeconds: checkWeb ? 18 : 13,
-      }
-    );
-
-    return steps;
-  }, [enableMarketWebSearch, includeWebSignals, session, useSavedCashflow]);
+    return "Đang đọc mô tả ý tưởng, kiểm tra dấu hiệu rủi ro và chuẩn bị bước phân tích tiếp theo...";
+  }, [session, useSavedCashflow]);
 
   const currentChatbotReport = useMemo<ActivePageReport | null>(() => {
     if (!report) return null;
@@ -1674,7 +2042,8 @@ export function VentureAdvisorPage({
     };
   }, [onActiveReportChange]);
 
-  const hasActiveReport = Boolean(report && !busy);
+  const hasActiveReport = Boolean(report);
+  const isUpdatingReport = busy && Boolean(report);
   const activeReportArchetypeLabel = useMemo(() => {
     if (!report) return "";
     return (
@@ -1766,6 +2135,11 @@ export function VentureAdvisorPage({
           messagesExpanded={messagesExpanded}
           intakeExpanded={intakeExpanded}
           isDirtyAfterReport={isDirtyAfterReport}
+          updating={isUpdatingReport}
+          updatingElapsedSeconds={busyElapsedSeconds}
+          updateError={report ? error : null}
+          onCancelUpdate={handleStopWaiting}
+          onDismissUpdateError={() => setError(null)}
           onToggleIntake={() => setIntakeExpanded((prev) => !prev)}
           onOpenChatbot={handleOpenChatbot}
           onOpenHistory={() => setHistoryDrawerOpen(true)}
@@ -1912,7 +2286,9 @@ export function VentureAdvisorPage({
       <WorkspaceWaitingPanel
         open={busy}
         title="Đang phân tích phương án khởi nghiệp"
-        steps={waitingSteps}
+        description={waitingDescription}
+        honestMode
+        serverSteps={analysisSteps}
         onStopWaiting={handleStopWaiting}
       />
 
@@ -1930,9 +2306,19 @@ export function VentureAdvisorPage({
             unitEconLabels={UNIT_ECON_LABELS}
             isDirtyAfterReport={isDirtyAfterReport}
             focusTrigger={reportFocusTrigger}
+            busy={busy}
             memoBusy={memoBusy}
             memoError={memoError}
             memoCached={memoCached}
+            onSubmitClarificationAnswers={(answers) =>
+              void handleSubmitClarificationAnswers(answers)
+            }
+            onSelectExploratoryOffer={(offer) =>
+              void handleSelectExploratoryOffer(offer)
+            }
+            onRecalculateWithAssumptions={(ovPatch, adjPatch) =>
+              void handleRecalculateWithAssumptions(ovPatch, adjPatch)
+            }
             onGenerateMemo={() => void triggerDevilAdvocateMemo(report)}
             onOpenCashflow={onOpenCashflow}
             onNavigate={onNavigate}

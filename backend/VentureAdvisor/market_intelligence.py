@@ -57,14 +57,29 @@ def list_all_benchmarks() -> Dict[str, Any]:
     }
 
 
-def get_category_benchmark(sub_category_id: Optional[str], archetype: str) -> Dict[str, Any]:
-    """Look up Tier 1 benchmark record for `(sub_category_id, archetype)` with safe archetype fallback."""
+def get_category_benchmark(
+    sub_category_id: Optional[str],
+    archetype: str,
+    *,
+    allow_default_fallback: bool = True,
+) -> Optional[Dict[str, Any]]:
+    """Look up Tier 1 benchmark record for `(sub_category_id, archetype)`.
+
+    Never forces `fashion_tiktok_shopee` when `sub_category_id == "unknown"` or
+    when `allow_default_fallback=False`.
+    """
+    if isinstance(sub_category_id, str) and sub_category_id.strip().lower() == "unknown":
+        return None
+
     data = load_venture_benchmarks()
     benchmarks: Dict[str, Dict[str, Any]] = data.get("benchmarks") or {}
     if sub_category_id and sub_category_id in benchmarks:
         record = benchmarks[sub_category_id]
         if record.get("archetype") == archetype:
             return record
+
+    if not allow_default_fallback:
+        return None
 
     defaults: Dict[str, str] = data.get("default_by_archetype") or {}
     default_id = defaults.get(archetype)

@@ -127,7 +127,7 @@ const WIZARD_STEPS: readonly WizardStepMeta[] = [
     id: "confirm",
     shortLabel: "Xác nhận",
     title: "Kiểm tra nhanh & bắt đầu phân tích",
-    subtitle: "Xem lại các thông tin vừa nhập, chọn kiểm tra bổ sung rồi chạy 2.000 kịch bản mô phỏng.",
+    subtitle: "Xem lại các thông tin vừa nhập, chọn kiểm tra bổ sung rồi đánh giá khả thi và ngưỡng hòa vốn.",
   },
 ] as const;
 
@@ -333,7 +333,7 @@ export function VentureIntakeForm({
       }
       return `Giữ riêng ít nhất ${minReserveMonths} tháng tiền trọ và ăn ở là lá chắn quan trọng nhất. Nếu chưa có giá vốn cụ thể cứ để trống rồi nhấn Enter!`;
     }
-    return "Đủ dữ liệu rồi! Kiểm tra nhanh tóm tắt bên dưới, chọn các mục kiểm tra bổ sung rồi nhấn Enter để mình chạy 2.000 kịch bản mô phỏng nhé.";
+    return "Đủ dữ liệu rồi! Kiểm tra nhanh tóm tắt bên dưới rồi nhấn Enter để mình phân tích khả thi và hỏi thêm nếu thiếu số liệu quan trọng nhé.";
   }, [
     stepHintError,
     currentStep,
@@ -574,6 +574,9 @@ export function VentureIntakeForm({
                   <label htmlFor="va-idea-textarea" className="ws-label">
                     Mô tả phương án kinh doanh hoặc khoản góp vốn
                   </label>
+                  <p className="ws-field-hint">
+                    Nêu bạn định bán/làm gì, tự làm hay nhập lại, bán cho ai và qua kênh nào. Nếu đã biết, thêm giá bán, giá vốn/nguyên liệu và thời gian làm mỗi sản phẩm; chưa biết có thể bỏ qua.
+                  </p>
                   <textarea
                     ref={ideaTextareaRef}
                     aria-describedby="va-idea-help"
@@ -781,7 +784,7 @@ export function VentureIntakeForm({
                     )}
                   </button>
                   <p className="ws-field-hint" style={{ margin: "4px 0 0" }}>
-                    Có thể bỏ qua để hệ thống tự ước tính theo chuẩn ngành.
+                    Có thể bỏ qua; nếu thiếu số liệu quan trọng, hệ thống sẽ hỏi bổ sung 1–2 câu ngắn ngay trong báo cáo.
                   </p>
 
                   {advancedOpen && (
@@ -983,8 +986,8 @@ export function VentureIntakeForm({
                       disabled={busy}
                     />
                     <span className="wa-option-copy">
-                      <strong>Kiểm tra tín hiệu đối tác công khai</strong>
-                      <span>Tra cứu pháp nhân nếu mô tả có tên đơn vị hợp tác.</span>
+                      <strong>Cho phép tra cứu thị trường và đối tác</strong>
+                      <span>Chỉ gửi bối cảnh kinh doanh; không gửi hồ sơ thu chi cá nhân.</span>
                     </span>
                   </label>
 
@@ -996,8 +999,8 @@ export function VentureIntakeForm({
                       disabled={busy}
                     />
                     <span className="wa-option-copy">
-                      <strong>Tìm thêm ghi chú thị trường trên web</strong>
-                      <span>Có thể tăng thời gian phản hồi thêm vài giây.</span>
+                      <strong>Tra cứu mới cả nhóm đã có dữ liệu chuẩn</strong>
+                      <span>Nhóm chưa có dữ liệu phù hợp vẫn được tra cứu khám phá khi cho phép ở trên.</span>
                     </span>
                   </label>
 

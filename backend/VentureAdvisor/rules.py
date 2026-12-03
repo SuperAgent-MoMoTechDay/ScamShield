@@ -56,21 +56,31 @@ def stress_test_student_cashflow(
     *,
     minimum_reserve_months: int = DEFAULT_STUDENT_MIN_RESERVE_MONTHS,
 ) -> Dict[str, Any]:
-    """Run cashflow survival stress-test tailored for students (safely handles income == 0 or None)."""
+    """Run cashflow survival stress-test tailored for students (safely handles income == 0 or None).
+
+    Only emits VaR95 / probabilistic recovery metrics when `sim_result` actually contains
+    a Monte Carlo simulation summary. Without simulation, separates the hypothetical
+    +15% living expense shock clearly from VaR.
+    """
     cf = _extract_cashflow_fields(personal_cashflow)
     mc = (sim_result or {}).get("monte_carlo_summary") or {}
-    var_95_loss = float(mc.get("mc_var_95_loss_vnd", 0.0))
-    locked_capital = float(mc.get("locked_capital_vnd", capital_vnd))
+    has_simulation = bool(isinstance(mc, dict) and mc.get("mc_var_95_loss_vnd") is not None)
+    var_95_loss = float(mc.get("mc_var_95_loss_vnd", 0.0)) if has_simulation else 0.0
+    locked_capital = float(mc.get("locked_capital_vnd", capital_vnd)) if has_simulation else float(capital_vnd)
 
     if cf is None:
         baseline_essential = DEFAULT_STUDENT_ESSENTIAL_SPENDING_VND
         capital_in_living_months = round(capital_vnd / baseline_essential, 2)
         return {
             "cashflow_provided": False,
+            "has_var95_simulation": has_simulation,
             "monthly_essential_outflow_vnd": round(baseline_essential),
             "remaining_liquidity_after_invest_vnd": None,
             "post_invest_runway_months": None,
             "worst_case_runway_months_at_var95": None,
+            "recoverable_capital_after_var95_vnd": None,
+            "expense_shock_15pct_runway_months": None,
+            "expense_shock_note": None,
             "capital_equivalent_living_months": capital_in_living_months,
             "minimum_reserve_months": minimum_reserve_months,
             "status": "cashflow_not_provided",
@@ -86,19 +96,24 @@ def stress_test_student_cashflow(
     planned_capital = max(float(capital_vnd), 0.0)
 
     remaining_after_invest = liquidity - planned_capital
-    # Worst-case liquid buffer: remaining liquid cash after losing VaR 95% (or locked capital if higher)
-    # Note: remaining_after_invest already deducted full capital_vnd; if only locked_capital is illiquid,
-    # uninvested cash + recoverable part of capital minus VaR 95% represents survival buffer.
-    recoverable_after_var95 = max(0.0, planned_capital - max(var_95_loss, locked_capital * 0.5))
-    # Conservative runway: strictly uses remaining_after_invest (when capital is tied up),
-    # and stressed runway applies any extra shortfall if var_95_loss exceeds capital_vnd.
-    extra_overhang_loss = max(0.0, var_95_loss - planned_capital)
-    worst_case_cash = max(0.0, remaining_after_invest - extra_overhang_loss)
-
     post_invest_runway = round(max(0.0, remaining_after_invest) / effective_outflow, 2)
-    # Also compute stressed expense (+15%) runway at VaR95 to mirror student shock
     stressed_outflow = effective_outflow * 1.15
-    worst_case_runway = round(worst_case_cash / stressed_outflow, 2)
+    expense_shock_runway = round(max(0.0, remaining_after_invest) / stressed_outflow, 2)
+
+    if has_simulation:
+        recoverable_after_var95: Optional[int] = round(
+            max(0.0, planned_capital - max(var_95_loss, locked_capital * 0.5))
+        )
+        extra_overhang_loss = max(0.0, var_95_loss - planned_capital)
+        worst_case_cash = max(0.0, remaining_after_invest - extra_overhang_loss)
+        worst_case_runway: Optional[float] = round(worst_case_cash / stressed_outflow, 2)
+        expense_shock_note: Optional[str] = None
+    else:
+        recoverable_after_var95 = None
+        worst_case_runway = None
+        expense_shock_note = (
+            "Kịch bản giả định chi phí sinh hoạt thiết yếu tăng 15% (không phải kết quả mô phỏng xác suất hay VaR 95%)."
+        )
 
     if planned_capital > liquidity:
         status = "insufficient_liquidity"
@@ -109,13 +124,16 @@ def stress_test_student_cashflow(
 
     return {
         "cashflow_provided": True,
+        "has_var95_simulation": has_simulation,
         "monthly_income_vnd": round(cf["income"]),
         "monthly_essential_outflow_vnd": round(essential_outflow),
         "liquidity_before_invest_vnd": round(liquidity),
         "remaining_liquidity_after_invest_vnd": round(remaining_after_invest),
-        "recoverable_capital_after_var95_vnd": round(recoverable_after_var95),
+        "recoverable_capital_after_var95_vnd": recoverable_after_var95,
         "post_invest_runway_months": post_invest_runway,
         "worst_case_runway_months_at_var95": worst_case_runway,
+        "expense_shock_15pct_runway_months": expense_shock_runway,
+        "expense_shock_note": expense_shock_note,
         "minimum_reserve_months": minimum_reserve_months,
         "status": status,
     }
@@ -134,6 +152,8 @@ def evaluate_venture_rules(
     *,
     capital_vnd: float,
     weekly_hours: float,
+    economic_analysis: Optional[Dict[str, Any]] = None,
+    resource_fit: Optional[Dict[str, Any]] = None,
 ) -> List[TriggeredRule]:
     """Evaluate deterministic quantitative rules (`OTH-*`) returning standardized `TriggeredRule` list."""
     rules: List[TriggeredRule] = []
@@ -175,7 +195,7 @@ def evaluate_venture_rules(
         quotes_str = "; ".join(f'"{q}"' for q in intake.evidence_quotes[:2])
         detail = (
             f"Xác suất rủi ro bẫy tài chính/mô hình mập mờ ở mức {intake.scam_probability * 100:.0f}% (vùng xám 40%–69%). "
-            "Hệ thống tự động hạ trần ngân sách thử nghiệm xuống tối đa 10% vốn."
+            "Cần xác minh pháp lý, hợp đồng và nguồn gốc dòng tiền trước khi bỏ vốn."
         )
         if quotes_str:
             detail += f" Cụm từ cần xác minh kỹ: {quotes_str}."
@@ -330,6 +350,37 @@ def evaluate_venture_rules(
                         "cao hơn rõ rệt so với lợi nhuận trung vị của phương án này."
                     ),
                     evidence_fields=["weekly_hours", "effective_hourly_wage_p50_vnd"],
+                )
+            )
+
+    # 5b. Deterministic unit economics & resource fit rules when Monte Carlo did not run
+    if not sim_result and isinstance(economic_analysis, dict):
+        ue = economic_analysis.get("unit_economics") or {}
+        cm = ue.get("contribution_margin_per_unit_vnd")
+        min_p = (economic_analysis.get("thresholds") or {}).get("min_viable_selling_price_vnd")
+        if cm is not None and float(cm) <= 0:
+            rules.append(
+                TriggeredRule(
+                    rule_id="OTH-MKT02",
+                    severity="high",
+                    title=f"Lãi đóng góp mỗi đơn không dương ({_fmt_vnd(float(cm))}/đơn)",
+                    detail=(
+                        f"Với giá nhập và chi phí hiện tại, giá bán tối thiểu để không lỗ từng đơn là "
+                        f"{_fmt_vnd(float(min_p)) if min_p is not None else 'cao hơn hiện tại'}."
+                    ),
+                    evidence_fields=["expected_price_vnd", "unit_cost_vnd", "min_viable_selling_price_vnd"],
+                )
+            )
+    if isinstance(resource_fit, dict):
+        t_fit = resource_fit.get("time_fit") or {}
+        if t_fit.get("status") == "exceeds_time_budget":
+            rules.append(
+                TriggeredRule(
+                    rule_id="OTH-TIME03",
+                    severity="high",
+                    title="Số giờ cần để đạt ngưỡng hòa vốn vượt quỹ thời gian mỗi tuần",
+                    detail=str(t_fit.get("note") or "Quỹ thời gian khai báo không đủ để đạt số đơn hòa vốn."),
+                    evidence_fields=["weekly_hours"],
                 )
             )
 

@@ -101,8 +101,8 @@ test("buildVentureReportSections keeps TOC synchronized with verdict and availab
     normalWithCompare.map((s) => s.id),
     [
       "va-summary-heading",
-      "va-actions-heading",
       "va-finance-heading",
+      "va-actions-heading",
       "va-compare-heading",
       "va-memo-heading",
       "va-assumptions-heading",
@@ -118,8 +118,8 @@ test("buildVentureReportSections keeps TOC synchronized with verdict and availab
     normalNoCompare.map((s) => s.id),
     [
       "va-summary-heading",
-      "va-actions-heading",
       "va-finance-heading",
+      "va-actions-heading",
       "va-memo-heading",
       "va-assumptions-heading",
     ]
@@ -168,4 +168,16 @@ test("formatSignedVnd and deriveReportDisplayTitle handle edge values", () => {
     }),
     "Xe cà phê mang đi"
   );
+});
+
+test("new market and optional refinement sections appear in report order", () => {
+  const sections = buildVentureReportSections({
+    verdict: "CAUTION_MICRO_TEST", ml_classification: {}, opportunity_cost_comparison: [],
+    market_reference: { market_overview: [{ text: "Fixture" }] },
+    clarification: { questions: [{ field_path: "expected_price_vnd" }], answered: [] },
+  });
+  assert.deepEqual(sections.map(s => s.id), [
+    "va-summary-heading", "va-market-heading", "va-finance-heading", "va-actions-heading",
+    "va-memo-heading", "va-clarify-heading", "va-assumptions-heading",
+  ]);
 });

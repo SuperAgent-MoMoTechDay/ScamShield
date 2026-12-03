@@ -36,7 +36,9 @@ from backend.VentureAdvisor.market_intelligence import (
 from backend.VentureAdvisor.pipeline import (
     VentureDevilAdvocateMemoGenerator,
     analyze_other_investment,
+    clear_venture_intake_cache,
 )
+from backend.VentureAdvisor.seven_step_engine import clear_venture_market_cache
 from backend.VentureAdvisor.rules import stress_test_student_cashflow
 from backend.VentureAdvisor.simulators import (
     build_opportunity_cost_matrix,
@@ -338,9 +340,12 @@ class Layer2And3SimulationTests(unittest.IsolatedAsyncioTestCase):
 class Layer5AndFastAPIRouterTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         clear_venture_memo_cache()
+        clear_venture_intake_cache()
+        clear_venture_market_cache()
         self.app = create_app()
         self.accounts = AsyncMock()
         self.web_search = AsyncMock()
+        self.web_search.search_venture_references.return_value = {"http_ok": False, "raw_content": "", "error": "fixture: unavailable"}
         self.web_search.verify_company = AsyncMock(
             return_value={
                 "company_name": "Học viện Alpha",
@@ -407,10 +412,39 @@ class Layer5AndFastAPIRouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(data["verdict"], {"CAUTION_MICRO_TEST", "HIGH_RISK_AVOID"})
         self.assertEqual(data["ml_classification"]["predicted_label"], "INVENTORY_RESALE")
         self.assertEqual(data["market_intelligence"]["data_tier_used"], "TIER1_CURATED_BENCHMARK")
-        self.assertIsNotNone(data["polymorphic_simulation"])
+        self.assertIsNone(data["polymorphic_simulation"])  # Missing fees/costs must not produce a probability forecast.
         self.assertTrue(data["validation_playbook"]["is_enabled"])
-        self.assertLessEqual(data["validation_playbook"]["max_test_budget_vnd"], 1_500_000)
+        # Without user-supplied initial_batch_units, do NOT hardcode a 5-unit batch or % of capital as trial spend!
+        self.assertIsNone(data["validation_playbook"]["max_test_budget_vnd"])
+        self.assertEqual(data["validation_experiment"]["trial_stage"], "discovery_zero_cost")
+        self.assertEqual(data["validation_experiment"]["user_capital_ceiling_vnd"], 10_000_000)
         self.assertIsNone(data["ai_memo"])
+
+        # Once user provides initial_batch_units=10 (10 * 75k = 750k), trial budget becomes concrete (and intake is cached!)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            resp2 = await client.post(
+                "/api/market/other/analyze",
+                json={
+                    "idea_text": "Em có 10 triệu định nhập áo thun Quảng Châu giá sỉ 75k bán TikTok Shop 149k, tuần rảnh 20 tiếng.",
+                    "capital_vnd": 10_000_000,
+                    "weekly_hours": 20,
+                    "personal_cashflow": STUDENT_CASHFLOW_ZERO_INCOME,
+                    "clarification_answers": [
+                        {
+                            "question_id": "q_initial_batch_units",
+                            "field_path": "initial_batch_units",
+                            "label": "Số lượng lô thử",
+                            "value": 10,
+                            "is_unknown": False,
+                        }
+                    ],
+                },
+            )
+        self.assertEqual(resp2.status_code, 200)
+        data2 = resp2.json()
+        self.assertEqual(self.fake_client.call_count, 1)  # Server intake cache hit!
+        self.assertEqual(data2["validation_playbook"]["max_test_budget_vnd"], 750_000)
+        self.assertEqual(data2["validation_experiment"]["trial_stage"], "pilot_batch")
 
         rule_ids = {r["rule_id"] for r in data["triggered_rules"]}
         self.assertIn("OTH-CASH01", rule_ids)
@@ -458,7 +492,7 @@ class Layer5AndFastAPIRouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("OTH-SCAM03", rule_ids)
         self.assertIn("OTH-VERIFY01", rule_ids)
 
-    async def test_gray_zone_caps_budget_at_10_pct(self) -> None:
+    async def test_gray_zone_triggers_warning_without_hardcoded_budget_pct(self) -> None:
         gray_client = FakeIntakeClient(
             {
                 "predicted_label": "PASSIVE_POOL_CRYPTO",
@@ -480,8 +514,9 @@ class Layer5AndFastAPIRouterTests(unittest.IsolatedAsyncioTestCase):
             include_web_signals=False,
         )
         self.assertNotEqual(res["verdict"], "SCAM_BLOCK")
-        self.assertEqual(res["validation_playbook"]["test_budget_cap_pct"], 10)
-        self.assertEqual(res["validation_playbook"]["max_test_budget_vnd"], 1_000_000)
+        # Step 7 requirement: must NOT default to a fixed capital percentage as a "safe" budget
+        self.assertIsNone(res["validation_playbook"].get("test_budget_cap_pct"))
+        self.assertTrue(res["validation_playbook"].get("budget_basis"))
         rule_ids = {r["rule_id"] for r in res["triggered_rules"]}
         self.assertIn("OTH-SCAM-WARN", rule_ids)
         self.assertIn("OTH-LEGAL01", rule_ids)

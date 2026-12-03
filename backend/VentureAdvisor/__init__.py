@@ -19,6 +19,8 @@ from .llm_intake import (
     VentureIntakeLLMClient,
     VentureIntakeResult,
     fallback_local_intake,
+    needs_semantic_reintake,
+    rescreen_intake_with_updates,
     run_venture_intake,
     validate_and_enforce_intake_guardrails,
 )
@@ -33,8 +35,20 @@ from .pipeline import (
     VentureDevilAdvocateMemoGenerator,
     analyze_other_investment,
     build_validation_playbook,
+    clear_venture_intake_cache,
 )
 from .rules import evaluate_venture_rules, stress_test_student_cashflow
+from .seven_step_engine import (
+    apply_inputs_and_clarifications,
+    build_clarification_questions,
+    build_decision_and_experiment,
+    clear_venture_market_cache,
+    compute_market_scope_fingerprint,
+    compute_traceable_economics,
+    evaluate_resource_fit,
+    resolve_market_references,
+    should_defer_search_for_clarification,
+)
 from .simulators import build_opportunity_cost_matrix, run_polymorphic_simulation
 
 __all__ = [
@@ -49,8 +63,16 @@ __all__ = [
     "VentureIntakeLLMClient",
     "VentureIntakeResult",
     "analyze_other_investment",
+    "apply_inputs_and_clarifications",
+    "build_clarification_questions",
+    "build_decision_and_experiment",
     "build_opportunity_cost_matrix",
     "build_validation_playbook",
+    "clear_venture_intake_cache",
+    "clear_venture_market_cache",
+    "compute_market_scope_fingerprint",
+    "compute_traceable_economics",
+    "evaluate_resource_fit",
     "evaluate_venture_rules",
     "fallback_local_intake",
     "fetch_live_market_signals",
@@ -58,8 +80,12 @@ __all__ = [
     "impute_missing_parameters",
     "list_all_benchmarks",
     "load_venture_benchmarks",
+    "needs_semantic_reintake",
+    "rescreen_intake_with_updates",
+    "resolve_market_references",
     "run_polymorphic_simulation",
     "run_venture_intake",
+    "should_defer_search_for_clarification",
     "stress_test_student_cashflow",
     "validate_and_enforce_intake_guardrails",
 ]

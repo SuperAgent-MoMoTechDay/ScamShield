@@ -38,6 +38,7 @@ _VERDICT_LABELS: dict[str, str] = {
     "HIGH_RISK_AVOID": "Rủi ro cao — không nên triển khai",
     "CAUTION_MICRO_TEST": "Cần thận trọng — chỉ nên thử nhỏ",
     "VIABLE_WITH_GUARDRAILS": "Khả thi nếu kiểm soát rủi ro",
+    "INSUFFICIENT_DATA": "Cần thêm thông tin đầu vào",
     "NO_GO": "Không nên triển khai ngay",
     "CAUTION": "Cần kiểm chứng thêm",
     "GO_WITH_GUARDRAILS": "Khả thi nếu kiểm soát rủi ro",
@@ -233,8 +234,13 @@ def _build_default_title(module: str, report: dict[str, Any]) -> str:
         return "Báo cáo Kiểm tra hợp đồng"
 
     if module == "venture":
+        understanding = report.get("idea_understanding") if isinstance(report.get("idea_understanding"), dict) else {}
+        prod = str((understanding.get("product") or {}).get("value") or "").strip() if isinstance(understanding.get("product"), dict) else ""
         ml = report.get("ml_classification") if isinstance(report.get("ml_classification"), dict) else {}
-        sub = str(ml.get("sub_category_label") or ml.get("archetype_label") or "").strip()
+        sub_id = str(ml.get("sub_category_id") or "").strip().lower()
+        sub = "" if sub_id == "unknown" else str(ml.get("sub_category_label") or ml.get("archetype_label") or "").strip()
+        if prod and not sub:
+            return f"Tư vấn khởi nghiệp — {prod}"[:160]
         if sub:
             return f"Tư vấn khởi nghiệp — {sub}"[:160]
         return "Báo cáo Tư vấn khởi nghiệp"
@@ -326,10 +332,16 @@ def build_starter_questions(module: str, report: dict[str, Any]) -> list[str]:
                 "Vì sao mô hình này bị cảnh báo là dấu hiệu lừa đảo (SCAM_BLOCK)?",
                 "Những dấu hiệu bẫy tài chính cụ thể nào được phát hiện trong ý tưởng này?",
             ]
+        if not report.get("polymorphic_simulation"):
+            return [
+                "Cần đạt điều kiện gì để phương án này khả thi và giả định nào ảnh hưởng lớn nhất?",
+                "Giải thích cách tính lãi đóng góp, ngưỡng hòa vốn và các dữ liệu còn thiếu trong báo cáo?",
+                "Tôi nên chạy phép thử nhỏ như thế nào và ghi nhận chỉ số gì trước khi bỏ thêm vốn?",
+            ]
         return [
-            "Giải thích kết quả mô phỏng Monte Carlo và điểm hòa vốn của phương án này?",
-            "Các rủi ro lớn nhất khiến phương án dễ thua lỗ là gì?",
-            "Tôi nên kiểm chứng phương án này với ngân sách thử nhỏ như thế nào?",
+            "Giải thích kết quả ước tính và điểm hòa vốn của phương án này?",
+            "Các rủi ro lớn nhất và giả định ảnh hưởng mạnh nhất là gì?",
+            "Tôi nên kiểm chứng phương án này bằng phép thử nhỏ như thế nào?",
         ]
     if module == "stock":
         symbol = str(report.get("symbol") or "mã này").strip().upper()
@@ -440,7 +452,23 @@ def format_report_for_prompt(context: ImportedReportContext) -> str:
         )
 
     sanitized = _sanitize_report_for_prompt(context.report)
-    serialized = json.dumps(sanitized, ensure_ascii=False, indent=2)
+    if context.module == "venture":
+        # Include all three new core sections before bulky legacy simulations/traces.
+        market = sanitized.get("market_reference") or {}
+        economics = sanitized.get("economic_analysis") or {}
+        decision = sanitized.get("decision_summary") or {}
+        experiment = sanitized.get("validation_experiment") or {}
+        compact = {
+            "verdict": sanitized.get("verdict"),
+            "readiness_status": sanitized.get("readiness_status"),
+            "decision_summary": {key: decision.get(key) for key in ("current_actionable_decision", "viability_conditions")},
+            "market_reference": {"status": market.get("status"), "market_overview": (market.get("market_overview") or [])[:2], "options": (market.get("options") or [])[:3]},
+            "economic_analysis": {"production": economics.get("production"), "unit_economics": economics.get("unit_economics"), "cost_lines": [{key: line.get(key) for key in ("label", "value", "status")} for line in (economics.get("cost_lines") or [])]},
+            "validation_experiment": {key: experiment.get(key) for key in ("hypothesis", "steps", "duration_days", "budget_basis", "evaluation_criteria")},
+            "market_sources": (market.get("sources") or [])[:3],
+        }
+        sanitized = {**compact, **{key: value for key, value in sanitized.items() if key not in compact}}
+    serialized = json.dumps(sanitized, ensure_ascii=False, indent=None if context.module == "venture" else 2)
     if len(serialized) > MAX_CONTEXT_CHARS:
         serialized = (
             serialized[:MAX_CONTEXT_CHARS]

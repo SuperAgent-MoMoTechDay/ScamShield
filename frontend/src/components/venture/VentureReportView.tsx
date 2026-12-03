@@ -13,7 +13,11 @@ import {
 } from "@phosphor-icons/react";
 import type {
   VentureAnalyzePayload,
+  VentureAssumptionAdjustments,
+  VentureClarificationAnswer,
+  VentureExploratoryOffer,
   VentureReport,
+  VentureUserOverrides,
   VentureVerdict,
 } from "../../api/venture";
 import { formatVnd } from "../../data/content";
@@ -48,9 +52,16 @@ interface VentureReportViewProps {
   unitEconLabels: Record<string, { label: string; unit: "vnd" | "pct" | "num" }>;
   isDirtyAfterReport: boolean;
   focusTrigger: number;
+  busy?: boolean;
   memoBusy: boolean;
   memoError: string | null;
   memoCached: boolean;
+  onSubmitClarificationAnswers?: (answers: VentureClarificationAnswer[]) => void;
+  onSelectExploratoryOffer?: (offer: VentureExploratoryOffer) => void;
+  onRecalculateWithAssumptions?: (
+    overridesPatch: VentureUserOverrides,
+    adjustmentsPatch: VentureAssumptionAdjustments
+  ) => void;
   onGenerateMemo: () => void;
   onOpenCashflow: () => void;
   onNavigate: (path: string) => void;
@@ -84,11 +95,75 @@ const VERDICT_META: Record<
   VIABLE_WITH_GUARDRAILS: {
     tone: "positive",
     badge: "Khả thi có điều kiện",
-    headline: "Có thể triển khai nếu giữ đúng mức vốn thử và ngưỡng dừng",
+    headline: "Có thể triển khai nếu giữ đúng ngưỡng hòa vốn và điều kiện dừng",
     summary:
-      "Kết quả ước tính khả quan theo thông tin đã nhập. Vẫn nên thử nghiệm từng bước theo ngân sách giới hạn và kiểm soát chi phí phát sinh.",
+      "Kết quả ước tính khả quan theo thông tin đã nhập. Vẫn nên chạy phép thử nhỏ, ghi nhận chỉ số thực tế và kiểm soát chi phí phát sinh.",
+  },
+  INSUFFICIENT_DATA: {
+    tone: "warning",
+    badge: "Phân tích khám phá",
+    headline: "Các hướng đáng thử và điều kiện để có lãi",
+    summary:
+      "So sánh hướng kinh doanh và chạy phép thử nhỏ; bạn có thể bổ sung số để tinh chỉnh sau báo cáo.",
   },
 };
+
+const PROVENANCE_LABELS: Record<string, { label: string; cls: string }> = {
+  user_stated: { label: "Người dùng nêu", cls: "is-user" },
+  user_confirmed: { label: "Người dùng xác nhận", cls: "is-user" },
+  inferred: { label: "Suy luận", cls: "is-assumed" },
+  reference: { label: "Nguồn tham khảo", cls: "is-user" },
+  unknown: { label: "Chưa biết", cls: "is-unknown" },
+};
+
+const SEARCH_STATUS_LABELS: Record<string, { label: string; tone: BadgeTone }> = {
+  ok: { label: "Đã có nguồn tham khảo", tone: "positive" },
+  partial: { label: "Có một phần nguồn tham khảo", tone: "warning" },
+  unavailable: { label: "Chưa tìm thấy nguồn phù hợp", tone: "warning" },
+  skipped: { label: "Chưa cần tra cứu ngoài", tone: "neutral" },
+};
+
+const VERIFICATION_LEVEL_META: Record<string, { label: string; tone: BadgeTone }> = {
+  corroborated: { label: "Có bằng chứng tra cứu & đối khớp liên kết", tone: "positive" },
+  provider_evidenced_unmatched_url: {
+    label: "Có tín hiệu tra cứu, chưa đối khớp nội dung liên kết",
+    tone: "warning",
+  },
+  unverified_json_only: {
+    label: "Nguồn tham khảo chưa xác thực",
+    tone: "warning",
+  },
+  internal_curated: { label: "Biểu phí tham khảo nội bộ", tone: "neutral" },
+};
+
+const FRESHNESS_LABELS: Record<string, string> = {
+  fresh: "Còn trong hạn tham khảo",
+  missing_date: "Thiếu ngày nguồn — chỉ để khám phá, chưa coi là báo giá hiện hành",
+  stale_for_pricing: "Nguồn cũ hơn hạn báo giá — cần kiểm tra lại giá hiện hành",
+};
+
+function stripTechnicalPolicySuffix(text: string | null | undefined): string {
+  const raw = (text ?? "").trim();
+  if (!raw) return "";
+  return raw
+    .replace(/\s*[—–-]\s*không dùng tỷ lệ % vốn cố định[^.]*\.?/gi, "")
+    .replace(/\s*[—–-]\s*hệ thống không mặc định một tỷ lệ % vốn cố định[^.]*\.?/gi, "")
+    .replace(/\s*không dùng tỷ lệ % vốn cố định[^.]*\.?/gi, "")
+    .trim();
+}
+
+function parseQuickNumeric(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const cleaned = Number(trimmed.replace(/\./g, "").replace(/,/g, "."));
+  return Number.isFinite(cleaned) && cleaned >= 0 ? cleaned : null;
+}
+
+function formatQuickCurrency(raw: string): string {
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return "";
+  return Number(digits).toLocaleString("vi-VN");
+}
 
 const MEMO_STANCE_MAP: Record<string, { label: string; tone: BadgeTone }> = {
   AVOID_SCAM: { label: "Cảnh báo ngắt mạch", tone: "danger" },
@@ -166,9 +241,13 @@ export function VentureReportView({
   unitEconLabels,
   isDirtyAfterReport,
   focusTrigger,
+  busy = false,
   memoBusy,
   memoError,
   memoCached,
+  onSubmitClarificationAnswers,
+  onSelectExploratoryOffer,
+  onRecalculateWithAssumptions,
   onGenerateMemo,
   onOpenCashflow,
   onNavigate,
@@ -286,14 +365,39 @@ export function VentureReportView({
     };
   }, []);
 
+  const getStickyHeaderOffset = () => {
+    const tocWrap = document.querySelector(".va-toc-wrap");
+    if (tocWrap) {
+      const rect = tocWrap.getBoundingClientRect();
+      return Math.max(108, Math.ceil(rect.bottom) + 14);
+    }
+    const topbar = document.querySelector(".ws-topbar");
+    if (topbar) {
+      return Math.max(72, Math.ceil(topbar.getBoundingClientRect().bottom) + 16);
+    }
+    return 118;
+  };
+
+  const scrollElementBelowSticky = (el: HTMLElement) => {
+    const offset = getStickyHeaderOffset();
+    const top = window.scrollY + el.getBoundingClientRect().top - offset;
+    window.scrollTo({
+      top: Math.max(0, top),
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+  };
+
   const jumpToSection = (sectionId: string) => {
     if (sectionId === "va-summary-heading") {
-      const headerEl = document.querySelector(".va-report-header");
+      const headerEl = document.querySelector<HTMLElement>(".va-report-header");
       if (headerEl) {
         setActiveSectionId(sectionId);
-        headerEl.scrollIntoView({
+        const topbar = document.querySelector(".ws-topbar");
+        const topOffset = topbar ? Math.ceil(topbar.getBoundingClientRect().bottom) + 12 : 68;
+        const targetY = Math.max(0, window.scrollY + headerEl.getBoundingClientRect().top - topOffset);
+        window.scrollTo({
+          top: targetY,
           behavior: prefersReducedMotion() ? "auto" : "smooth",
-          block: "start",
         });
         summaryHeadingRef.current?.focus({ preventScroll: true });
         return;
@@ -302,10 +406,7 @@ export function VentureReportView({
     const target = document.getElementById(sectionId);
     if (!target) return;
     setActiveSectionId(sectionId);
-    target.scrollIntoView({
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-      block: "start",
-    });
+    scrollElementBelowSticky(target);
     if (target.tabIndex < 0) {
       target.focus({ preventScroll: true });
     }
@@ -408,12 +509,16 @@ export function VentureReportView({
 
   const summaryTestBudgetText =
     typeof playbook?.max_test_budget_vnd === "number"
-      ? formatExactVnd(playbook.max_test_budget_vnd)
-      : "Chưa xác định";
+      ? `${report.validation_experiment?.trial_budget_is_lower_bound ? "Ít nhất " : ""}${formatExactVnd(playbook.max_test_budget_vnd)}`
+      : "Chưa cần chi nhập hàng";
 
   const summaryTestBudgetSub = (() => {
+    const cleanBasis = stripTechnicalPolicySuffix(playbook?.budget_basis);
+    if (cleanBasis) {
+      return cleanBasis;
+    }
     if (typeof playbook?.max_test_budget_vnd !== "number") {
-      return "Chưa có mức giới hạn tự động";
+      return "Ưu tiên khảo sát giá nhập và nhu cầu với chi phí 0 ₫ trước khi nhập lô";
     }
     if (
       typeof playbook.test_budget_cap_pct === "number" &&
@@ -425,8 +530,164 @@ export function VentureReportView({
     if (typeof playbook.capital_preserved_vnd === "number") {
       return `Giữ lại ${formatExactVnd(playbook.capital_preserved_vnd)} chưa bỏ vào ngay`;
     }
-    return "Mức chi thử ban đầu được khuyến nghị";
+    return "Tính theo quy mô phép thử nhỏ nhất và ràng buộc hiện có";
   })();
+
+  // 7-Step structured blocks
+  const ideaUnderstanding = report.idea_understanding ?? null;
+  const clarification = report.clarification ?? null;
+  const marketRef =
+    report.market_reference ??
+    report.market_intelligence?.external_search_snapshot ??
+    null;
+  const econ = report.economic_analysis ?? null;
+  const hasMarketOverview = Boolean(marketRef?.market_overview?.length || marketRef?.options?.length);
+  const resourceFit = report.resource_fit ?? null;
+  const decisionSummary = report.decision_summary ?? null;
+  const experiment = report.validation_experiment ?? null;
+  const exploratoryOffers = marketRef?.exploratory_offers ?? [];
+  const diagnostics = report.diagnostics ?? null;
+  const hasVar95Simulation = Boolean(
+    mc && cfStress?.has_var95_simulation !== false
+  );
+  const pricingUnitLabel = econ?.unit_economics.pricing_unit || "sản phẩm";
+
+  // Clarification draft answers state (reset whenever active questions change)
+  const questionKey = useMemo(
+    () => (clarification?.questions ?? []).map((q) => q.question_id).join("|"),
+    [clarification?.questions]
+  );
+  const [clarValues, setClarValues] = useState<Record<string, string>>({});
+  const [clarUnknowns, setClarUnknowns] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setClarValues({});
+    setClarUnknowns({});
+  }, [questionKey]);
+
+  // Quick assumption recalculation state (Step 5: change 1 assumption and see impact)
+  const editableAssumptions = econ?.editable_assumptions;
+  const [adjUnitCost, setAdjUnitCost] = useState("");
+  const [adjPrice, setAdjPrice] = useState("");
+  const [adjFixed, setAdjFixed] = useState("");
+  const [adjFeePct, setAdjFeePct] = useState("");
+  const [adjMonthlyUnits, setAdjMonthlyUnits] = useState("");
+  const [adjMinutesPerOrder, setAdjMinutesPerOrder] = useState("");
+  const [extraAdjustments, setExtraAdjustments] = useState<Record<string, string>>({});
+  const extraFields = [
+    ["material_cost_per_unit_vnd", "Nguyên liệu mỗi sản phẩm (₫)"],
+    ["waste_rate_pct", "Hao hụt nguyên liệu (%)"],
+    ["production_minutes_per_unit", "Sản xuất mỗi sản phẩm (phút)"],
+    ["owner_hourly_rate_vnd", "Tiền công mục tiêu mỗi giờ (₫)"],
+    ["packaging_cost_per_unit_vnd", "Bao bì mỗi sản phẩm (₫)"],
+    ["outbound_shipping_per_unit_vnd", "Ship người bán chịu mỗi đơn (₫)"],
+    ["inbound_shipping_per_unit_vnd", "Ship đầu vào mỗi sản phẩm (₫)"],
+    ["marketing_cost_per_unit_vnd", "Tìm khách mỗi đơn (₫)"],
+    ["return_rate_pct", "Đổi trả (%)"],
+    ["return_handling_cost_vnd", "Thiệt hại mỗi lần đổi trả (₫)"],
+    ["initial_batch_units", "Số sản phẩm lô đầu / lô mẫu"],
+    ["sunk_equipment_capex_vnd", "Dụng cụ/thiết bị ban đầu (₫)"],
+    ["deposit_vnd", "Tiền cọc (₫)"],
+    ["payout_delay_days", "Chờ nhận tiền (ngày)"],
+  ];
+
+  useEffect(() => {
+    if (!editableAssumptions) return;
+    setExtraAdjustments(Object.fromEntries(Object.entries(editableAssumptions).map(([key, value]) => [key, value == null ? "" : String(value)])));
+    setAdjUnitCost(
+      editableAssumptions.unit_cost_vnd != null
+        ? formatQuickCurrency(String(Math.round(editableAssumptions.unit_cost_vnd)))
+        : ""
+    );
+    setAdjPrice(
+      editableAssumptions.expected_price_vnd != null
+        ? formatQuickCurrency(String(Math.round(editableAssumptions.expected_price_vnd)))
+        : ""
+    );
+    setAdjFixed(
+      editableAssumptions.monthly_fixed_rent_vnd != null
+        ? formatQuickCurrency(String(Math.round(editableAssumptions.monthly_fixed_rent_vnd)))
+        : ""
+    );
+    setAdjFeePct(
+      editableAssumptions.selling_fee_pct != null
+        ? String(editableAssumptions.selling_fee_pct)
+        : ""
+    );
+    setAdjMonthlyUnits(
+      editableAssumptions.expected_monthly_units != null
+        ? String(editableAssumptions.expected_monthly_units)
+        : ""
+    );
+    setAdjMinutesPerOrder(
+      editableAssumptions.minutes_per_order != null
+        ? String(editableAssumptions.minutes_per_order)
+        : ""
+    );
+  }, [editableAssumptions]);
+
+  const handleSubmitClarification = () => {
+    if (!clarification || !onSubmitClarificationAnswers || busy) return;
+    const outgoing: VentureClarificationAnswer[] = clarification.questions.map((q) => {
+      const markedUnknown = Boolean(clarUnknowns[q.field_path]);
+      const raw = (clarValues[q.field_path] ?? "").trim();
+      if (markedUnknown || !raw) {
+        return {
+          question_id: q.question_id,
+          field_path: q.field_path,
+          label: q.label,
+          value: null,
+          is_unknown: true,
+        };
+      }
+      if (q.input_type === "currency_vnd" || q.input_type === "number" || q.input_type === "percentage") {
+        const num = parseQuickNumeric(raw);
+        return {
+          question_id: q.question_id,
+          field_path: q.field_path,
+          label: q.label,
+          value: num,
+          is_unknown: num === null,
+        };
+      }
+      return {
+        question_id: q.question_id,
+        field_path: q.field_path,
+        label: q.label,
+        value: raw,
+        is_unknown: false,
+      };
+    });
+    onSubmitClarificationAnswers(outgoing);
+  };
+
+  const handleRecalculateAssumptions = () => {
+    if (!onRecalculateWithAssumptions || busy) return;
+    const ovPatch: VentureUserOverrides = {
+      unit_cost_vnd: parseQuickNumeric(adjUnitCost),
+      expected_price_vnd: parseQuickNumeric(adjPrice),
+      monthly_fixed_rent_vnd: parseQuickNumeric(adjFixed),
+      expected_monthly_units: parseQuickNumeric(adjMonthlyUnits),
+    };
+    const adjPatch: VentureAssumptionAdjustments = {
+      selling_fee_pct: parseQuickNumeric(adjFeePct),
+      minutes_per_order: parseQuickNumeric(adjMinutesPerOrder),
+    };
+    for (const [key] of extraFields) {
+      const value = parseQuickNumeric(extraAdjustments[key] || "");
+      if (value == null) continue;
+      if (key === "sunk_equipment_capex_vnd") ovPatch.sunk_equipment_capex_vnd = value;
+      else (adjPatch as Record<string, number | null>)[key] = value;
+    }
+    for (const patch of [ovPatch, adjPatch]) {
+      for (const key of Object.keys(patch)) {
+        if ((patch as Record<string, number | null>)[key] === (editableAssumptions?.[key] ?? null)) {
+          delete (patch as Record<string, number | null>)[key];
+        }
+      }
+    }
+    onRecalculateWithAssumptions(ovPatch, adjPatch);
+  };
 
   const renderCashflowBody = () => {
     if (!cfStress || !cfStress.cashflow_provided) {
@@ -461,8 +722,13 @@ export function VentureReportView({
       typeof cfStress.post_invest_runway_months === "number" &&
       cfStress.post_invest_runway_months < minReserve;
     const isWorstRunwayLow =
+      hasVar95Simulation &&
       typeof cfStress.worst_case_runway_months_at_var95 === "number" &&
       cfStress.worst_case_runway_months_at_var95 < minReserve;
+    const isShockRunwayLow =
+      !hasVar95Simulation &&
+      typeof cfStress.expense_shock_15pct_runway_months === "number" &&
+      cfStress.expense_shock_15pct_runway_months < minReserve;
     const isRemainingNegative =
       typeof cfStress.remaining_liquidity_after_invest_vnd === "number" &&
       cfStress.remaining_liquidity_after_invest_vnd < 0;
@@ -488,38 +754,53 @@ export function VentureReportView({
         )}
 
         <dl className="va-kv-list">
-          <div className="va-kv-row">
-            <dt>Tiền sẵn có trước khi bỏ vốn</dt>
-            <dd className="ws-num">
-              {typeof cfStress.liquidity_before_invest_vnd === "number"
-                ? formatExactVnd(cfStress.liquidity_before_invest_vnd)
-                : "Chưa có dữ liệu"}
-            </dd>
-          </div>
-          <div className="va-kv-row">
-            <dt>Tiền sẵn có còn lại sau khi bỏ toàn bộ vốn dự định</dt>
-            <dd className={`ws-num ${isRemainingNegative ? "is-danger" : ""}`}>
-              {typeof cfStress.remaining_liquidity_after_invest_vnd === "number"
-                ? formatExactVnd(cfStress.remaining_liquidity_after_invest_vnd)
-                : "Chưa có dữ liệu"}
-            </dd>
-          </div>
-          <div className="va-kv-row">
-            <dt>Quỹ dự phòng sinh hoạt sau bỏ vốn</dt>
-            <dd className={`ws-num ${isRunwayLow ? "is-warning" : ""}`}>
-              {typeof cfStress.post_invest_runway_months === "number"
-                ? formatRunwayMonths(cfStress.post_invest_runway_months)
-                : "Chưa có dữ liệu"}
-            </dd>
-          </div>
-          <div className="va-kv-row">
-            <dt>Quỹ dự phòng nếu gặp mức lỗ ngưỡng 95% (chi phí +15%)</dt>
-            <dd className={`ws-num ${isWorstRunwayLow ? "is-danger" : ""}`}>
-              {typeof cfStress.worst_case_runway_months_at_var95 === "number"
-                ? formatRunwayMonths(cfStress.worst_case_runway_months_at_var95)
-                : "Chưa có dữ liệu"}
-            </dd>
-          </div>
+          {typeof cfStress.liquidity_before_invest_vnd === "number" && (
+            <div className="va-kv-row">
+              <dt>Tiền sẵn có trước khi bỏ vốn</dt>
+              <dd className="ws-num">
+                {formatExactVnd(cfStress.liquidity_before_invest_vnd)}
+              </dd>
+            </div>
+          )}
+          {typeof cfStress.remaining_liquidity_after_invest_vnd === "number" && (
+            <div className="va-kv-row">
+              <dt>Tiền sẵn có còn lại sau khi bỏ toàn bộ vốn dự định</dt>
+              <dd className={`ws-num ${isRemainingNegative ? "is-danger" : ""}`}>
+                {formatExactVnd(cfStress.remaining_liquidity_after_invest_vnd)}
+              </dd>
+            </div>
+          )}
+          {typeof cfStress.post_invest_runway_months === "number" && (
+            <div className="va-kv-row">
+              <dt>Quỹ dự phòng sinh hoạt sau bỏ vốn</dt>
+              <dd className={`ws-num ${isRunwayLow ? "is-warning" : ""}`}>
+                {formatRunwayMonths(cfStress.post_invest_runway_months)}
+              </dd>
+            </div>
+          )}
+          {hasVar95Simulation &&
+            typeof cfStress.worst_case_runway_months_at_var95 === "number" && (
+              <div className="va-kv-row">
+                <dt>Quỹ dự phòng nếu gặp mức lỗ ngưỡng 95% (chi phí +15%)</dt>
+                <dd className={`ws-num ${isWorstRunwayLow ? "is-danger" : ""}`}>
+                  {formatRunwayMonths(cfStress.worst_case_runway_months_at_var95)}
+                </dd>
+              </div>
+            )}
+          {!hasVar95Simulation &&
+            typeof cfStress.expense_shock_15pct_runway_months === "number" && (
+              <div className="va-kv-row">
+                <dt>
+                  <span>Quỹ dự phòng nếu chi phí sinh hoạt tăng 15%</span>
+                  <span className="va-param-note">
+                    Kịch bản giả định chi tiêu tăng, không phải mô phỏng xác suất
+                  </span>
+                </dt>
+                <dd className={`ws-num ${isShockRunwayLow ? "is-warning" : ""}`}>
+                  {formatRunwayMonths(cfStress.expense_shock_15pct_runway_months)}
+                </dd>
+              </div>
+            )}
           {typeof cfStress.monthly_essential_outflow_vnd === "number" && (
             <div className="va-kv-row">
               <dt>Chi phí sinh hoạt thiết yếu + trả nợ / tháng</dt>
@@ -528,14 +809,15 @@ export function VentureReportView({
               </dd>
             </div>
           )}
-          {typeof cfStress.recoverable_capital_after_var95_vnd === "number" && (
-            <div className="va-kv-row">
-              <dt>Phần vốn ước tính còn thu hồi được ở ngưỡng lỗ 95%</dt>
-              <dd className="ws-num">
-                {formatExactVnd(cfStress.recoverable_capital_after_var95_vnd)}
-              </dd>
-            </div>
-          )}
+          {hasVar95Simulation &&
+            typeof cfStress.recoverable_capital_after_var95_vnd === "number" && (
+              <div className="va-kv-row">
+                <dt>Phần vốn ước tính còn thu hồi được ở ngưỡng lỗ 95%</dt>
+                <dd className="ws-num">
+                  {formatExactVnd(cfStress.recoverable_capital_after_var95_vnd)}
+                </dd>
+              </div>
+            )}
         </dl>
 
         {cfStress.note && (
@@ -550,7 +832,8 @@ export function VentureReportView({
   return (
     <div
       ref={reportRootRef}
-      className={`va-report ${isDirtyAfterReport ? "is-stale" : ""}`}
+      className={`va-report ${isDirtyAfterReport ? "is-stale" : ""} ${busy ? "is-updating" : ""}`}
+      aria-busy={busy || undefined}
     >
       {/* Synchronized Section Navigation (matches exact rendered order) */}
       <div className="va-toc-wrap">
@@ -602,9 +885,9 @@ export function VentureReportView({
               tabIndex={-1}
               className="va-summary-headline"
             >
-              {verdictMeta.headline}
+              {!isScamBlock && decisionSummary?.headline ? decisionSummary.headline : verdictMeta.headline}
             </h2>
-            <p className="va-summary-desc">{verdictMeta.summary}</p>
+            <p className="va-summary-desc">{!isScamBlock && decisionSummary?.headline ? decisionSummary.current_actionable_decision : verdictMeta.summary}</p>
           </div>
 
           {typeof report.risk_score === "number" &&
@@ -613,9 +896,7 @@ export function VentureReportView({
                 className="va-risk-score-note"
                 aria-label="Điểm rủi ro tổng hợp"
               >
-                <span className="va-risk-score-label">
-                  Điểm rủi ro tổng hợp
-                </span>
+                <span className="va-risk-score-label">Điểm rủi ro tổng hợp</span>
                 <strong className="va-risk-score-val ws-num">
                   {Math.round(report.risk_score)} / 100
                 </strong>
@@ -662,7 +943,7 @@ export function VentureReportView({
               </span>
             </div>
           </div>
-        ) : (
+        ) : mc ? (
           <>
             <div className="va-kpi-strip">
               <div className="va-kpi-cell is-primary-kpi">
@@ -675,81 +956,206 @@ export function VentureReportView({
 
               <div className="va-kpi-cell">
                 <span className="va-kpi-label">Xác suất lỗ</span>
-                {mc ? (
-                  <>
-                    <strong className={`va-kpi-value ws-num ${lossToneClass}`}>
-                      {formatDecimalVi(mc.prob_loss_pct)}%
-                    </strong>
-                    <span className="va-kpi-sub">
-                      Trong mô phỏng {mc.horizon_months} tháng (
-                      {mc.n_simulations.toLocaleString("vi-VN")} lần tính thử)
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <strong className="va-kpi-value va-kpi-muted">
-                      Chưa có mô phỏng
-                    </strong>
-                    <span className="va-kpi-sub">
-                      Báo cáo không có dữ liệu mô phỏng định lượng
-                    </span>
-                  </>
-                )}
+                <strong className={`va-kpi-value ws-num ${lossToneClass}`}>
+                  {formatDecimalVi(mc.prob_loss_pct)}%
+                </strong>
+                <span className="va-kpi-sub">
+                  Trong mô phỏng {mc.horizon_months} tháng (
+                  {mc.n_simulations.toLocaleString("vi-VN")} lần tính thử)
+                </span>
               </div>
 
               <div className="va-kpi-cell">
                 <span className="va-kpi-label">{medianLabel}</span>
-                {mc ? (
-                  <>
-                    <strong
-                      className={`va-kpi-value ws-num ${medianToneClass}`}
-                    >
-                      {formatSignedVnd(mc.p50_net_profit_vnd)}
-                    </strong>
-                    <span className="va-kpi-sub">
-                      Trong {mc.horizon_months} tháng · mức ở giữa các lần tính thử
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <strong className="va-kpi-value va-kpi-muted">
-                      Chưa có mô phỏng
-                    </strong>
-                    <span className="va-kpi-sub">
-                      Xem cảnh báo và bước kiểm chứng bên dưới
-                    </span>
-                  </>
-                )}
+                <strong className={`va-kpi-value ws-num ${medianToneClass}`}>
+                  {formatSignedVnd(mc.p50_net_profit_vnd)}
+                </strong>
+                <span className="va-kpi-sub">
+                  Trong {mc.horizon_months} tháng · mức ở giữa các lần tính thử
+                </span>
               </div>
             </div>
 
-            {mc && (
-              <p className="va-basis-note">
-                <strong>Cơ sở tính:</strong> Xác suất lỗ và kết quả trung vị được
-                ước tính theo{" "}
-                {inputSnapshot
-                  ? `toàn bộ vốn dự định ${formatVnd(inputSnapshot.capital_vnd)}`
-                  : "toàn bộ vốn đầu vào của phiên này"}{" "}
-                trong {mc.horizon_months} tháng
-                {typeof playbook?.max_test_budget_vnd === "number"
-                  ? ` — không phải kết quả của mức thử nghiệm ${formatExactVnd(playbook.max_test_budget_vnd)}.`
-                  : "."}
-              </p>
-            )}
+            <p className="va-basis-note">
+              <strong>Cơ sở tính:</strong> Xác suất lỗ và kết quả trung vị được
+              ước tính theo{" "}
+              {inputSnapshot
+                ? `toàn bộ vốn dự định ${formatVnd(inputSnapshot.capital_vnd)}`
+                : "toàn bộ vốn đầu vào của phiên này"}{" "}
+              trong {mc.horizon_months} tháng
+              {typeof playbook?.max_test_budget_vnd === "number"
+                ? ` — không phải kết quả của mức thử nghiệm ${formatExactVnd(playbook.max_test_budget_vnd)}.`
+                : "."}
+            </p>
           </>
+        ) : (
+          (() => {
+            const groundedKpis: Array<{
+              key: string;
+              label: string;
+              value: string;
+              sub: string;
+              tone?: string;
+              primary?: boolean;
+            }> = [];
+
+            if (econ?.unit_economics.contribution_margin_per_unit_vnd != null) {
+              const cm = econ.unit_economics.contribution_margin_per_unit_vnd;
+              groundedKpis.push({
+                key: "cm",
+                primary: true,
+                label:
+                  econ.unit_economics.margin_label ||
+                  (econ.unit_economics.is_upper_bound_due_to_unknown_costs
+                    ? `Biên tạm tính mỗi ${pricingUnitLabel} (chưa trừ hết chi phí)`
+                    : `Lãi đóng góp mỗi ${pricingUnitLabel}`),
+                value: formatSignedVnd(cm),
+                tone: cm <= 0 ? "is-danger" : "is-positive",
+                sub:
+                  econ.unit_economics.contribution_margin_pct != null
+                    ? `${formatDecimalVi(econ.unit_economics.contribution_margin_pct)}% giá bán${
+                        econ.unit_economics.is_upper_bound_due_to_unknown_costs
+                          ? " · còn chi phí chưa khai báo"
+                          : ""
+                      }`
+                    : `Tính trên mỗi ${pricingUnitLabel}`,
+              });
+            }
+
+            if (econ?.thresholds.breakeven_units_per_month != null) {
+              groundedKpis.push({
+                key: "be",
+                label:
+                  econ.thresholds.breakeven_label ||
+                  (econ.thresholds.is_conditional_due_to_unknown_costs
+                    ? "Số đơn hòa vốn tối thiểu (theo chi phí đã biết)"
+                    : "Ngưỡng hòa vốn mỗi tháng"),
+                value: `${econ.thresholds.breakeven_units_per_month.toLocaleString("vi-VN")} đơn/tháng`,
+                sub:
+                  econ.thresholds.breakeven_revenue_per_month_vnd != null
+                    ? `Doanh thu ~${formatExactVnd(econ.thresholds.breakeven_revenue_per_month_vnd)}/tháng`
+                    : econ.thresholds.breakeven_note,
+              });
+            } else if (econ?.thresholds.max_viable_unit_cost_vnd != null) {
+              groundedKpis.push({
+                key: "max-cost",
+                label:
+                  econ.thresholds.max_viable_unit_cost_label ||
+                  `Trần giá nhập mỗi ${pricingUnitLabel}`,
+                value: `≤ ${formatExactVnd(econ.thresholds.max_viable_unit_cost_vnd)}`,
+                sub: econ.thresholds.is_conditional_due_to_unknown_costs
+                  ? "Mức trần trước các chi phí chưa khai báo"
+                  : "Theo giá bán và chi phí đã nhập",
+              });
+            } else if (econ?.thresholds.min_viable_selling_price_vnd != null) {
+              groundedKpis.push({
+                key: "min-price",
+                label:
+                  econ.thresholds.min_viable_selling_price_label ||
+                  `Sàn giá bán mỗi ${pricingUnitLabel}`,
+                value: `≥ ${formatExactVnd(econ.thresholds.min_viable_selling_price_vnd)}`,
+                sub: econ.thresholds.is_conditional_due_to_unknown_costs
+                  ? "Mức sàn theo chi phí đã biết"
+                  : "Theo giá nhập và chi phí đã nhập",
+              });
+            }
+
+            if (typeof playbook?.max_test_budget_vnd === "number") {
+              groundedKpis.push({
+                key: "trial-budget",
+                label: report.validation_experiment?.trial_budget_is_lower_bound ? "Phần chi phép thử đã biết" : "Chi phí phép thử đề xuất",
+                value: summaryTestBudgetText,
+                sub: summaryTestBudgetSub,
+              });
+            }
+
+            if (groundedKpis.length === 0) {
+              return (
+                <div className="va-progress-facts">
+                  {decisionSummary?.known_useful_facts &&
+                    decisionSummary.known_useful_facts.length > 0 && (
+                      <div className="va-facts-block">
+                        <strong>Đã nắm được:</strong>
+                        <ul className="va-bullet-list va-compact-list">
+                          {decisionSummary.known_useful_facts.map((fact, idx) => (
+                            <li key={idx}>{fact}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  {decisionSummary?.current_actionable_decision && !decisionSummary.headline && (
+                    <p className="va-progress-decision">
+                      <strong>Quyết định hiện tại:</strong>{" "}
+                      {decisionSummary.current_actionable_decision}
+                    </p>
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <div
+                className="va-kpi-strip"
+                style={{
+                  gridTemplateColumns:
+                    groundedKpis.length === 1
+                      ? "minmax(0, 1fr)"
+                      : groundedKpis.length === 2
+                        ? "repeat(2, minmax(0, 1fr))"
+                        : undefined,
+                }}
+              >
+                {groundedKpis.map((kpi) => (
+                  <div
+                    key={kpi.key}
+                    className={`va-kpi-cell ${kpi.primary ? "is-primary-kpi" : ""}`}
+                  >
+                    <span className="va-kpi-label">{kpi.label}</span>
+                    <strong className={`va-kpi-value ws-num ${kpi.tone ?? ""}`}>
+                      {kpi.value}
+                    </strong>
+                    <span className="va-kpi-sub">{kpi.sub}</span>
+                  </div>
+                ))}
+              </div>
+            );
+          })()
+        )}
+
+        {/* Step 7: 3 Core Decision Questions — dedicated narrative layout (never 0px dt!) */}
+        {!isScamBlock && decisionSummary && (
+          <dl className="va-narrative-list va-decision-answers">
+            <div className="va-narrative-item">
+              <dt>Cần đạt điều kiện gì để phương án khả thi?</dt>
+              <dd>
+                <ul className="va-bullet-list va-compact-list">
+                  {decisionSummary.viability_conditions.map((cond, idx) => (
+                    <li key={idx}>{cond}</li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+            <div className="va-narrative-item">
+              <dt>Giả định nào ảnh hưởng lớn nhất?</dt>
+              <dd>
+                <strong>{decisionSummary.highest_impact_assumption.label}:</strong>{" "}
+                {decisionSummary.highest_impact_assumption.reason}
+              </dd>
+            </div>
+            <div className="va-narrative-item">
+              <dt>Nên đo hoặc thử gì trước khi bỏ thêm vốn?</dt>
+              <dd>{decisionSummary.pre_capital_measurement}</dd>
+            </div>
+          </dl>
         )}
 
         <div className="va-action-jump-row">
           <button
             type="button"
             className={`ws-btn ${isScamBlock ? "ws-btn-danger" : "ws-btn-primary"}`}
-            onClick={() => jumpToSection("va-actions-heading")}
+            onClick={() => jumpToSection(isScamBlock ? "va-actions-heading" : hasMarketOverview ? "va-market-heading" : "va-finance-heading")}
           >
-            <span>
-              {isScamBlock
-                ? "Xem bằng chứng & cách bảo vệ"
-                : "Xem kế hoạch kiểm chứng"}
-            </span>
+            <span>{isScamBlock ? "Xem bằng chứng & cách bảo vệ" : hasMarketOverview ? "Xem thị trường và hướng đáng thử" : "Xem chi phí và lời/lỗ"}</span>
             <ArrowDown size={15} weight="bold" aria-hidden="true" />
           </button>
 
@@ -763,6 +1169,847 @@ export function VentureReportView({
           </span>
         </div>
       </section>
+
+      {!isScamBlock && marketRef && hasMarketOverview && (
+        <section className="va-section" aria-labelledby="va-market-heading">
+          <div className="va-section-head">
+            <h2 id="va-market-heading" tabIndex={-1} className="va-section-heading">Thị trường, ngách và hướng đáng thử</h2>
+            <p className="va-section-sub">Nhận định có nguồn và giả thuyết khám phá được ghi riêng. Listing không chứng minh nhu cầu hay doanh số.</p>
+          </div>
+          <dl className="va-narrative-list">
+            {(marketRef.market_overview ?? []).map((claim, i) => (
+              <div key={i} className="va-narrative-item">
+                <dt>{claim.topic || "Nhận định thị trường"}</dt>
+                <dd>{claim.text} <small className="va-param-note">{claim.is_inference ? "Suy luận cần kiểm chứng" : "Tham khảo có nguồn"}</small>
+                  {claim.source_ids.map(id => {
+                    const source = marketRef.sources?.find(src => src.source_id === id);
+                    const href = source && safeUrl(source.url);
+                    return href ? <a key={id} className="va-source-link" href={href} target="_blank" rel="noreferrer"> [{id}]</a> : null;
+                  })}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="va-market-options">
+            {(marketRef.options ?? []).map((option, i) => (
+              <article key={i} className="va-sub-block">
+                <h3 className="va-sub-heading">{option.title}</h3>
+                <p>{option.description}</p>
+                <p className="va-section-note"><strong>Kinh tế cần kiểm chứng:</strong> {option.economics}</p>
+                <span className="va-param-note">Hướng đề xuất có điều kiện; chưa phải lựa chọn của bạn.</span>
+                {onSubmitClarificationAnswers && option.production_mode !== "unknown" && (
+                  <button type="button" className="ws-btn ws-btn-secondary ws-btn-sm" disabled={busy}
+                    onClick={() => onSubmitClarificationAnswers([
+                      {field_path: "production_mode", value: option.production_mode, label: "Cách thực hiện"},
+                      ...(option.fulfillment_mode ? [{field_path: "fulfillment_mode", value: option.fulfillment_mode, label: "Cách nhận đơn"}] : []),
+                    ])}>
+                    Chọn hướng để tinh chỉnh
+                  </button>
+                )}
+              </article>
+            ))}
+          </div>
+          {marketRef.limitations?.length ? <p className="va-section-note">{marketRef.limitations.join(" ")}</p> : null}
+        </section>
+      )}
+
+      {/* 3. FINANCIAL OUTCOME & PERSONAL CASHFLOW */}
+      {!isScamBlock && (
+        <section className="va-section" aria-labelledby="va-finance-heading">
+          <div className="va-section-head">
+            <h2
+              id="va-finance-heading"
+              tabIndex={-1}
+              className="va-section-heading"
+            >
+              Kết quả tài chính và dòng tiền sinh hoạt
+            </h2>
+            <p className="va-section-sub">
+              Ước tính lãi/lỗ theo vốn dự định, ngưỡng hòa vốn cần đạt và sức chịu
+              đựng của quỹ sinh hoạt cá nhân.
+            </p>
+          </div>
+
+          {/* 3.0 Traceable Unit Economics, Thresholds, Profit/Cashflow/Inventory & Quick Recalc (Step 5) */}
+          {econ && (
+            <div className="va-block va-econ-v2-block">
+              <div className="va-block-head">
+                <h3 className="va-sub-heading">
+                  Kinh tế từng {pricingUnitLabel} &amp; Ngưỡng khả thi
+                </h3>
+                <span className="va-inline-meta">{econ.selling_fee_note}</span>
+              </div>
+
+              {econ.cost_lines && (
+                <dl className="va-kv-list va-cost-lines">
+                  {econ.cost_lines.map(line => (
+                    <div className="va-kv-row" key={line.key}>
+                      <dt>{line.label}<small className="va-param-note">{line.source}</small></dt>
+                      <dd className="ws-num">{line.value == null ? "Chưa biết" : line.unit === "%" ? `${formatDecimalVi(line.value)}%` : formatExactVnd(line.value)}<small className="va-param-note">{line.status === "unknown" ? "Chưa đưa vào phép tính" : PROVENANCE_LABELS[line.status]?.label || "Tính từ dữ liệu đã khai báo"}</small></dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {econ.production_mode === "self_produced" && econ.production && (
+                <div className="va-sub-block">
+                  <h3 className="va-sub-heading">Công làm và công suất</h3>
+                  <dl className="va-kv-list">
+                    <div className="va-kv-row"><dt>Sản xuất / xử lý đơn riêng</dt><dd>{econ.production.production_minutes_per_unit ?? "Chưa biết"} / {econ.production.handling_minutes_per_order ?? "Chưa biết"} phút</dd></div>
+                    <div className="va-kv-row"><dt>Trần công suất theo quỹ giờ</dt><dd>{econ.production.monthly_capacity_units != null ? `${econ.production.monthly_capacity_units} ${pricingUnitLabel}/tháng` : econ.production.monthly_capacity_upper_bound_units != null ? `Tối đa ${econ.production.monthly_capacity_upper_bound_units} ${pricingUnitLabel}/tháng chỉ tính sản xuất; chưa trừ xử lý đơn` : "Cần đo phút làm và xử lý"}</dd></div>
+                    <div className="va-kv-row"><dt>Lãi đóng góp tiền mặt mỗi {pricingUnitLabel}</dt><dd>{econ.production.cash_contribution_per_unit_vnd != null ? formatSignedVnd(econ.production.cash_contribution_per_unit_vnd) : "Chưa tính"}</dd></div>
+                    <div className="va-kv-row"><dt>Sau tính công người làm</dt><dd>{econ.production.contribution_after_owner_labor_vnd != null ? formatSignedVnd(econ.production.contribution_after_owner_labor_vnd) : "Cần phút làm và tiền công/giờ"}</dd></div>
+                    <div className="va-kv-row is-stacked"><dt>Cách tính công</dt><dd>{econ.production.labor_formula || "(Phút sản xuất + xử lý) × tiền công/giờ / 60"}</dd></div>
+                    {econ.production.minimum_price_after_owner_labor_vnd != null && <div className="va-kv-row"><dt>Giá tối thiểu sau tính công, trước cố định</dt><dd>{formatExactVnd(econ.production.minimum_price_after_owner_labor_vnd)}</dd></div>}
+                    {econ.production.breakeven_after_owner_labor_units != null && <div className="va-kv-row"><dt>Hòa vốn mỗi tháng sau tính công</dt><dd>{econ.production.breakeven_after_owner_labor_units} {pricingUnitLabel}/tháng</dd></div>}
+                  </dl>
+                  <p className="va-section-note">{econ.production.note} {econ.unit_economics.is_upper_bound_due_to_unknown_costs ? "Các biên còn là mức trần tạm tính vì chưa trừ đủ chi phí." : ""}</p>
+                </div>
+              )}
+              <p className="va-section-note"><strong>Công thức:</strong> Doanh thu = giá bán × số bán. Lãi đóng góp = giá bán − biến phí mỗi đơn. Lợi nhuận hoạt động = số bán × lãi đóng góp − chi phí cố định. Hòa vốn = chi phí cố định / lãi đóng góp dương. Số chưa biết không được coi là 0; biên trước khoản chưa khai báo là mức trần tạm tính.</p>
+
+              {(() => {
+                const ue = econ.unit_economics;
+                const th = econ.thresholds;
+                const missingEconFields: string[] = [];
+                if (ue.unit_cost_vnd == null) missingEconFields.push(`giá nhập mỗi ${pricingUnitLabel}`);
+                if (ue.selling_price_vnd == null) missingEconFields.push(`giá bán dự kiến mỗi ${pricingUnitLabel}`);
+                if (econ.selling_fee_pct_applied == null && econ.sales_channel !== "offline_direct") {
+                  missingEconFields.push("phí bán hàng theo kênh (%)");
+                }
+                if (econ.financial_separation.monthly_fixed_cost_vnd == null) {
+                  missingEconFields.push("chi phí cố định hàng tháng");
+                }
+
+                const hasAnyGroundedEconRow =
+                  ue.unit_cost_vnd != null ||
+                  ue.selling_price_vnd != null ||
+                  econ.selling_fee_pct_applied != null ||
+                  ue.contribution_margin_per_unit_vnd != null ||
+                  th.max_viable_unit_cost_vnd != null ||
+                  th.min_viable_selling_price_vnd != null ||
+                  th.breakeven_units_per_month != null ||
+                  th.breakeven_status === "non_positive_margin" ||
+                  ue.market_price_reference_range != null ||
+                  ue.wholesale_cost_reference_range != null;
+
+                return (
+                  <>
+                    {hasAnyGroundedEconRow && (
+                      <dl className="va-kv-list">
+                        {ue.unit_cost_vnd != null && (
+                          <div className="va-kv-row">
+                            <dt>{econ.production_mode === "self_produced" ? "Nguyên liệu/giá vốn mỗi" : "Giá nhập mỗi"} {pricingUnitLabel}</dt>
+                            <dd className="ws-num">
+                              {formatExactVnd(ue.unit_cost_vnd)}
+                            </dd>
+                          </div>
+                        )}
+                        {ue.selling_price_vnd != null && (
+                          <div className="va-kv-row">
+                            <dt>Giá bán dự kiến mỗi {pricingUnitLabel}</dt>
+                            <dd className="ws-num">
+                              {formatExactVnd(ue.selling_price_vnd)}
+                            </dd>
+                          </div>
+                        )}
+                        {ue.market_price_reference_range && (
+                          <div className="va-kv-row">
+                            <dt>
+                              <span>Khoảng giá bán lẻ tham khảo thị trường</span>
+                              <span className="va-param-note">
+                                Chỉ để đối chiếu theo {ue.market_price_reference_unit || pricingUnitLabel}, chưa tự đưa vào công thức
+                              </span>
+                            </dt>
+                            <dd className="ws-num">
+                              {formatExactVnd(ue.market_price_reference_range[0])} –{" "}
+                              {formatExactVnd(ue.market_price_reference_range[1])}
+                            </dd>
+                          </div>
+                        )}
+                        {ue.wholesale_cost_reference_range && (
+                          <div className="va-kv-row">
+                            <dt>
+                              <span>Khoảng giá nhập sỉ tham khảo</span>
+                              <span className="va-param-note">
+                                Chỉ để đối chiếu theo {ue.wholesale_cost_reference_unit || pricingUnitLabel}, chưa tự đưa vào công thức
+                              </span>
+                            </dt>
+                            <dd className="ws-num">
+                              {formatExactVnd(ue.wholesale_cost_reference_range[0])} –{" "}
+                              {formatExactVnd(ue.wholesale_cost_reference_range[1])}
+                            </dd>
+                          </div>
+                        )}
+                        {econ.selling_fee_pct_applied != null && (
+                          <div className="va-kv-row">
+                            <dt>Phí bán hàng theo kênh áp dụng</dt>
+                            <dd className="ws-num">
+                              {formatDecimalVi(econ.selling_fee_pct_applied)}%
+                            </dd>
+                          </div>
+                        )}
+                        {ue.contribution_margin_per_unit_vnd != null && (
+                          <div className="va-kv-row">
+                            <dt>
+                              {ue.margin_label ||
+                                (ue.is_upper_bound_due_to_unknown_costs
+                                  ? `Biên tạm tính trước các chi phí chưa khai báo (/${pricingUnitLabel})`
+                                  : `Lãi đóng góp mỗi ${pricingUnitLabel}`)}
+                            </dt>
+                            <dd
+                              className={`ws-num ${
+                                ue.contribution_margin_per_unit_vnd <= 0
+                                  ? "is-danger"
+                                  : "is-positive"
+                              }`}
+                            >
+                              {`${formatSignedVnd(ue.contribution_margin_per_unit_vnd)} (${formatDecimalVi(
+                                ue.contribution_margin_pct ?? 0
+                              )}%)`}
+                            </dd>
+                          </div>
+                        )}
+                        {th.max_viable_unit_cost_vnd != null && (
+                          <div className="va-kv-row">
+                            <dt>
+                              {th.max_viable_unit_cost_label ||
+                                (th.is_conditional_due_to_unknown_costs
+                                  ? `Trần giá nhập tạm tính trước chi phí chưa khai báo (/${pricingUnitLabel})`
+                                  : `Giá nhập tối đa để không lỗ mỗi ${pricingUnitLabel}`)}
+                            </dt>
+                            <dd className="ws-num">
+                              {formatExactVnd(th.max_viable_unit_cost_vnd)}
+                            </dd>
+                          </div>
+                        )}
+                        {th.min_viable_selling_price_vnd != null && (
+                          <div className="va-kv-row">
+                            <dt>
+                              {th.min_viable_selling_price_label ||
+                                (th.is_conditional_due_to_unknown_costs
+                                  ? `Sàn giá bán theo chi phí đã biết (/${pricingUnitLabel})`
+                                  : `Giá bán tối thiểu để hòa vốn mỗi ${pricingUnitLabel}`)}
+                            </dt>
+                            <dd className="ws-num">
+                              {formatExactVnd(th.min_viable_selling_price_vnd)}
+                            </dd>
+                          </div>
+                        )}
+                        {th.max_cac_per_order_vnd != null && (
+                          <div className="va-kv-row">
+                            <dt>
+                              {th.is_conditional_due_to_unknown_costs
+                                ? "Trần chi phí tìm khách tạm tính (trước chi phí chưa biết)"
+                                : "Chi phí tìm khách (CAC) tối đa mỗi đơn"}
+                            </dt>
+                            <dd className="ws-num">
+                              {formatExactVnd(th.max_cac_per_order_vnd)}
+                            </dd>
+                          </div>
+                        )}
+                        {(th.breakeven_units_per_month != null ||
+                          th.breakeven_status === "non_positive_margin") && (
+                          <div className="va-kv-row">
+                            <dt>
+                              {th.breakeven_label ||
+                                (th.is_conditional_due_to_unknown_costs
+                                  ? "Số đơn hòa vốn tối thiểu (theo chi phí đã biết)"
+                                  : "Số đơn hòa vốn mỗi tháng")}
+                            </dt>
+                            <dd className="ws-num">
+                              {th.breakeven_units_per_month != null
+                                ? `${th.breakeven_units_per_month.toLocaleString("vi-VN")} đơn/tháng`
+                                : "Không thể hòa vốn (biên lợi nhuận ≤ 0)"}
+                            </dd>
+                          </div>
+                        )}
+                        {th.max_affordable_initial_units != null && (
+                          <div className="va-kv-row">
+                            <dt>Số {pricingUnitLabel} tối đa nhập được theo vốn dự định</dt>
+                            <dd className="ws-num">
+                              {th.max_affordable_initial_units.toLocaleString("vi-VN")}{" "}
+                              {pricingUnitLabel}
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+                    )}
+
+                    {missingEconFields.length > 0 && (
+                      <div className="va-missing-summary">
+                        <p className="va-missing-summary-text">
+                          <strong>Thông tin chưa có để hoàn thiện phép tính:</strong>{" "}
+                          {missingEconFields.join(", ")}.{" "}
+                          {clarification && clarification.questions.length > 0
+                            ? "Bạn có thể bổ sung ở mục tinh chỉnh tùy chọn cuối báo cáo hoặc sửa giả định bên dưới."
+                            : "Bạn có thể mở mục điều chỉnh giả định bên dưới để nhập số dự kiến và tính lại ngay."}
+                        </p>
+                        {clarification && clarification.questions.length > 0 && (
+                          <button
+                            type="button"
+                            className="ws-btn ws-btn-secondary ws-btn-sm"
+                            onClick={() => jumpToSection("va-clarify-heading")}
+                          >
+                            Tinh chỉnh tùy chọn
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {th.breakeven_units_per_month != null && (
+                      <p className="va-section-note">{th.breakeven_note}</p>
+                    )}
+                  </>
+                );
+              })()}
+
+              {econ.unit_economics.unknown_cost_items.length > 0 && (
+                <div className="ws-callout is-warning" style={{ marginTop: "10px" }}>
+                  <Info size={17} weight="fill" aria-hidden="true" />
+                  <div className="ws-callout-body">
+                    <strong>Các khoản chi phí chưa có số liệu (chưa trừ vào biên lợi nhuận):</strong>
+                    <span>
+                      {econ.unit_economics.unknown_cost_items.join(" · ")}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Separation of Profit vs Cashflow vs Inventory Capital (expanded when scenarios exist, compact otherwise) */}
+              {econ.financial_separation.scenarios.length > 0 ? (
+                <div className="va-sub-block">
+                  <h4 className="va-sub-heading">
+                    Tách bạch lợi nhuận, dòng tiền &amp; vốn nằm trong hàng tồn
+                  </h4>
+                  <p className="va-section-note">
+                    {econ.financial_separation.monthly_profit_note}
+                  </p>
+                  <div className="va-scenarios-grid">
+                    {econ.financial_separation.scenarios.map((sc) => (
+                      <article
+                        key={sc.scenario_id}
+                        className={`va-scenario-card ${
+                          sc.scenario_id === "base" ? "is-featured" : ""
+                        }`}
+                      >
+                        <div className="va-scenario-head">
+                          <h4>{sc.label}</h4>
+                          <span className="va-percentile-tag ws-num">
+                            {sc.monthly_demand_units} đơn/th{sc.capacity_limited ? " · giới hạn bởi công suất" : ""}
+                          </span>
+                        </div>
+                        <dl className="va-scenario-mini-dl">
+                          <div>
+                            <dt>Lợi nhuận hoạt động ({sc.horizon_months}th)</dt>
+                            <dd
+                              className={`ws-num ${
+                                sc.total_operating_profit_vnd < 0
+                                  ? "is-danger"
+                                  : sc.total_operating_profit_vnd > 0
+                                    ? "is-positive"
+                                    : ""
+                              }`}
+                            >
+                              {formatSignedVnd(sc.total_operating_profit_vnd)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Tiền mặt cuối kỳ</dt>
+                            <dd
+                              className={`ws-num ${
+                                sc.ending_cash_vnd < 0 ? "is-danger" : ""
+                              }`}
+                            >
+                              {formatExactVnd(sc.ending_cash_vnd)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Vốn nằm trong hàng tồn</dt>
+                            <dd className="ws-num">
+                              {formatExactVnd(sc.ending_inventory_value_vnd)}
+                            </dd>
+                          </div>
+                        </dl>
+                        {sc.profitable_but_cash_constrained && (
+                          <p className="va-scenario-warn">
+                            Lãi trên sổ nhưng thiếu tiền mặt xoay vòng nhập lại hàng.
+                          </p>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <details className="va-disclosure" style={{ marginTop: "10px" }}>
+                  <summary>
+                    Ước tính lợi nhuận theo tháng (chưa áp dụng do chưa có sản lượng dự kiến)
+                  </summary>
+                  <div className="va-disclosure-body">
+                    <p className="va-section-note">
+                      {econ.financial_separation.monthly_profit_note}
+                    </p>
+                  </div>
+                </details>
+              )}
+
+              {/* Sensitivity table */}
+              {econ.sensitivity.length > 0 && (
+                <div className="va-sub-block">
+                  <h4 className="va-sub-heading">
+                    Tác động khi thay đổi từng giả định
+                  </h4>
+                  <dl className="va-kv-list">
+                    {econ.sensitivity.map((item, idx) => (
+                      <div key={`${item.driver_key}-${idx}`} className="va-kv-row">
+                        <dt>
+                          {item.driver_label} ({item.shock_label})
+                          <span className="va-param-note">{item.metric_label}</span>
+                        </dt>
+                        <dd
+                          className={`ws-num ${
+                            item.delta_vnd < 0 ? "is-danger" : "is-positive"
+                          }`}
+                        >
+                          {formatSignedVnd(item.delta_vnd)} (còn{" "}
+                          {formatSignedVnd(item.shocked_value_vnd)})
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              )}
+
+              {/* Traceable Formulas Disclosure */}
+              {econ.calculations.length > 0 && (
+                <details className="va-disclosure" style={{ marginTop: "12px" }}>
+                  <summary>
+                    Công thức, tham số &amp; nguồn truy ngược ({econ.calculations.length} phép tính)
+                  </summary>
+                  <div className="va-disclosure-body">
+                    <div className="va-calc-trace-list">
+                      {econ.calculations.map((calc) => (
+                        <div key={calc.metric_id} className="va-calc-trace-item">
+                          <div className="va-calc-trace-head">
+                            <strong>{calc.label}</strong>
+                            <span className="ws-num">{calc.formatted_value}</span>
+                          </div>
+                          <p className="va-calc-formula">
+                            <strong>Công thức:</strong> {calc.formula}
+                          </p>
+                          {calc.parameters_used.length > 0 && (
+                            <ul className="va-bullet-list va-compact-list">
+                              {calc.parameters_used.map((p, idx) => (
+                                <li key={idx}>
+                                  <strong>{p.name}:</strong> {p.formatted_value} —{" "}
+                                  <span>{p.source}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {calc.limitations.length > 0 && (
+                            <p className="va-param-note">
+                              Giới hạn: {calc.limitations.join("; ")}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </details>
+              )}
+
+              {econ.production_mode === "self_produced" && econ.financial_separation.scenarios.length > 0 && <dl className="va-kv-list">
+                {econ.financial_separation.scenarios.map(sc => <div className="va-kv-row" key={sc.scenario_id}><dt>{sc.label}: sau tính công trong {sc.horizon_months} tháng</dt><dd>{sc.profit_after_owner_labor_vnd != null ? formatSignedVnd(sc.profit_after_owner_labor_vnd) : "Chưa có giá công"}</dd></div>)}
+              </dl>}
+              {/* Quick What-If Assumption Editor */}
+              {onRecalculateWithAssumptions && (
+                <details className="va-disclosure" style={{ marginTop: "12px" }}>
+                  <summary>
+                    Điều chỉnh nhanh 1 giả định &amp; tính lại tác động
+                  </summary>
+                  <div className="va-disclosure-body">
+                    <p className="va-section-note" style={{ marginTop: 0 }}>
+                      Thử thay đổi một tham số tài chính (VD: giá nhập, giá bán,
+                      phí cố định hoặc số phút/đơn) để xem tác động ngay. Kết quả
+                      tra cứu thị trường còn phù hợp sẽ được tái sử dụng.
+                    </p>
+                    <div className="va-whatif-grid">
+                      <div className="ws-field">
+                        <label htmlFor="va-adj-cost" className="ws-label">
+                          {econ.production_mode === "self_produced" ? "Giá vốn gộp nếu chưa tách nguyên liệu (₫)" : "Giá nhập / sp (₫)"}
+                        </label>
+                        <input
+                          id="va-adj-cost"
+                          type="text"
+                          inputMode="numeric"
+                          className="ws-input ws-num"
+                          placeholder="VD: 45.000"
+                          value={adjUnitCost}
+                          disabled={busy}
+                          onChange={(e) =>
+                            setAdjUnitCost(formatQuickCurrency(e.target.value))
+                          }
+                        />
+                      </div>
+                      <div className="ws-field">
+                        <label htmlFor="va-adj-price" className="ws-label">
+                          Giá bán / sp (₫)
+                        </label>
+                        <input
+                          id="va-adj-price"
+                          type="text"
+                          inputMode="numeric"
+                          className="ws-input ws-num"
+                          placeholder="VD: 85.000"
+                          value={adjPrice}
+                          disabled={busy}
+                          onChange={(e) =>
+                            setAdjPrice(formatQuickCurrency(e.target.value))
+                          }
+                        />
+                      </div>
+                      <div className="ws-field">
+                        <label htmlFor="va-adj-fixed" className="ws-label">
+                          Chi phí cố định / tháng (₫)
+                        </label>
+                        <input
+                          id="va-adj-fixed"
+                          type="text"
+                          inputMode="numeric"
+                          className="ws-input ws-num"
+                          placeholder="VD: 0 hoặc 1.500.000"
+                          value={adjFixed}
+                          disabled={busy}
+                          onChange={(e) =>
+                            setAdjFixed(formatQuickCurrency(e.target.value))
+                          }
+                        />
+                      </div>
+                      <div className="ws-field">
+                        <label htmlFor="va-adj-fee" className="ws-label">
+                          Phí bán hàng (%)
+                        </label>
+                        <input
+                          id="va-adj-fee"
+                          type="text"
+                          inputMode="decimal"
+                          className="ws-input ws-num"
+                          placeholder="VD: 0"
+                          value={adjFeePct}
+                          disabled={busy}
+                          onChange={(e) => setAdjFeePct(e.target.value)}
+                        />
+                      </div>
+                      <div className="ws-field">
+                        <label htmlFor="va-adj-units" className="ws-label">
+                          Sản lượng dự kiến / tháng
+                        </label>
+                        <input
+                          id="va-adj-units"
+                          type="text"
+                          inputMode="numeric"
+                          className="ws-input ws-num"
+                          placeholder="Để trống nếu chưa biết"
+                          value={adjMonthlyUnits}
+                          disabled={busy}
+                          onChange={(e) => setAdjMonthlyUnits(e.target.value)}
+                        />
+                      </div>
+                      <div className="ws-field">
+                        <label htmlFor="va-adj-minutes" className="ws-label">
+                          Thời gian xử lý (phút/đơn)
+                        </label>
+                        <input
+                          id="va-adj-minutes"
+                          type="text"
+                          inputMode="numeric"
+                          className="ws-input ws-num"
+                          placeholder="VD: 15"
+                          value={adjMinutesPerOrder}
+                          disabled={busy}
+                          onChange={(e) => setAdjMinutesPerOrder(e.target.value)}
+                        />
+                      </div>
+                      {extraFields.filter(([key]) => ideaUnderstanding?.is_handmade || econ.production_mode === "self_produced" || !["material_cost_per_unit_vnd", "waste_rate_pct", "production_minutes_per_unit", "owner_hourly_rate_vnd"].includes(key)).map(([key, label]) => (
+                        <div className="ws-field" key={key}>
+                          <label htmlFor={`va-adj-${key}`} className="ws-label">{label}</label>
+                          <input id={`va-adj-${key}`} type="text" inputMode="decimal" className="ws-input ws-num" placeholder="Chưa biết: để trống" value={extraAdjustments[key] || ""} disabled={busy} onChange={event => setExtraAdjustments(prev => ({...prev, [key]: event.target.value}))}/>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="va-whatif-actions">
+                      <button
+                        type="button"
+                        className="ws-btn ws-btn-primary ws-btn-sm"
+                        disabled={busy}
+                        onClick={handleRecalculateAssumptions}
+                      >
+                        {busy ? "Đang tính lại..." : "Tính lại tác động"}
+                      </button>
+                    </div>
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
+
+          {/* 3A. Profit / Loss Monte Carlo Scenarios (only when grounded simulation ran or legacy report) */}
+          {(mc || !econ) && (
+            <div className="va-block">
+              <div className="va-block-head">
+                <h3 className="va-sub-heading">
+                  Ước tính lãi / lỗ ròng
+                  {horizonMonths ? ` trong ${horizonMonths} tháng` : ""}
+                </h3>
+                {mc && (
+                  <span className="va-inline-meta ws-num">
+                    {mc.n_simulations.toLocaleString("vi-VN")} lần tính thử · kỳ hạn{" "}
+                    {mc.horizon_months} tháng
+                  </span>
+                )}
+              </div>
+
+              {!report.polymorphic_simulation || !mc ? (
+                <div className="ws-callout">
+                  <Info size={18} weight="fill" aria-hidden="true" />
+                  <span>
+                    Báo cáo này chưa chạy mô phỏng xác suất vì chưa đủ cơ sở đầu
+                    vào. Hãy xem phần kinh tế từng đơn và kế hoạch phép thử ở
+                    trên.
+                  </span>
+                </div>
+              ) : (
+              <>
+                <div
+                  className="va-scenarios-grid"
+                  aria-label="Ba mốc ước tính lãi hoặc lỗ ròng"
+                >
+                  {[
+                    {
+                      label: "Bất lợi",
+                      percentile: "P05",
+                      value: mc.p05_net_profit_vnd,
+                      note: "5% lần tính thử thấp hơn mức này.",
+                      featured: false,
+                    },
+                    {
+                      label: "Trung vị",
+                      percentile: "P50",
+                      value: mc.p50_net_profit_vnd,
+                      note: "Một nửa lần tính thử thấp hơn, một nửa cao hơn.",
+                      featured: true,
+                    },
+                    {
+                      label: "Thuận lợi",
+                      percentile: "P90",
+                      value: mc.p90_net_profit_vnd,
+                      note: "10% lần tính thử cao hơn mức này.",
+                      featured: false,
+                    },
+                  ].map((scenario) => (
+                    <article
+                      key={scenario.percentile}
+                      className={`va-scenario-card ${scenario.featured ? "is-featured" : ""}`}
+                    >
+                      <div className="va-scenario-head">
+                        <h4>{scenario.label}</h4>
+                        <span className="va-percentile-tag">
+                          {scenario.percentile}
+                        </span>
+                      </div>
+                      <span className="va-scenario-dir">
+                        {formatProfitDirection(scenario.value)} · {mc.horizon_months} tháng
+                      </span>
+                      <strong
+                        className={`va-scenario-val ws-num ${
+                          scenario.value < 0
+                            ? "is-danger"
+                            : scenario.value > 0
+                              ? "is-positive"
+                              : ""
+                        }`}
+                      >
+                        {formatSignedVnd(scenario.value)}
+                      </strong>
+                      <p className="va-scenario-note">{scenario.note}</p>
+                    </article>
+                  ))}
+                </div>
+
+                <p className="va-section-note">
+                  Các mốc P05, P50 và P90 là ước tính trên{" "}
+                  {inputSnapshot
+                    ? `vốn dự định ${formatVnd(inputSnapshot.capital_vnd)}`
+                    : "vốn đầu vào của phiên này"}{" "}
+                  trong {mc.horizon_months} tháng — không phải mức tối thiểu hay
+                  tối đa; kết quả thực tế có thể nằm ngoài khoảng này.
+                </p>
+
+                <details className="va-disclosure">
+                  <summary>
+                    Giải thích P05 / P50 / P90 và các chỉ số rủi ro đuôi
+                  </summary>
+                  <div className="va-disclosure-body">
+                    <p className="va-glossary-text">
+                      <strong>P05, P50, P90 là gì?</strong> Khi chạy{" "}
+                      {mc.n_simulations.toLocaleString("vi-VN")} lần tính thử với
+                      sức mua và chi phí biến động, hệ thống sắp xếp kết quả từ
+                      thấp đến cao: P05 là mốc có 5% kết quả thấp hơn (bất lợi),
+                      P50 là mức ở giữa (trung vị), P90 là mốc có 10% kết quả cao
+                      hơn (thuận lợi). Ba mốc này không phải mức lỗ tối đa hay
+                      lãi tối đa.
+                    </p>
+                    <dl className="va-kv-list">
+                      <div className="va-kv-row">
+                        <dt>
+                          Mức lỗ tại ngưỡng 95% tình huống (trong {mc.horizon_months} tháng)
+                        </dt>
+                        <dd className="ws-num">
+                          {formatExactVnd(mc.mc_var_95_loss_vnd)}
+                        </dd>
+                      </div>
+                      <div className="va-kv-row">
+                        <dt>
+                          Mức lỗ trung bình nhóm 5% tình huống xấu nhất (trong{" "}
+                          {mc.horizon_months} tháng)
+                        </dt>
+                        <dd className="ws-num">
+                          {formatExactVnd(mc.mc_cvar_95_loss_vnd)}
+                        </dd>
+                      </div>
+                      <div className="va-kv-row">
+                        <dt>Thu nhập ước tính mỗi giờ (mức trung vị P50)</dt>
+                        <dd className="ws-num">
+                          {formatSignedVnd(mc.effective_hourly_wage_p50_vnd)} / giờ
+                        </dd>
+                      </div>
+                      <div className="va-kv-row">
+                        <dt>Phần vốn ước tính bị giữ trong quá trình vận hành</dt>
+                        <dd className="ws-num">
+                          {formatExactVnd(mc.locked_capital_vnd)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                </details>
+              </>
+              )}
+            </div>
+          )}
+
+          {/* 3B. Breakeven / Breaking Points */}
+          {breakingEntries.length > 0 && (
+            <div className="va-block">
+              <h3 className="va-sub-heading">Ngưỡng hòa vốn và điểm gãy cần giữ</h3>
+              <dl className="va-kv-list">
+                {breakingEntries.map(([key, val]) => {
+                  const meta = breakingPointLabels[key];
+                  return (
+                    <div key={key} className="va-kv-row">
+                      <dt>{meta?.label ?? key}</dt>
+                      <dd className="ws-num">
+                        {meta
+                          ? formatMetricValue(val, meta.unit)
+                          : String(val ?? "Chưa xác định")}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </div>
+          )}
+
+          {/* 3C. Personal Cashflow Impact */}
+          <div className="va-block" id="va-cashflow-heading">
+            <div className="va-block-head">
+              <div>
+                <h3 className="va-sub-heading">Tác động lên tiền sinh hoạt cá nhân</h3>
+              </div>
+              <button
+                type="button"
+                className="ws-btn ws-btn-secondary ws-btn-sm va-cashflow-edit-btn"
+                onClick={onOpenCashflow}
+              >
+                <Wallet size={15} weight="regular" aria-hidden="true" />
+                <span>
+                  {cfStress?.cashflow_provided
+                    ? "Cập nhật dòng tiền"
+                    : "Nhập hồ sơ dòng tiền"}
+                </span>
+              </button>
+            </div>
+
+            {cfStress?.comparison_basis === "capital_ceiling_scenario" && <p className="va-section-note">Phần kiểm tra sinh hoạt dưới đây giả định dùng toàn bộ trần vốn dự định. Tiền thực cần ứng trước và ngân sách phép thử được đối chiếu riêng bên dưới.</p>}
+            {renderCashflowBody()}
+
+            {/* Step 6: Upfront Cash, Payout Schedule & Time Fit */}
+            {resourceFit && (
+              <div className="va-sub-block va-resource-fit-block">
+                <h4 className="va-sub-heading">
+                  Đối chiếu tiền ứng trước, lịch thu tiền &amp; quỹ thời gian
+                </h4>
+                <dl className="va-kv-list">
+                  <div className="va-kv-row">
+                    <dt>{resourceFit.cash_fit.upfront_is_lower_bound ? "Phần tiền ứng trước đã biết (ít nhất)" : "Tiền cần ứng trước ước tính"}</dt>
+                    <dd className="ws-num">
+                      {resourceFit.cash_fit.upfront_cash_required_vnd != null ? formatExactVnd(resourceFit.cash_fit.upfront_cash_required_vnd) : "Chưa chốt quy mô chi"}
+                    </dd>
+                  </div>
+                  <div className="va-kv-row is-stacked">
+                    <dt>Lịch thu tiền dự kiến</dt>
+                    <dd>{resourceFit.cash_fit.payout_schedule_note}</dd>
+                  </div>
+                  {resourceFit.cash_fit.required_living_reserve_vnd != null && (
+                    <div className="va-kv-row">
+                      <dt>
+                        Quỹ sinh hoạt cần giữ (
+                        {resourceFit.cash_fit.minimum_reserve_months} tháng)
+                      </dt>
+                      <dd className="ws-num">
+                        {formatExactVnd(
+                          resourceFit.cash_fit.required_living_reserve_vnd
+                        )}
+                      </dd>
+                    </div>
+                  )}
+                  <div className="va-kv-row">
+                    <dt>Quỹ thời gian bạn có</dt>
+                    <dd className="ws-num">
+                      {resourceFit.time_fit.weekly_hours_available} giờ/tuần (~
+                      {formatDecimalVi(
+                        resourceFit.time_fit.monthly_hours_available
+                      )}{" "}
+                      giờ/tháng)
+                    </dd>
+                  </div>
+                  {resourceFit.time_fit.hours_needed_for_breakeven_per_month != null && (
+                    <div className="va-kv-row">
+                      <dt>Số giờ cần để đạt ngưỡng hòa vốn</dt>
+                      <dd
+                        className={`ws-num ${
+                          resourceFit.time_fit.status === "exceeds_time_budget"
+                            ? "is-danger"
+                            : resourceFit.time_fit.status === "within_time_budget"
+                              ? "is-positive"
+                              : ""
+                        }`}
+                      >
+                        {`${formatDecimalVi(
+                          resourceFit.time_fit
+                            .hours_needed_for_breakeven_per_month
+                        )} giờ/tháng (~${formatDecimalVi(
+                          resourceFit.time_fit.hours_needed_per_week ?? 0
+                        )} giờ/tuần)`}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                <p className="va-section-note">{resourceFit.time_fit.note}</p>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* 2. KEY RISKS & VALIDATION / PROTECTION ACTIONS */}
       <section className="va-section" aria-labelledby="va-actions-heading">
@@ -783,6 +2030,11 @@ export function VentureReportView({
           </p>
         </div>
 
+        {!isScamBlock && (marketRef?.risks?.length || marketRef?.experiment_suggestions?.length) ? (
+          <dl className="va-narrative-list">
+            {[...(marketRef.risks ?? []), ...(marketRef.experiment_suggestions ?? [])].map((claim, i) => <div className="va-narrative-item" key={i}><dt>{claim.topic}</dt><dd>{claim.text}<small className="va-param-note">{claim.is_inference ? "Suy luận cần kiểm chứng" : `Nguồn: ${claim.source_ids.join(", ")}`}</small></dd></div>)}
+          </dl>
+        ) : null}
         {/* SCAM_BLOCK primary evidence block */}
         {isScamBlock && (
           <div className="va-scam-evidence-block">
@@ -913,26 +2165,59 @@ export function VentureReportView({
           {!isScamBlock && (
             <dl className="va-guardrail-pair">
               <div className="va-guardrail-cell">
-                <dt>Ngân sách thử tối đa</dt>
-                <dd className="ws-num">{summaryTestBudgetText}</dd>
-                {typeof playbook?.test_budget_cap_pct === "number" && (
-                  <span className="va-guardrail-hint">
-                    Giới hạn {playbook.test_budget_cap_pct}% vốn dự định
-                  </span>
-                )}
-              </div>
-              <div className="va-guardrail-cell">
-                <dt>Vốn giữ lại khi thử nhỏ</dt>
-                <dd className="ws-num">
-                  {typeof playbook?.capital_preserved_vnd === "number"
-                    ? formatExactVnd(playbook.capital_preserved_vnd)
-                    : "Chưa xác định"}
+                <dt>
+                  {typeof playbook?.max_test_budget_vnd === "number"
+                    ? "Chi phí phép thử đề xuất"
+                    : "Giai đoạn thử hiện tại"}
+                </dt>
+                <dd className={typeof playbook?.max_test_budget_vnd === "number" ? "ws-num" : ""}>
+                  {summaryTestBudgetText}
                 </dd>
                 <span className="va-guardrail-hint">
-                  Chưa cam kết cho tới khi có kết quả thử nghiệm
+                  {summaryTestBudgetSub}
+                </span>
+              </div>
+              <div className="va-guardrail-cell">
+                <dt>Trần vốn có thể cân nhắc</dt>
+                <dd className="ws-num">
+                  {typeof (experiment?.user_capital_ceiling_vnd ?? playbook?.user_capital_ceiling_vnd ?? inputSnapshot?.capital_vnd) === "number"
+                    ? formatExactVnd(
+                        (experiment?.user_capital_ceiling_vnd ??
+                          playbook?.user_capital_ceiling_vnd ??
+                          inputSnapshot?.capital_vnd) as number
+                      )
+                    : "Chưa khai báo"}
+                </dd>
+                <span className="va-guardrail-hint">
+                  {typeof (experiment?.acceptable_loss_limit_vnd ?? playbook?.acceptable_loss_limit_vnd) === "number"
+                    ? `Mức lỗ tối đa bạn chấp nhận: ${formatExactVnd(
+                        (experiment?.acceptable_loss_limit_vnd ?? playbook?.acceptable_loss_limit_vnd) as number
+                      )}`
+                    : "Đây là trần vốn tối đa bạn dự định, không phải số tiền cần chi ngay cho lần thử đầu."}
                 </span>
               </div>
             </dl>
+          )}
+
+          {!isScamBlock && experiment && experiment.is_enabled && (
+            <div className="va-experiment-box">
+              <h3 className="va-sub-heading">{experiment.experiment_name}</h3>
+              <p className="va-section-sub">{experiment.objective}</p>
+              {experiment.hypothesis && <p><strong>Giả thuyết:</strong> {experiment.hypothesis}</p>}
+              {experiment.duration_days && <p><strong>Thời hạn:</strong> {experiment.duration_days} ngày</p>}
+              <p className="va-section-note"><strong>Cách tính ngân sách:</strong> {experiment.budget_basis}</p>
+
+              {experiment.metrics_to_record.length > 0 && (
+                <div className="va-experiment-metrics">
+                  <strong>Chỉ số cần ghi nhận trong đợt thử:</strong>
+                  <ul className="va-bullet-list">
+                    {experiment.metrics_to_record.map((metric, idx) => (
+                      <li key={idx}>{metric}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           )}
 
           {playbook?.kill_criteria && (
@@ -1002,211 +2287,7 @@ export function VentureReportView({
         </div>
       </section>
 
-      {/* 3. FINANCIAL OUTCOME & PERSONAL CASHFLOW */}
-      {!isScamBlock ? (
-        <section className="va-section" aria-labelledby="va-finance-heading">
-          <div className="va-section-head">
-            <h2
-              id="va-finance-heading"
-              tabIndex={-1}
-              className="va-section-heading"
-            >
-              Kết quả tài chính và dòng tiền sinh hoạt
-            </h2>
-            <p className="va-section-sub">
-              Ước tính lãi/lỗ theo vốn dự định, ngưỡng hòa vốn cần đạt và sức chịu
-              đựng của quỹ sinh hoạt cá nhân.
-            </p>
-          </div>
-
-          {/* 3A. Profit / Loss Scenarios */}
-          <div className="va-block">
-            <div className="va-block-head">
-              <h3 className="va-sub-heading">
-                Ước tính lãi / lỗ ròng
-                {horizonMonths ? ` trong ${horizonMonths} tháng` : ""}
-              </h3>
-              {mc && (
-                <span className="va-inline-meta ws-num">
-                  {mc.n_simulations.toLocaleString("vi-VN")} lần tính thử · kỳ hạn{" "}
-                  {mc.horizon_months} tháng
-                </span>
-              )}
-            </div>
-
-            {!report.polymorphic_simulation || !mc ? (
-              <div className="ws-callout">
-                <Info size={18} weight="fill" aria-hidden="true" />
-                <span>
-                  Báo cáo này chưa có dữ liệu mô phỏng định lượng. Bạn vẫn có thể
-                  xem các cảnh báo, bước kiểm chứng và dòng tiền bên dưới.
-                </span>
-              </div>
-            ) : (
-              <>
-                <div
-                  className="va-scenarios-grid"
-                  aria-label="Ba mốc ước tính lãi hoặc lỗ ròng"
-                >
-                  {[
-                    {
-                      label: "Bất lợi",
-                      percentile: "P05",
-                      value: mc.p05_net_profit_vnd,
-                      note: "5% lần tính thử thấp hơn mức này.",
-                      featured: false,
-                    },
-                    {
-                      label: "Trung vị",
-                      percentile: "P50",
-                      value: mc.p50_net_profit_vnd,
-                      note: "Một nửa lần tính thử thấp hơn, một nửa cao hơn.",
-                      featured: true,
-                    },
-                    {
-                      label: "Thuận lợi",
-                      percentile: "P90",
-                      value: mc.p90_net_profit_vnd,
-                      note: "10% lần tính thử cao hơn mức này.",
-                      featured: false,
-                    },
-                  ].map((scenario) => (
-                    <article
-                      key={scenario.percentile}
-                      className={`va-scenario-card ${scenario.featured ? "is-featured" : ""}`}
-                    >
-                      <div className="va-scenario-head">
-                        <h4>{scenario.label}</h4>
-                        <span className="va-percentile-tag">
-                          {scenario.percentile}
-                        </span>
-                      </div>
-                      <span className="va-scenario-dir">
-                        {formatProfitDirection(scenario.value)} · {mc.horizon_months} tháng
-                      </span>
-                      <strong
-                        className={`va-scenario-val ws-num ${
-                          scenario.value < 0
-                            ? "is-danger"
-                            : scenario.value > 0
-                              ? "is-positive"
-                              : ""
-                        }`}
-                      >
-                        {formatSignedVnd(scenario.value)}
-                      </strong>
-                      <p className="va-scenario-note">{scenario.note}</p>
-                    </article>
-                  ))}
-                </div>
-
-                <p className="va-section-note">
-                  Các mốc P05, P50 và P90 là ước tính trên{" "}
-                  {inputSnapshot
-                    ? `vốn dự định ${formatVnd(inputSnapshot.capital_vnd)}`
-                    : "vốn đầu vào của phiên này"}{" "}
-                  trong {mc.horizon_months} tháng — không phải mức tối thiểu hay
-                  tối đa; kết quả thực tế có thể nằm ngoài khoảng này.
-                </p>
-
-                <details className="va-disclosure">
-                  <summary>
-                    Giải thích P05 / P50 / P90 và các chỉ số rủi ro đuôi
-                  </summary>
-                  <div className="va-disclosure-body">
-                    <p className="va-glossary-text">
-                      <strong>P05, P50, P90 là gì?</strong> Khi chạy{" "}
-                      {mc.n_simulations.toLocaleString("vi-VN")} lần tính thử với
-                      sức mua và chi phí biến động, hệ thống sắp xếp kết quả từ
-                      thấp đến cao: P05 là mốc có 5% kết quả thấp hơn (bất lợi),
-                      P50 là mức ở giữa (trung vị), P90 là mốc có 10% kết quả cao
-                      hơn (thuận lợi). Ba mốc này không phải mức lỗ tối đa hay
-                      lãi tối đa.
-                    </p>
-                    <dl className="va-kv-list">
-                      <div className="va-kv-row">
-                        <dt>
-                          Mức lỗ tại ngưỡng 95% tình huống (trong {mc.horizon_months} tháng)
-                        </dt>
-                        <dd className="ws-num">
-                          {formatExactVnd(mc.mc_var_95_loss_vnd)}
-                        </dd>
-                      </div>
-                      <div className="va-kv-row">
-                        <dt>
-                          Mức lỗ trung bình nhóm 5% tình huống xấu nhất (trong{" "}
-                          {mc.horizon_months} tháng)
-                        </dt>
-                        <dd className="ws-num">
-                          {formatExactVnd(mc.mc_cvar_95_loss_vnd)}
-                        </dd>
-                      </div>
-                      <div className="va-kv-row">
-                        <dt>Thu nhập ước tính mỗi giờ (mức trung vị P50)</dt>
-                        <dd className="ws-num">
-                          {formatSignedVnd(mc.effective_hourly_wage_p50_vnd)} / giờ
-                        </dd>
-                      </div>
-                      <div className="va-kv-row">
-                        <dt>Phần vốn ước tính bị giữ trong quá trình vận hành</dt>
-                        <dd className="ws-num">
-                          {formatExactVnd(mc.locked_capital_vnd)}
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
-                </details>
-              </>
-            )}
-          </div>
-
-          {/* 3B. Breakeven / Breaking Points */}
-          {breakingEntries.length > 0 && (
-            <div className="va-block">
-              <h3 className="va-sub-heading">Ngưỡng hòa vốn và điểm gãy cần giữ</h3>
-              <dl className="va-kv-list">
-                {breakingEntries.map(([key, val]) => {
-                  const meta = breakingPointLabels[key];
-                  return (
-                    <div key={key} className="va-kv-row">
-                      <dt>{meta?.label ?? key}</dt>
-                      <dd className="ws-num">
-                        {meta
-                          ? formatMetricValue(val, meta.unit)
-                          : String(val ?? "Chưa xác định")}
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            </div>
-          )}
-
-          {/* 3C. Personal Cashflow Impact */}
-          <div className="va-block" id="va-cashflow-heading">
-            <div className="va-block-head">
-              <div>
-                <h3 className="va-sub-heading">Tác động lên tiền sinh hoạt cá nhân</h3>
-              </div>
-              <button
-                type="button"
-                className="ws-btn ws-btn-secondary ws-btn-sm va-cashflow-edit-btn"
-                onClick={onOpenCashflow}
-              >
-                <Wallet size={15} weight="regular" aria-hidden="true" />
-                <span>
-                  {cfStress?.cashflow_provided
-                    ? "Cập nhật dòng tiền"
-                    : "Nhập hồ sơ dòng tiền"}
-                </span>
-              </button>
-            </div>
-
-            {renderCashflowBody()}
-          </div>
-        </section>
-      ) : (
-        /* SCAM_BLOCK: Cashflow check only, without profit/loss projections */
+      {isScamBlock && (
         <section className="va-section" aria-labelledby="va-cashflow-heading">
           <div className="va-section-head va-section-head-row">
             <div>
@@ -1520,6 +2601,242 @@ export function VentureReportView({
         )}
       </section>
 
+      {/* STEP 3 INLINE CLARIFICATION QUESTIONS + EXPLORATORY OPTIONS (immediately below summary!) */}
+      {!isScamBlock &&
+        ((clarification &&
+          (clarification.questions.length > 0 ||
+            clarification.answered.length > 0)) ||
+          exploratoryOffers.length > 0) && (
+          <section
+            className="va-section va-clarify-section"
+            aria-labelledby="va-clarify-heading"
+          >
+            <div className="va-section-head">
+              <h2
+                id="va-clarify-heading"
+                tabIndex={-1}
+                className="va-section-heading"
+              >
+                {clarification && clarification.questions.length > 0
+                  ? "Tinh chỉnh tùy chọn"
+                  : "Các phương án & thông tin đã xác nhận"}
+              </h2>
+              <p className="va-section-sub">
+                {clarification && clarification.questions.length > 0
+                  ? "Báo cáo đã có ở trên. Bạn có thể chọn hướng, bổ sung số hoặc giữ “Chưa biết” để tinh chỉnh sau."
+                  : "Bạn có thể chọn một phương án tham khảo bên dưới hoặc điều chỉnh giả định ở phần kinh tế."}
+              </p>
+            </div>
+
+            {exploratoryOffers.length > 0 && (
+              <div className="va-offers-wrap">
+                <h3 className="va-sub-heading">
+                  Sản phẩm tham khảo theo từng quy cách
+                </h3>
+                <p className="va-section-note">
+                  Các mức giá bên dưới chỉ để tham khảo và so sánh theo đúng quy cách từng hộp/đơn vị — chưa tự đưa vào công thức tính cho tới khi bạn chọn.
+                </p>
+                <div className="va-offers-grid">
+                  {exploratoryOffers.map((offer) => {
+                    const href = offer.source_url ? safeUrl(offer.source_url) : null;
+                    const vMeta = offer.verification_level
+                      ? VERIFICATION_LEVEL_META[offer.verification_level]
+                      : undefined;
+                    const priceText =
+                      typeof offer.price_vnd === "number"
+                        ? formatExactVnd(offer.price_vnd)
+                        : offer.price_range_vnd
+                          ? `${formatExactVnd(offer.price_range_vnd[0])} – ${formatExactVnd(offer.price_range_vnd[1])}`
+                          : "Cần hỏi báo giá";
+                    return (
+                      <article key={offer.offer_id} className="va-offer-card">
+                        <div className="va-offer-head">
+                          <strong>{offer.product_name}</strong>
+                          <span className="va-offer-type-tag">
+                            {offer.price_type === "wholesale" ? "Giá sỉ" : "Giá bán lẻ"}
+                          </span>
+                        </div>
+                        <div className="va-offer-price-row">
+                          <span className="va-offer-price ws-num">{priceText}</span>
+                          {(offer.pricing_unit || offer.pack_spec) && (
+                            <span className="va-inline-meta">
+                              / {offer.pricing_unit || offer.pack_spec}
+                            </span>
+                          )}
+                        </div>
+                        {offer.conditions && offer.conditions.length > 0 && (
+                          <p className="va-offer-note">{offer.conditions.join(" · ")}</p>
+                        )}
+                        <div className="va-offer-meta">
+                          {offer.source_date ? (
+                            <span>Ngày nguồn: {offer.source_date}</span>
+                          ) : (
+                            <span>Thiếu ngày nguồn (chỉ để khám phá)</span>
+                          )}
+                          {vMeta && <StatusBadge tone={vMeta.tone}>{vMeta.label}</StatusBadge>}
+                        </div>
+                        {href && (
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="wa-source-link va-offer-link"
+                          >
+                            <span>{href}</span>
+                            <ArrowSquareOut size={13} weight="regular" aria-hidden="true" />
+                          </a>
+                        )}
+                        {onSelectExploratoryOffer && (
+                          <button
+                            type="button"
+                            className="ws-btn ws-btn-secondary ws-btn-sm"
+                            disabled={busy}
+                            onClick={() => onSelectExploratoryOffer(offer)}
+                          >
+                            Chọn phương án này để tính tiếp
+                          </button>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {clarification && clarification.answered.length > 0 && (
+              <div className="va-answered-strip">
+                <span className="va-answered-title">
+                  Thông tin bạn đã xác nhận ({clarification.answered.length}):
+                </span>
+                <div className="va-answered-chips">
+                  {clarification.answered.map((ans, idx) => (
+                    <span key={`${ans.field_path}-${idx}`} className="va-answered-chip">
+                      <strong>{ans.label || ans.field_path}:</strong>{" "}
+                      {ans.is_unknown || ans.value == null
+                        ? "Chưa biết"
+                        : typeof ans.value === "number" &&
+                            ans.field_path.endsWith("_vnd")
+                          ? formatExactVnd(ans.value)
+                          : String(ans.value)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {clarification && clarification.questions.length > 0 && (
+              <div className="va-clarify-grid">
+                {clarification.questions.map((q) => {
+                  const isUnk = Boolean(clarUnknowns[q.field_path]);
+                  const val = clarValues[q.field_path] ?? "";
+                  return (
+                    <div key={q.question_id} className="va-clarify-card">
+                      <label
+                        htmlFor={`va-clar-${q.question_id}`}
+                        className="va-clarify-label"
+                      >
+                        {q.prompt}
+                      </label>
+                      <p className="va-clarify-impact">{q.impact_reason}</p>
+
+                      <div className="va-clarify-input-row">
+                        {q.input_type === "select" &&
+                        q.options &&
+                        q.options.length > 0 ? (
+                          <select
+                            id={`va-clar-${q.question_id}`}
+                            className="ws-input"
+                            value={isUnk ? "" : val}
+                            disabled={busy || isUnk}
+                            onChange={(e) =>
+                              setClarValues((prev) => ({
+                                ...prev,
+                                [q.field_path]: e.target.value,
+                              }))
+                            }
+                          >
+                            <option value="">-- Chọn một phương án --</option>
+                            {q.options.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            id={`va-clar-${q.question_id}`}
+                            type="text"
+                            inputMode={
+                              q.input_type === "currency_vnd" ||
+                              q.input_type === "number"
+                                ? "numeric"
+                                : q.input_type === "percentage"
+                                  ? "decimal"
+                                  : "text"
+                            }
+                            className={`ws-input ${
+                              q.input_type !== "text" ? "ws-num" : ""
+                            }`}
+                            placeholder={q.placeholder ?? ""}
+                            value={isUnk ? "" : val}
+                            disabled={busy || isUnk}
+                            onChange={(e) => {
+                              const next =
+                                q.input_type === "currency_vnd"
+                                  ? formatQuickCurrency(e.target.value)
+                                  : e.target.value;
+                              setClarValues((prev) => ({
+                                ...prev,
+                                [q.field_path]: next,
+                              }));
+                            }}
+                          />
+                        )}
+
+                        {q.allow_unknown && (
+                          <button
+                            type="button"
+                            className={`ws-btn ws-btn-sm ${
+                              isUnk ? "ws-btn-primary" : "ws-btn-secondary"
+                            }`}
+                            aria-pressed={isUnk}
+                            disabled={busy}
+                            onClick={() =>
+                              setClarUnknowns((prev) => ({
+                                ...prev,
+                                [q.field_path]: !prev[q.field_path],
+                              }))
+                            }
+                          >
+                            {isUnk ? "Đã chọn: Chưa biết" : "Chưa biết"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <div className="va-clarify-actions">
+                  <button
+                    type="button"
+                    className="ws-btn ws-btn-primary"
+                    disabled={busy || !onSubmitClarificationAnswers}
+                    onClick={handleSubmitClarification}
+                  >
+                    <span>
+                      {busy ? "Đang cập nhật..." : "Cập nhật báo cáo"}
+                    </span>
+                    <ArrowRight size={15} weight="bold" aria-hidden="true" />
+                  </button>
+                  <span className="ws-field-hint">
+                    Câu trả lời sẽ được lưu cùng hội thoại để không hỏi lại.
+                  </span>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
       {/* 6. ASSUMPTIONS, DATA SOURCES & CALCULATION DETAILS */}
       <section className="va-section" aria-labelledby="va-assumptions-heading">
         <div className="va-section-head">
@@ -1537,6 +2854,19 @@ export function VentureReportView({
             sung và bảng chi tiết kinh tế đơn vị.
           </p>
         </div>
+
+        {marketRef?.sources?.length ? (
+          <div className="va-sub-block">
+            <h3 className="va-sub-heading">Nguồn nghiên cứu thị trường</h3>
+            <ul className="va-bullet-list">{marketRef.sources.map(source => <li key={source.source_id}>
+              {safeUrl(source.url) ? <a href={safeUrl(source.url)!} target="_blank" rel="noreferrer">[{source.source_id}] {source.title}</a> : source.title}
+              <small className="va-param-note">Ngày nguồn: {source.source_date || "không ghi"} · Lấy dữ liệu: {source.retrieved_date} · {source.verification_level === "corroborated" ? "URL có trong metadata tìm kiếm của provider" : "Chưa đối khớp nguồn"}</small>
+            </li>)}</ul>
+            {marketRef.cost_items?.map((item, i) => <p className="va-section-note" key={i}>
+              <strong>{item.label}:</strong> {item.value != null ? item.value.toLocaleString("vi-VN") : item.range?.map(v => v.toLocaleString("vi-VN")).join(" – ")} {item.unit} [{item.source_id}] · {item.mandatory === true ? "Bắt buộc trong phạm vi nguồn" : item.mandatory === false ? "Tùy chọn" : "Chưa rõ điều kiện"}. {Object.values(item.scope).join(" · ")}. {item.conditions} · Chỉ đối chiếu, chưa tự cộng vào phép tính.
+            </p>)}
+          </div>
+        ) : null}
 
         <dl className="va-kv-list">
           <div className="va-kv-row">
@@ -1599,6 +2929,259 @@ export function VentureReportView({
         </dl>
 
         <div className="va-disclosures-stack">
+          {/* Step 2: Idea Understanding & Provenance */}
+          {ideaUnderstanding && (
+            <details className="va-disclosure" open>
+              <summary>
+                Hiểu ý tưởng &amp; nguồn thông tin (Người dùng nêu / Suy luận / Chưa biết)
+              </summary>
+              <div className="va-disclosure-body">
+                <dl className="va-kv-list">
+                  {[
+                    { label: "Sản phẩm", field: ideaUnderstanding.product },
+                    {
+                      label: "Loại sản phẩm cụ thể",
+                      field: ideaUnderstanding.product_specific,
+                    },
+                    {
+                      label: "Mô hình kiếm tiền",
+                      field: ideaUnderstanding.monetization_model,
+                    },
+                    {
+                      label: "Khách hàng mục tiêu",
+                      field: ideaUnderstanding.target_customer,
+                    },
+                    {
+                      label: "Nguồn nhập hàng",
+                      field: ideaUnderstanding.sourcing_channel,
+                    },
+                    {
+                      label: "Kênh bán ra",
+                      field: ideaUnderstanding.sales_channel
+                        ? {
+                            ...ideaUnderstanding.sales_channel,
+                            value:
+                              ideaUnderstanding.sales_channel.value != null
+                                ? ideaUnderstanding.sales_channel_label ||
+                                  ideaUnderstanding.sales_channel.value
+                                : null,
+                          }
+                        : undefined,
+                    },
+                    {
+                      label: "Địa bàn / điểm bán",
+                      field: ideaUnderstanding.geography,
+                    },
+                  ].map((row) => {
+                    const st = row.field?.status || "unknown";
+                    const badge = PROVENANCE_LABELS[st] ?? PROVENANCE_LABELS.unknown;
+                    return (
+                      <div key={row.label} className="va-kv-row">
+                        <dt>
+                          <span>{row.label}</span>
+                          <span className={`va-source-tag ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                        </dt>
+                        <dd>{row.field?.value ?? "Chưa biết"}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </div>
+            </details>
+          )}
+
+          {/* Step 4: Data Sources & Search Details */}
+          {marketRef && (
+            <details className="va-disclosure" open={Boolean(marketRef.external_items?.length || marketRef.error)}>
+              <summary>Nguồn dữ liệu tham khảo</summary>
+              <div className="va-disclosure-body">
+                <div className="va-ref-meta-row">
+                  {(() => {
+                    const stMeta = SEARCH_STATUS_LABELS[marketRef.status] ?? {
+                      label: marketRef.status,
+                      tone: "neutral" as BadgeTone,
+                    };
+                    return (
+                      <StatusBadge tone={stMeta.tone}>{stMeta.label}</StatusBadge>
+                    );
+                  })()}
+                  {marketRef.retrieved_date && (
+                    <span className="va-inline-meta ws-num">
+                      Truy xuất ngày {marketRef.retrieved_date}
+                    </span>
+                  )}
+                </div>
+
+                {marketRef.note && (
+                  <p className="va-section-note">{marketRef.note}</p>
+                )}
+
+                {[
+                  ...(marketRef.internal_items ?? []),
+                  ...(marketRef.external_items ?? []),
+                ].length > 0 && (
+                  <ul className="va-ref-list">
+                    {[
+                      ...(marketRef.internal_items ?? []),
+                      ...(marketRef.external_items ?? []),
+                    ].map((item, idx) => {
+                      const href = item.source_url ? safeUrl(item.source_url) : null;
+                      const vMeta = item.verification_level
+                        ? VERIFICATION_LEVEL_META[item.verification_level]
+                        : undefined;
+                      const freshNote = item.freshness_status
+                        ? FRESHNESS_LABELS[item.freshness_status]
+                        : null;
+                      const valDisplay =
+                        item.value != null
+                          ? item.unit === "%"
+                            ? `${formatDecimalVi(item.value)}%`
+                            : item.unit === "days"
+                              ? `${item.value} ngày`
+                              : formatExactVnd(item.value)
+                          : item.range
+                            ? `${formatExactVnd(item.range[0])} – ${formatExactVnd(item.range[1])}`
+                            : "Chưa rõ";
+                      return (
+                        <li key={`${item.parameter}-${idx}`} className="va-ref-item">
+                          <div className="va-ref-item-head">
+                            <strong>{item.label || item.parameter}</strong>
+                            <span className="ws-num">
+                              {valDisplay}
+                              {item.pricing_unit ? ` / ${item.pricing_unit}` : ""}
+                            </span>
+                          </div>
+                          <div className="va-ref-item-meta">
+                            {item.source_date ? (
+                              <span>Ngày nguồn: {item.source_date}</span>
+                            ) : (
+                              <span>Thiếu ngày nguồn</span>
+                            )}
+                            {vMeta && <StatusBadge tone={vMeta.tone}>{vMeta.label}</StatusBadge>}
+                            {href && (
+                              <a
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="wa-source-link"
+                              >
+                                <span>{href}</span>
+                                <ArrowSquareOut
+                                  size={13}
+                                  weight="regular"
+                                  aria-hidden="true"
+                                />
+                              </a>
+                            )}
+                          </div>
+                          {freshNote && item.freshness_status !== "fresh" && (
+                            <p className="va-param-note">{freshNote}</p>
+                          )}
+                          {item.limitations && item.limitations.length > 0 && (
+                            <p className="va-param-note">
+                              Giới hạn: {item.limitations.join("; ")}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {marketRef.rejected_items && marketRef.rejected_items.length > 0 && (
+                  <div className="va-sub-block">
+                    <strong>Mục không đưa vào tính toán do thiếu điều kiện nguồn hoặc sai phạm vi:</strong>
+                    <ul className="va-bullet-list va-compact-list">
+                      {marketRef.rejected_items.map((rej, idx) => (
+                        <li key={idx}>
+                          {rej.parameter || "Tham số"}: {rej.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {marketRef.missing && marketRef.missing.length > 0 && (
+                  <p className="va-param-note">
+                    <strong>Tham số chưa có nguồn phù hợp:</strong>{" "}
+                    {marketRef.missing.join(", ")}
+                  </p>
+                )}
+              </div>
+            </details>
+          )}
+
+          {/* Technical Diagnostics & Verification Details (kept strictly out of main prose) */}
+          {(diagnostics || marketRef?.verification_summary || experiment?.methodology_note) && (
+            <details className="va-disclosure">
+              <summary>Chi tiết kỹ thuật, kiểm chứng tìm kiếm &amp; phương pháp</summary>
+              <div className="va-disclosure-body">
+                {experiment?.methodology_note && (
+                  <p className="va-section-note">{experiment.methodology_note}</p>
+                )}
+                {marketRef && (
+                  <dl className="va-kv-list">
+                    <div className="va-kv-row">
+                      <dt>Chế độ tra cứu</dt>
+                      <dd>{marketRef.search_mode || marketRef.status}</dd>
+                    </div>
+                    {typeof marketRef.request_count === "number" && (
+                      <div className="va-kv-row">
+                        <dt>Số yêu cầu tra cứu lượt này</dt>
+                        <dd className="ws-num">{marketRef.request_count}</dd>
+                      </div>
+                    )}
+                    {marketRef.reused_from_snapshot && (
+                      <div className="va-kv-row">
+                        <dt>Tái sử dụng dữ liệu đã lưu phía máy chủ</dt>
+                        <dd>Có</dd>
+                      </div>
+                    )}
+                    {marketRef.verification_summary && (
+                      <>
+                        <div className="va-kv-row">
+                          <dt>Bằng chứng nhà cung cấp đã tìm kiếm</dt>
+                          <dd>
+                            {marketRef.verification_summary.provider_search_evidenced
+                              ? "Có metadata tìm kiếm"
+                              : "Không có metadata xác nhận"}
+                          </dd>
+                        </div>
+                        <div className="va-kv-row">
+                          <dt>Số nguồn đối khớp liên kết / đủ điều kiện tính</dt>
+                          <dd className="ws-num">
+                            {marketRef.verification_summary.corroborated_count} đối khớp ·{" "}
+                            {marketRef.verification_summary.calculation_eligible_count} đủ điều kiện
+                          </dd>
+                        </div>
+                      </>
+                    )}
+                  </dl>
+                )}
+                {diagnostics?.timings_ms && (
+                  <dl className="va-kv-list">
+                    {diagnostics.request_id && (
+                      <div className="va-kv-row">
+                        <dt>Mã yêu cầu</dt>
+                        <dd className="ws-num">{diagnostics.request_id}</dd>
+                      </div>
+                    )}
+                    {typeof diagnostics.timings_ms.total_ms === "number" && (
+                      <div className="va-kv-row">
+                        <dt>Tổng thời gian xử lý máy chủ</dt>
+                        <dd className="ws-num">
+                          {Math.round(diagnostics.timings_ms.total_ms)} ms
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
+              </div>
+            </details>
+          )}
+
           {inputSnapshot?.idea_text && (
             <details className="va-disclosure">
               <summary>Mô tả phương án đã nhập</summary>
@@ -1705,7 +3288,7 @@ export function VentureReportView({
                         </div>
                       )}
                       {counterpartyVer.summary && (
-                        <div className="va-kv-row">
+                        <div className="va-kv-row is-stacked">
                           <dt>Tóm tắt xác minh</dt>
                           <dd>{readableVentureText(counterpartyVer.summary)}</dd>
                         </div>

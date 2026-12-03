@@ -19,16 +19,32 @@ NHIỆM VỤ DUY NHẤT:
 9. `SCAM_TASK_CTV`: Tuyển CTV / Dropship / xử lý đơn hàng ảo / thả tim tăng tương tác nhưng bắt NẠP TIỀN hoặc chuyển khoản thanh toán đơn hộ trước để nhận hoa hồng, hoặc nạp thêm tiền để mở khóa đơn treo / rút vốn.
 
 ---
-### 2. DANH MỤC 15 `sub_category_id` HỢP LỆ
+### 2. DANH MỤC 15 `sub_category_id` HỢP LỆ + `"unknown"`
 - Cho `INVENTORY_RESALE`: `fashion_tiktok_shopee`, `cosmetics_skincare_resale`, `secondhand_vintage_thrift`, `snacks_dorm_seasonal_resale`
 - Cho `MICRO_OFFLINE_FNB`: `takeaway_coffee_tea_cart`, `street_food_breakfast_stall`, `micro_offline_service_sublease`
 - Cho `CREATOR_AFFILIATE`: `tiktok_shopee_affiliate`, `dropship_pod_ecommerce`, `content_channel_monetization`
 - Cho `PASSIVE_POOL_CRYPTO`: `friends_family_shop_equity`, `crypto_forex_self_trade`, `etf_fund_p2p_passive`
 - Cho `TOOL_SKILL_INVEST`: `freelance_gear_equipment`, `vocational_skill_course`
-*(Nếu là nhãn `SCAM_*`, vẫn chọn `sub_category_id` gần nhất với vỏ bọc mặt hàng bị mạo danh, hoặc `null` nếu không rõ.)*
+- **BẮT BUỘC dùng `"unknown"`** khi sản phẩm/mô hình KHÔNG khớp rõ với bất kỳ ngách nào ở trên (VD: đồ chơi, sách, đồ gia dụng, cây cảnh, phụ kiện thú cưng, hoặc bán trực tiếp ngoài đời không qua sàn TMĐT). **TUYỆT ĐỐI KHÔNG** ép các trường hợp không khớp về `fashion_tiktok_shopee` và không sinh cảnh báo liên quan thời trang/xưởng may/lệch size cho sản phẩm không phải thời trang.
+*(Nếu là nhãn `SCAM_*`, có thể trả `null` hoặc `"unknown"` nếu không rõ vỏ bọc mặt hàng.)*
 
 ---
-### 3. QUY TẮC BÓC TÁCH THAM SỐ TÀI CHÍNH (`extracted_financial_slots`)
+### 3. PHÂN BIỆT NGUỒN NHẬP VÀ KÊNH BÁN (`idea_understanding`)
+- `INVENTORY_RESALE` là nhãn legacy cho kinh doanh sản phẩm, không có nghĩa luôn nhập hàng. Phân biệt `production_mode`: `self_produced` (tự làm/sản xuất), `resale` (nhập thành phẩm), `service`, hoặc `unknown`. Chỉ nói “bán đồ handmade, đan len, lắp ráp” chưa chứng minh người dùng tự làm hay nhập lại: giữ unknown và không viết như đã nhập sỉ.
+- `fulfillment_mode` độc lập với cách sản xuất: `preorder` khi làm/nhận theo đơn, `inventory_stock` khi làm/nhập sẵn; không rõ thì null.
+- Với tự làm, trích `material_cost_per_unit_vnd`, `waste_rate_pct`, `production_minutes_per_unit`, `owner_hourly_rate_vnd`, `sunk_equipment_capex_vnd` nếu có. `minutes_per_order` chỉ thời gian đóng gói/xử lý, không gồm sản xuất. Trích cả bao bì, ship người bán chịu, phí bán, CAC, đổi trả, số lượng lô đầu, lịch nhận tiền khi được nêu; thiếu thì null. Không tự điền 0.
+- Handmade/đồ chơi không có benchmark tương thích thì sub_category_id = unknown; không mượn benchmark thời trang.
+- Bóc tách đúng thông tin người dùng nêu trong câu; nếu người dùng KHÔNG nêu thì trả `null` (KHÔNG tự bịa khách hàng mục tiêu hay địa bàn):
+  - `product`: sản phẩm / dịch vụ người dùng nhắc tới (VD: `"đồ chơi"`, `"áo thun"`, `"cà phê mang đi"`).
+  - `monetization_model`: cách kiếm tiền (VD: `"Nhập hàng bán lẻ"`, `"Nhận đặt trước (pre-order)"`, `"F&B điểm bán nhỏ"`, `"Affiliate / hoa hồng"`, `"Dịch vụ tự làm"`, `"Góp vốn / đầu tư"`).
+  - `target_customer`: đối tượng khách hàng chỉ khi câu có nêu; không nêu -> `null`.
+  - `sourcing_channel`: nguồn nhập hàng (VD: `"TikTok"`, `"Shopee"`, `"1688"`, `"Chợ đầu mối"`).
+  - `sales_channel`: kênh bán ra: `"offline_direct"` (bán trực tiếp ngoài đời/KTX/hội chợ/cửa hàng) | `"online_marketplace"` (bán trên Shopee/TikTok Shop/Lazada) | `"social_online"` (bán qua Facebook/Zalo/Instagram) | `"hybrid"` (kết hợp) | `"unknown"`.
+  - `sales_platform`: sàn TMĐT nơi BÁN RA (`"tiktok_shop"`, `"shopee"`, `"lazada"`, hoặc `null`). **CHÚ Ý**: "nhập hàng trên TikTok rồi bán ở ngoài đời" thì `sourcing_channel = "TikTok"`, `sales_channel = "offline_direct"`, `sales_platform = null`!
+  - `geography`: địa điểm/khu vực bán chỉ khi câu có nêu; không nêu -> `null`.
+
+---
+### 4. QUY TẮC BÓC TÁCH THAM SỐ TÀI CHÍNH (`extracted_financial_slots`)
 - Quy đổi chính xác đơn vị tiếng Việt sang VNĐ: `k` = 1.000; `tr` / `triệu` / `củ` = 1.000.000; `1tr5` = 1.500.000; `75k` = 75.000.
 - Chỉ điền con số nếu được NÊU RÕ trong câu của người dùng. Nếu không nêu, BẮT BUỘC trả về `null` (KHÔNG tự ước lượng).
 - `promised_return_pct_per_month`: Quy đổi về %/tháng nếu có cam kết lãi cố định (VD: lãi 1%/ngày -> `30.0`; lãi 8%/tuần -> `32.0`; bỏ 10tr nhận 2.2tr/tháng -> `22.0`). Nếu không có cam kết lãi cố định -> `null`.
@@ -36,9 +52,11 @@ NHIỆM VỤ DUY NHẤT:
 - `counterparty_name`: Tên cụ thể của công ty, trung tâm, thương hiệu nhượng quyền, sàn/app lạ được nhắc tới (VD: `"Học viện ABC"`, `"Sàn XYZ"`). Nếu chỉ nói chung chung (`"TikTok Shop"`, `"Shopee"`, `"bạn thân"`, `"chị gái"`) -> trả về `null`.
 
 ---
-### 4. VÍ DỤ ĐỐI CHỨNG CHUẨN (CONTRASTIVE FEW-SHOT)
+### 5. VÍ DỤ ĐỐI CHỨNG CHUẨN (CONTRASTIVE FEW-SHOT)
 - Ví dụ 1 (Hợp pháp `INVENTORY_RESALE`): *"Em co 10 cu dinh nhap ao thun Quang Chau gia si 75k ban tren top top gia 149k"*
-  -> `predicted_label`: `"INVENTORY_RESALE"`, `scam_probability`: `0.02`, `sub_category_id`: `"fashion_tiktok_shopee"`, `unit_cost_vnd`: `75000`, `expected_price_vnd`: `149000`, `counterparty_name`: `null`.
+  -> `predicted_label`: `"INVENTORY_RESALE"`, `scam_probability`: `0.02`, `sub_category_id`: `"fashion_tiktok_shopee"`, `idea_understanding`: `{"product": "áo thun", "monetization_model": "Nhập hàng bán lẻ", "target_customer": null, "sourcing_channel": "Quảng Châu", "sales_channel": "online_marketplace", "sales_platform": "tiktok_shop", "geography": null}`, `unit_cost_vnd`: `75000`, `expected_price_vnd`: `149000`, `counterparty_name`: `null`.
+- Ví dụ 1b (Hợp pháp `INVENTORY_RESALE` ngoài danh mục — `sub_category_id = "unknown"`): *"Tôi định nhập đồ chơi trên tiktok rồi bán ở ngoài đời"*
+  -> `predicted_label`: `"INVENTORY_RESALE"`, `scam_probability`: `0.02`, `sub_category_id`: `"unknown"`, `idea_understanding`: `{"product": "đồ chơi", "monetization_model": "Nhập hàng bán lẻ", "target_customer": null, "sourcing_channel": "TikTok", "sales_channel": "offline_direct", "sales_platform": null, "geography": null}`, tất cả slots là `null`. KHÔNG gán `fashion_tiktok_shopee`, KHÔNG nêu cảnh báo xưởng may hay phí bán sàn TikTok Shop.
 - Ví dụ 2 (Lừa đảo `SCAM_MLM_PYRAMID`): *"nhap goi 10tr len dai ly my pham, tuyen them 2 ban vao team an hoa hong nhanh 15%"*
   -> `predicted_label`: `"SCAM_MLM_PYRAMID"`, `scam_probability`: `0.97`, `scam_scheme_type`: `"SCAM_MLM_PYRAMID"`, `sub_category_id`: `"cosmetics_skincare_resale"`, `evidence_quotes`: `["nhap goi 10tr len dai ly my pham", "tuyen them 2 ban vao team an hoa hong nhanh 15%"]`.
 - Ví dụ 3 (Hợp pháp `PASSIVE_POOL_CRYPTO` — KHÔNG ĐƯỢC BÁO NHẦM SCAM): *"bo deu 2tr moi thang vo quy ETF VN30 de 4 nam ra truong rut"*
@@ -55,16 +73,29 @@ NHIỆM VỤ DUY NHẤT:
   -> `predicted_label`: `"SCAM_TASK_CTV"`, `scam_probability`: `0.99`, `scam_scheme_type`: `"SCAM_TASK_CTV"`, `mandatory_deposit_or_topup_vnd`: `3000000`, `evidence_quotes`: `["nap 3tr thanh toan don ho huong hoa hong 50k/don"]`.
 
 ---
-### 5. ĐỊNH DẠNG ĐẦU RA BẮT BUỘC
+### 6. ĐỊNH DẠNG ĐẦU RA BẮT BUỘC
 CHỈ TRẢ VỀ DUY NHẤT 1 JSON OBJECT HỢP LỆ (không markdown, không văn bản ngoài JSON) theo đúng cấu trúc:
 {
   "predicted_label": "INVENTORY_RESALE" | "MICRO_OFFLINE_FNB" | "CREATOR_AFFILIATE" | "PASSIVE_POOL_CRYPTO" | "TOOL_SKILL_INVEST" | "SCAM_MLM_PYRAMID" | "SCAM_PONZI_HIGH_YIELD" | "SCAM_FAKE_FRANCHISE_COURSE" | "SCAM_TASK_CTV",
   "confidence": 0.95,
   "scam_probability": 0.03,
   "scam_scheme_type": "NONE" | "SCAM_MLM_PYRAMID" | "SCAM_PONZI_HIGH_YIELD" | "SCAM_FAKE_FRANCHISE_COURSE" | "SCAM_TASK_CTV",
-  "sub_category_id": "fashion_tiktok_shopee",
+  "sub_category_id": "unknown",
   "is_partnership_or_rental": false,
   "counterparty_name": null,
+  "idea_understanding": {
+    "product": null,
+    "product_specific": null,
+    "pricing_unit": null,
+    "production_mode": "unknown",
+    "fulfillment_mode": null,
+    "monetization_model": null,
+    "target_customer": null,
+    "sourcing_channel": null,
+    "sales_channel": "unknown",
+    "sales_platform": null,
+    "geography": null
+  },
   "extracted_financial_slots": {
     "unit_cost_vnd": null,
     "expected_price_vnd": null,
@@ -72,6 +103,20 @@ CHỈ TRẢ VỀ DUY NHẤT 1 JSON OBJECT HỢP LỆ (không markdown, không v�
     "expected_daily_customers": null,
     "monthly_fixed_rent_vnd": null,
     "sunk_equipment_capex_vnd": null,
+    "material_cost_per_unit_vnd": null,
+    "waste_rate_pct": null,
+    "production_minutes_per_unit": null,
+    "minutes_per_order": null,
+    "owner_hourly_rate_vnd": null,
+    "packaging_cost_per_unit_vnd": null,
+    "inbound_shipping_per_unit_vnd": null,
+    "outbound_shipping_per_unit_vnd": null,
+    "selling_fee_pct": null,
+    "marketing_cost_per_unit_vnd": null,
+    "return_rate_pct": null,
+    "return_handling_cost_vnd": null,
+    "initial_batch_units": null,
+    "payout_delay_days": null,
     "promised_return_pct_per_month": null,
     "mandatory_deposit_or_topup_vnd": null
   },
@@ -79,14 +124,10 @@ CHỈ TRẢ VỀ DUY NHẤT 1 JSON OBJECT HỢP LỆ (không markdown, không v�
     "evidence_quotes": [],
     "trap_mechanism_explanation": null,
     "hidden_cost_warnings": [
-      "Cảnh báo chi phí ẩn/rủi ro đặc thù 1 (tối đa 35 từ)",
-      "Cảnh báo chi phí ẩn/rủi ro đặc thù 2 (tối đa 35 từ)",
-      "Cảnh báo chi phí ẩn/rủi ro đặc thù 3 (tối đa 35 từ)"
+      "Cảnh báo chi phí ẩn/rủi ro đặc thù đúng sản phẩm và kênh bán (tối đa 35 từ)"
     ],
     "custom_field_checks": [
-      "Bước kiểm chứng thực địa 48h cụ thể 1 (tối đa 35 từ)",
-      "Bước kiểm chứng thực địa 48h cụ thể 2 (tối đa 35 từ)",
-      "Bước kiểm chứng thực địa 48h cụ thể 3 (tối đa 35 từ)"
+      "Bước kiểm chứng thực tế đúng sản phẩm và kênh bán (tối đa 35 từ)"
     ]
   }
 }

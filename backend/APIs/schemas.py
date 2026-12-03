@@ -250,6 +250,37 @@ class VentureUserOverridesSchema(BaseModel):
     promised_return_pct_per_month: FiniteNumber | None = Field(default=None, ge=0)
 
 
+class VentureClarificationAnswerSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    question_id: str | None = Field(default=None, max_length=120)
+    field_path: str = Field(min_length=1, max_length=120)
+    label: str | None = Field(default=None, max_length=200)
+    value: Any = None
+    is_unknown: bool = False
+
+
+class VentureAssumptionAdjustmentsSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    inbound_shipping_per_unit_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    packaging_cost_per_unit_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    selling_fee_pct: FiniteNumber | None = Field(default=None, ge=0, le=95)
+    marketing_cost_per_unit_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    return_rate_pct: FiniteNumber | None = Field(default=None, ge=0, le=95)
+    return_handling_cost_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    minutes_per_order: FiniteNumber | None = Field(default=None, ge=0, le=600)
+    payout_delay_days: FiniteNumber | None = Field(default=None, ge=0, le=180)
+    initial_batch_units: FiniteNumber | None = Field(default=None, ge=0)
+    deposit_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    max_acceptable_test_loss_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    material_cost_per_unit_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    waste_rate_pct: FiniteNumber | None = Field(default=None, ge=0, lt=100)
+    production_minutes_per_unit: FiniteNumber | None = Field(default=None, ge=0, le=10080)
+    owner_hourly_rate_vnd: FiniteNumber | None = Field(default=None, ge=0)
+    outbound_shipping_per_unit_vnd: FiniteNumber | None = Field(default=None, ge=0)
+
+
 class VentureAnalyzeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
@@ -257,6 +288,9 @@ class VentureAnalyzeRequest(BaseModel):
     capital_vnd: FiniteNumber = Field(ge=0)
     weekly_hours: FiniteNumber = Field(default=15.0, ge=0, le=100)
     user_overrides: VentureUserOverridesSchema | None = None
+    assumption_adjustments: VentureAssumptionAdjustmentsSchema | None = None
+    clarification_answers: list[VentureClarificationAnswerSchema] | None = None
+    previous_market_search_snapshot: dict[str, Any] | None = None
     personal_cashflow: PersonalCashflowSchema | None = None
     use_saved_cashflow: bool = True
     include_web_signals: bool = True
@@ -269,6 +303,7 @@ class VentureAnalyzeRequest(BaseModel):
     conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
     conversation_title: str | None = Field(default=None, max_length=200)
     parent_analysis_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    client_request_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
 
     @field_validator("idea_text")
     @classmethod

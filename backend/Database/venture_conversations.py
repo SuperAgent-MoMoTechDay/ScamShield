@@ -18,6 +18,7 @@ _VERDICT_LABELS = {
     "HIGH_RISK_AVOID": "Rủi ro cao — Nên tránh",
     "CAUTION_MICRO_TEST": "Thận trọng — Chỉ nên thử nhỏ",
     "VIABLE_WITH_GUARDRAILS": "Khả thi có điều kiện kiểm soát",
+    "INSUFFICIENT_DATA": "Cần thêm dữ liệu đầu vào",
 }
 
 _CASHFLOW_SOURCES = {"request", "saved_profile", "none"}
@@ -156,9 +157,11 @@ class VentureConversations:
     @staticmethod
     def _normalize_report_for_storage(report: dict) -> dict:
         prepared = copy.deepcopy(report)
-        return {
+        raw_score = prepared.get("risk_score")
+        norm_score = int(raw_score) if isinstance(raw_score, (int, float)) and not isinstance(raw_score, bool) else None
+        normalized: dict[str, Any] = {
             "verdict": str(prepared.get("verdict") or "CAUTION_MICRO_TEST"),
-            "risk_score": int(prepared.get("risk_score") or 0),
+            "risk_score": norm_score,
             "ml_classification": prepared.get("ml_classification")
             if isinstance(prepared.get("ml_classification"), dict)
             else {},
@@ -186,6 +189,23 @@ class VentureConversations:
             if isinstance(prepared.get("ai_memo"), dict)
             else None,
         }
+        # Preserve all 7-step structured fields so reloading never loses questions, sources, or calculations
+        for extra_key in (
+            "schema_version",
+            "readiness_status",
+            "readiness_summary",
+            "idea_understanding",
+            "clarification",
+            "market_reference",
+            "economic_analysis",
+            "resource_fit",
+            "decision_summary",
+            "validation_experiment",
+            "diagnostics",
+        ):
+            if extra_key in prepared:
+                normalized[extra_key] = prepared[extra_key]
+        return normalized
 
     @staticmethod
     def build_conversation_title(
@@ -197,14 +217,21 @@ class VentureConversations:
             return " ".join(fallback_title.strip().split())[:200]
 
         cls = report.get("ml_classification") if isinstance(report.get("ml_classification"), dict) else {}
-        sub_label = str(cls.get("sub_category_label") or "").strip()
+        sub_id = str(cls.get("sub_category_id") or "").strip().lower()
+        sub_label = "" if sub_id == "unknown" else str(cls.get("sub_category_label") or "").strip()
         if not sub_label and report.get("verdict") == "SCAM_BLOCK":
             sub_label = str(cls.get("scam_scheme_label") or "").strip()
+
+        understanding = report.get("idea_understanding") if isinstance(report.get("idea_understanding"), dict) else {}
+        product_val = str((understanding.get("product") or {}).get("value") or "").strip() if isinstance(understanding.get("product"), dict) else ""
 
         compact_idea = " ".join((idea_text or "").strip().split())
         if sub_label and compact_idea:
             snippet = compact_idea[:48] + ("..." if len(compact_idea) > 48 else "")
             return f"{sub_label}: {snippet}"[:200]
+        if product_val and compact_idea:
+            snippet = compact_idea[:56] + ("..." if len(compact_idea) > 56 else "")
+            return f"{product_val.capitalize()}: {snippet}"[:200]
         if sub_label:
             return sub_label[:200]
         if compact_idea:
@@ -232,13 +259,15 @@ class VentureConversations:
     def build_analysis_summary(report: dict) -> str:
         verdict = str(report.get("verdict") or "CAUTION_MICRO_TEST")
         verdict_label = _VERDICT_LABELS.get(verdict, verdict)
-        score = report.get("risk_score", 0)
+        score = report.get("risk_score")
         rules_count = len(report.get("triggered_rules") or [])
         playbook = report.get("validation_playbook") if isinstance(report.get("validation_playbook"), dict) else {}
 
+        score_part = f" (điểm rủi ro {score}/100)" if isinstance(score, (int, float)) else ""
+
         if verdict == "SCAM_BLOCK":
             return (
-                f"Kết quả thẩm định: {verdict_label} (điểm rủi ro {score}/100) · "
+                f"Kết quả thẩm định: {verdict_label}{score_part} · "
                 f"{rules_count} cảnh báo · Ngân sách thử nghiệm bị khóa về 0 ₫."
             )
 
@@ -251,12 +280,19 @@ class VentureConversations:
         details: list[str] = [f"{rules_count} cảnh báo"]
         if isinstance(mc, dict) and mc.get("prob_loss_pct") is not None:
             details.append(f"xác suất lỗ {mc['prob_loss_pct']}%")
+        else:
+            cm = (
+                ((report.get("economic_analysis") or {}).get("unit_economics") or {}).get(
+                    "contribution_margin_per_unit_vnd"
+                )
+                if isinstance(report.get("economic_analysis"), dict)
+                else None
+            )
+            if cm is not None:
+                details.append(f"lãi đóng góp {_format_vnd(cm)}/đơn")
         if max_test is not None:
             details.append(f"ngân sách thử tối đa {_format_vnd(max_test)}")
-        return (
-            f"Kết quả thẩm định: {verdict_label} (điểm rủi ro {score}/100) · "
-            f"{' · '.join(details)}."
-        )
+        return f"Kết quả thẩm định: {verdict_label}{score_part} · {' · '.join(details)}."
 
     @staticmethod
     def build_memo_summary(memo: dict) -> str:
@@ -315,8 +351,13 @@ class VentureConversations:
         aid = self._document_id(analysis_id) if analysis_id else uuid4().hex
         parent_aid = self._document_id(parent_analysis_id) if parent_analysis_id else None
         req_id = request_id or uuid4().hex
-        user_msg_id = uuid4().hex
-        assistant_msg_id = uuid4().hex
+        if analysis_id and request_id:
+            import hashlib
+            user_msg_id = hashlib.sha256(f"{conv_id}:{aid}:user".encode("utf-8")).hexdigest()[:32]
+            assistant_msg_id = hashlib.sha256(f"{conv_id}:{aid}:assistant".encode("utf-8")).hexdigest()[:32]
+        else:
+            user_msg_id = uuid4().hex
+            assistant_msg_id = uuid4().hex
 
         resolved_cf_source = cashflow_source if cashflow_source in _CASHFLOW_SOURCES else "none"
         stored_cf = copy.deepcopy(cashflow_snapshot) if isinstance(cashflow_snapshot, dict) else None
@@ -376,7 +417,7 @@ class VentureConversations:
                 # An absent or other-user conversation must fail before writing children.
                 await self._iam_request(client, "GET", conv_url)
 
-            # 1. Write user text message
+            # 1. Write user text message (idempotent when retrying with same request/analysis ID)
             user_msg_fields = self._encode_fields({
                 "role": "user",
                 "type": "text",
@@ -387,13 +428,25 @@ class VentureConversations:
                 "status": "completed",
                 "created_at": user_ts,
             })
-            await self._iam_request(
-                client, "POST", f"{conv_url}/Messages",
-                params={"documentId": user_msg_id},
-                json={"fields": user_msg_fields},
-            )
+            try:
+                await self._iam_request(
+                    client, "POST", f"{conv_url}/Messages",
+                    params={"documentId": user_msg_id},
+                    json={"fields": user_msg_fields},
+                )
+            except FirebaseError as exc:
+                if str(exc).startswith("ALREADY_EXISTS"):
+                    return {
+                        "conversation_id": conv_id,
+                        "analysis_id": aid,
+                        "user_message_id": user_msg_id,
+                        "assistant_message_id": assistant_msg_id,
+                        "request_id": req_id,
+                        "deduplicated": True,
+                    }
+                raise
 
-            # 2. Write completed analysis document (before updating parent pointers)
+            # 2. Write completed analysis document (idempotent on retry with same analysis_id)
             analysis_fields = self._encode_fields({
                 "source_message_id": user_msg_id,
                 "request_id": req_id,
@@ -409,13 +462,25 @@ class VentureConversations:
                 "memo_status": "completed" if has_memo else "not_requested",
                 "memo_generated_at": completed_ts if has_memo else None,
                 "execution_meta": copy.deepcopy(execution_meta) if isinstance(execution_meta, dict) else {},
-                "schema_version": 1,
+                "schema_version": int(prepared_result.get("schema_version") or 1),
             })
-            await self._iam_request(
-                client, "POST", f"{conv_url}/Analyses",
-                params={"documentId": aid},
-                json={"fields": analysis_fields},
-            )
+            try:
+                await self._iam_request(
+                    client, "POST", f"{conv_url}/Analyses",
+                    params={"documentId": aid},
+                    json={"fields": analysis_fields},
+                )
+            except FirebaseError as exc:
+                if str(exc).startswith("ALREADY_EXISTS"):
+                    return {
+                        "conversation_id": conv_id,
+                        "analysis_id": aid,
+                        "user_message_id": user_msg_id,
+                        "assistant_message_id": assistant_msg_id,
+                        "request_id": req_id,
+                        "deduplicated": True,
+                    }
+                raise
 
             # 3. Write assistant analysis_result message referencing the analysis ID
             assistant_msg_fields = self._encode_fields({

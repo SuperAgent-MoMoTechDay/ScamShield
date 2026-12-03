@@ -11,6 +11,7 @@ and persist completed analyses/memos non-blockingly via Google IAM in Background
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -31,6 +32,7 @@ from fastapi import (
     Response,
     status,
 )
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from backend.Database import FirebaseError, UserAccount, VentureConversations
@@ -42,6 +44,7 @@ from backend.VentureAdvisor import (
     load_venture_benchmarks,
 )
 from backend.web_search import WebSearch
+from backend.VentureAdvisor.pipeline import VENTURE_REQUEST_TIMEOUT_S
 
 from .database_router import _firebase_http_exception, get_bearer_token, get_user_account
 from .schemas import VentureAnalyzeRequest, VentureMemoRequest
@@ -116,6 +119,7 @@ def _build_execution_meta(
     report: Dict[str, Any],
 ) -> Dict[str, Any]:
     benchmark_meta = load_venture_benchmarks().get("metadata") or {}
+    diag = report.get("diagnostics") if isinstance(report.get("diagnostics"), dict) else {}
     return {
         "n_simulations": int(payload.n_simulations),
         "seed_requested": payload.seed,
@@ -123,6 +127,10 @@ def _build_execution_meta(
         "intake_source": (report.get("ml_classification") or {}).get("intake_source"),
         "data_tier_used": (report.get("market_intelligence") or {}).get("data_tier_used"),
         "benchmark_version": benchmark_meta.get("version"),
+        "request_id": diag.get("request_id"),
+        "timings_ms": diag.get("timings_ms"),
+        "provider_calls": diag.get("provider_calls"),
+        "cache_hits": diag.get("cache_hits"),
     }
 
 
@@ -231,13 +239,25 @@ def _schedule_analysis_persistence(
         return
 
     target_conversation_id = conversation_id or uuid4().hex
-    analysis_id = uuid4().hex
-    request_id = uuid4().hex
+    if payload.client_request_id:
+        analysis_id = hashlib.sha256(
+            f"{target_conversation_id}:{payload.client_request_id}".encode("utf-8")
+        ).hexdigest()[:32]
+        request_id = payload.client_request_id
+    else:
+        analysis_id = uuid4().hex
+        request_id = uuid4().hex
     response.headers["X-Venture-Conversation-Id"] = target_conversation_id
     response.headers["X-Venture-Analysis-Id"] = analysis_id
 
     input_snapshot = payload.model_dump(
-        exclude={"conversation_id", "conversation_title", "parent_analysis_id"}
+        exclude={
+            "conversation_id",
+            "conversation_title",
+            "parent_analysis_id",
+            "previous_market_search_snapshot",
+            "client_request_id",
+        }
     )
     execution_meta = _build_execution_meta(payload, report)
 
@@ -324,7 +344,10 @@ def _venture_memo_cache_key(analysis: Dict[str, Any], reasoning_effort: Optional
     payload = {
         "verdict": analysis.get("verdict"),
         "risk_score": analysis.get("risk_score"),
+        "readiness_status": analysis.get("readiness_status"),
         "ml": analysis.get("ml_classification"),
+        "econ": (analysis.get("economic_analysis") or {}).get("unit_economics"),
+        "thresholds": (analysis.get("economic_analysis") or {}).get("thresholds"),
         "sim": (analysis.get("polymorphic_simulation") or {}).get("monte_carlo_summary"),
         "bp": (analysis.get("polymorphic_simulation") or {}).get("breaking_points"),
         "cf": analysis.get("cashflow_stress_test"),
@@ -421,8 +444,7 @@ async def get_venture_benchmarks() -> Dict[str, Any]:
     return list_all_benchmarks()
 
 
-@venture_router.post("/analyze")
-async def analyze_student_venture(
+async def _execute_venture_analysis(
     payload: VentureAnalyzeRequest,
     request: Request,
     response: Response,
@@ -436,18 +458,46 @@ async def analyze_student_venture(
     memo_factory: Callable[[Optional[str]], VentureDevilAdvocateMemoGenerator] = Depends(
         get_venture_memo_generator_factory
     ),
+    progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
     """Phân tích 5 Layer cho ý tưởng kinh doanh/đầu tư 'other' của sinh viên."""
     started_at = datetime.now(timezone.utc)
+    request_id = (payload.client_request_id or "").strip() or uuid4().hex[:16]
     resolved_accounts = _resolve_optional_accounts(request, accounts)
-    personal_cashflow, cashflow_source = await _resolve_personal_cashflow(
-        payload,
-        id_token=id_token,
-        accounts=resolved_accounts,
-    )
-    overrides = (
-        payload.user_overrides.model_dump(exclude_none=True)
-        if payload.user_overrides is not None
+
+    cf_holder: Dict[str, Any] = {"snapshot": None, "source": "none"}
+    inline_cashflow: Optional[Dict[str, Any]] = None
+    cf_resolver = None
+
+    if payload.personal_cashflow is not None:
+        inline_cashflow = payload.personal_cashflow.model_dump()
+        cf_holder["snapshot"] = inline_cashflow
+        cf_holder["source"] = "request"
+    elif payload.use_saved_cashflow and id_token and resolved_accounts is not None:
+        async def _load_saved_cashflow() -> Tuple[Optional[Dict[str, Any]], CashflowSource]:
+            snap, src = await _resolve_personal_cashflow(
+                payload,
+                id_token=id_token,
+                accounts=resolved_accounts,
+            )
+            cf_holder["snapshot"] = snap
+            cf_holder["source"] = src
+            return snap, src
+
+        cf_resolver = _load_saved_cashflow
+
+    overrides: Optional[Dict[str, Any]] = None
+    merged_ov: Dict[str, Any] = {}
+    if payload.user_overrides is not None:
+        merged_ov.update(payload.user_overrides.model_dump(exclude_none=True))
+    if payload.assumption_adjustments is not None:
+        merged_ov.update(payload.assumption_adjustments.model_dump(exclude_none=True))
+    if merged_ov:
+        overrides = merged_ov
+
+    clarification_answers = (
+        [ans.model_dump() for ans in payload.clarification_answers]
+        if payload.clarification_answers
         else None
     )
 
@@ -457,7 +507,12 @@ async def analyze_student_venture(
             capital_vnd=float(payload.capital_vnd),
             weekly_hours=float(payload.weekly_hours),
             user_overrides=overrides,
-            personal_cashflow=personal_cashflow,
+            clarification_answers=clarification_answers,
+            previous_market_search_snapshot=payload.previous_market_search_snapshot,
+            personal_cashflow=inline_cashflow,
+            cashflow_resolver=cf_resolver,
+            request_id=request_id,
+            progress_callback=progress_callback,
             include_web_signals=payload.include_web_signals,
             enable_market_web_search=payload.enable_market_web_search,
             include_ai_memo=payload.include_ai_memo,
@@ -471,7 +526,10 @@ async def analyze_student_venture(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from None
 
+    personal_cashflow = cf_holder["snapshot"]
+    cashflow_source: CashflowSource = cf_holder["source"]
     response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Venture-Request-Id"] = request_id
 
     # Schedule non-blocking Firebase persistence strictly AFTER the response is returned to the client.
     _schedule_analysis_persistence(
@@ -490,6 +548,90 @@ async def analyze_student_venture(
         started_at=started_at,
     )
     return result
+
+
+@venture_router.post("/analyze")
+async def analyze_student_venture(
+    payload: VentureAnalyzeRequest,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    id_token: str | None = Depends(get_optional_bearer_token),
+    accounts: UserAccount | None = Depends(get_optional_user_account),
+    web_search: WebSearch | None = Depends(get_optional_web_search),
+    intake_factory: Callable[[Optional[str]], VentureIntakeLLMClient] = Depends(
+        get_venture_intake_client_factory
+    ),
+    memo_factory: Callable[[Optional[str]], VentureDevilAdvocateMemoGenerator] = Depends(
+        get_venture_memo_generator_factory
+    ),
+) -> Any:
+    """One analysis, JSON by default or SSE when requested by the browser."""
+    request_id = payload.client_request_id or uuid4().hex[:16]
+    payload = payload.model_copy(update={"client_request_id": request_id})
+    queue: asyncio.Queue[Dict[str, Any]] = asyncio.Queue()
+    states: Dict[str, str] = {}
+
+    def on_progress(event: Dict[str, Any]) -> None:
+        states[event["step"]] = event["state"]
+        queue.put_nowait({"type": "progress", **event})
+
+    async def run() -> Dict[str, Any]:
+        return await asyncio.wait_for(
+            _execute_venture_analysis(
+                payload, request, response, background_tasks, id_token, accounts,
+                web_search, intake_factory, memo_factory,
+                progress_callback=on_progress if wants_stream else None,
+            ), timeout=VENTURE_REQUEST_TIMEOUT_S,
+        )
+
+    wants_stream = "text/event-stream" in request.headers.get("accept", "")
+    if not wants_stream:
+        try:
+            return await run()
+        except asyncio.TimeoutError:
+            raise HTTPException(status_code=504, detail="Đã hết ngân sách thời gian phân tích; vui lòng thử lại.") from None
+
+    async def produce() -> None:
+        try:
+            result = await run()
+            queue.put_nowait({
+                "type": "result", "request_id": request_id, "report": result,
+                "conversation_id": response.headers.get("X-Venture-Conversation-Id"),
+                "analysis_id": response.headers.get("X-Venture-Analysis-Id"),
+            })
+        except Exception as exc:
+            for step in ("intake", "research", "economics", "report"):
+                if states.get(step) == "running":
+                    on_progress({"request_id": request_id, "step": step, "state": "error"})
+                elif states.get(step, "pending") == "pending":
+                    on_progress({"request_id": request_id, "step": step, "state": "skipped"})
+            is_timeout = isinstance(exc, asyncio.TimeoutError)
+            logger.warning("Venture stream failed request_id=%s error_type=%s", request_id, type(exc).__name__)
+            queue.put_nowait({"type": "error", "request_id": request_id,
+                "status": 504 if is_timeout else getattr(exc, "status_code", 500),
+                "message": "Đã hết ngân sách thời gian phân tích; vui lòng thử lại." if is_timeout else "Không thể hoàn tất phân tích; dữ liệu trước đó vẫn được giữ.",
+            })
+
+    async def events():
+        task = asyncio.create_task(produce())
+        try:
+            while True:
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=10)
+                except asyncio.TimeoutError:
+                    yield ": keep-alive\n\n"
+                    continue
+                yield "data: " + json.dumps(event, ensure_ascii=False, allow_nan=False) + "\n\n"
+                if event["type"] in {"result", "error"}:
+                    break
+        finally:
+            if not task.done():
+                task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    return StreamingResponse(events(), media_type="text/event-stream", background=background_tasks,
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no", "X-Venture-Request-Id": request_id})
 
 
 @venture_router.post("/memo")
@@ -525,16 +667,26 @@ async def generate_venture_devil_advocate_memo(
             id_token=id_token,
             accounts=resolved_accounts,
         )
-        overrides = (
-            req.user_overrides.model_dump(exclude_none=True)
-            if req.user_overrides is not None
+        overrides_m: Optional[Dict[str, Any]] = None
+        merged_m: Dict[str, Any] = {}
+        if req.user_overrides is not None:
+            merged_m.update(req.user_overrides.model_dump(exclude_none=True))
+        if req.assumption_adjustments is not None:
+            merged_m.update(req.assumption_adjustments.model_dump(exclude_none=True))
+        if merged_m:
+            overrides_m = merged_m
+        clar_m = (
+            [ans.model_dump() for ans in req.clarification_answers]
+            if req.clarification_answers
             else None
         )
         analysis = await analyze_other_investment(
             idea_text=req.idea_text,
             capital_vnd=float(req.capital_vnd),
             weekly_hours=float(req.weekly_hours),
-            user_overrides=overrides,
+            user_overrides=overrides_m,
+            clarification_answers=clar_m,
+            previous_market_search_snapshot=req.previous_market_search_snapshot,
             personal_cashflow=fresh_cashflow,
             include_web_signals=req.include_web_signals,
             enable_market_web_search=req.enable_market_web_search,
@@ -546,6 +698,8 @@ async def generate_venture_devil_advocate_memo(
             web_search=web_search,
         )
 
+    memo_req_id = uuid4().hex[:16]
+    t_memo = time.perf_counter()
     cache_key = _venture_memo_cache_key(analysis, payload.reasoning_effort)
     cached = _get_cached_venture_memo(cache_key)
     if cached is not None:
@@ -556,8 +710,17 @@ async def generate_venture_devil_advocate_memo(
         memo = await generator.generate_memo(analysis)
         _set_cached_venture_memo(cache_key, memo)
         is_cached = False
+    memo_ms = round((time.perf_counter() - t_memo) * 1000.0, 2)
+    logger.info(
+        "VentureAdvisor memo complete request_id=%s cached=%s source=%s memo_ms=%.2f",
+        memo_req_id,
+        is_cached,
+        (memo or {}).get("memo_source"),
+        memo_ms,
+    )
 
     response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Venture-Request-Id"] = memo_req_id
 
     if id_token:
         history = _resolve_optional_history(request, resolved_accounts)

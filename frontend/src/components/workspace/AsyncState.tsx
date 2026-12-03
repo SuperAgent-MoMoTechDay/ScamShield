@@ -91,11 +91,21 @@ export interface WaitingStep {
   afterSeconds: number;
 }
 
+export interface ServerWaitingStep {
+  id: string;
+  label: string;
+  state: "pending" | "running" | "completed" | "skipped" | "error";
+  cache_hit?: boolean;
+}
+
 interface WorkspaceWaitingPanelProps {
   open?: boolean;
   title: string;
   description?: string;
   steps?: WaitingStep[];
+  /** Truthful mode: shows live spinner + elapsed time without advancing fake timed steps. */
+  honestMode?: boolean;
+  serverSteps?: ServerWaitingStep[];
   onStopWaiting?: () => void;
 }
 
@@ -125,6 +135,8 @@ export function WorkspaceWaitingPanel({
   title,
   description,
   steps,
+  honestMode = false,
+  serverSteps,
   onStopWaiting,
 }: WorkspaceWaitingPanelProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -141,8 +153,11 @@ export function WorkspaceWaitingPanel({
     return () => window.clearInterval(interval);
   }, [open]);
 
+  const liveProgress = Boolean(serverSteps?.length);
   const effectiveSteps =
-    steps && steps.length > 0
+    liveProgress
+      ? serverSteps!.map(step => ({...step, speech: step.label, afterSeconds: 0}))
+      : steps && steps.length > 0
       ? steps
       : description
         ? [
@@ -157,9 +172,13 @@ export function WorkspaceWaitingPanel({
 
   let activeStepIndex = 0;
   for (let i = 0; i < effectiveSteps.length; i += 1) {
-    if (elapsedSeconds >= effectiveSteps[i].afterSeconds) {
+    if (!liveProgress && elapsedSeconds >= effectiveSteps[i].afterSeconds) {
       activeStepIndex = i;
     }
+  }
+  if (liveProgress) {
+    const running = serverSteps!.findIndex(step => step.state === "running");
+    activeStepIndex = running >= 0 ? running : Math.max(0, serverSteps!.findIndex(step => step.state === "pending"));
   }
   const activeStep = effectiveSteps[activeStepIndex] ?? effectiveSteps[0];
 
@@ -178,8 +197,13 @@ export function WorkspaceWaitingPanel({
           {title}
         </h2>
         <span className="ws-waiting-elapsed ws-num">
-          Bước {activeStepIndex + 1} / {effectiveSteps.length}
-          {elapsedSeconds > 0 ? ` · ${elapsedSeconds}s` : ""}
+          {honestMode || liveProgress
+            ? elapsedSeconds > 0
+              ? `Đã chờ ${elapsedSeconds}s`
+              : "Đang gửi yêu cầu..."
+            : `Bước ${activeStepIndex + 1} / ${effectiveSteps.length}${
+                elapsedSeconds > 0 ? ` · ${elapsedSeconds}s` : ""
+              }`}
         </span>
       </div>
 
@@ -198,37 +222,47 @@ export function WorkspaceWaitingPanel({
             <span className="ws-mascot-dot" aria-hidden="true" />
             <span>ScamShield</span>
           </span>
-          <p key={activeStep.id} className="ws-mascot-speech">
-            {activeStep.speech}
+          <p key={honestMode ? "honest-status" : activeStep.id} className="ws-mascot-speech">
+            {liveProgress ? activeStep.label : honestMode
+              ? description ||
+                "Đang gửi mô tả tới máy chủ để kiểm tra rủi ro và chuẩn bị phản hồi phù hợp..."
+              : activeStep.speech}
           </p>
         </div>
       </div>
 
-      {/* Step-by-Step Progress List */}
-      <ol className="ws-waiting-steps" aria-label="Các bước xử lý">
-        {effectiveSteps.map((step, idx) => {
-          const state =
-            idx < activeStepIndex
-              ? "done"
-              : idx === activeStepIndex
-                ? "active"
-                : "pending";
-          return (
-            <li key={step.id} className={`ws-waiting-step is-${state}`}>
-              <span className="ws-waiting-step-icon" aria-hidden="true">
-                {state === "done" ? (
-                  <CheckCircle size={17} weight="fill" />
-                ) : state === "active" ? (
-                  <span className="ws-spinner ws-spinner-sm" />
-                ) : (
-                  <span className="ws-waiting-step-num">{idx + 1}</span>
-                )}
-              </span>
-              <span className="ws-waiting-step-label">{step.label}</span>
-            </li>
-          );
-        })}
-      </ol>
+      {/* Step-by-Step Progress List (hidden in honestMode when server does not stream step progress) */}
+      {(liveProgress || !honestMode) && (
+        <ol className="ws-waiting-steps" aria-label="Các bước xử lý">
+          {effectiveSteps.map((step, idx) => {
+            const liveState = serverSteps?.[idx]?.state;
+            const state = liveProgress
+              ? liveState === "completed" ? "done" : liveState === "running" ? "active" : liveState
+              : idx < activeStepIndex
+                ? "done"
+                : idx === activeStepIndex
+                  ? "active"
+                  : "pending";
+            return (
+              <li key={step.id} className={`ws-waiting-step is-${state}`} data-state={liveState}>
+                <span className="ws-waiting-step-icon" aria-hidden="true">
+                  {state === "done" ? (
+                    <CheckCircle size={17} weight="fill" />
+                  ) : state === "active" ? (
+                    <span className="ws-spinner ws-spinner-sm" />
+                  ) : (
+                    <span className="ws-waiting-step-num">{idx + 1}</span>
+                  )}
+                </span>
+                <span className="ws-waiting-step-label">
+                  {step.label}{serverSteps?.[idx]?.cache_hit ? " · dùng cache còn hạn" : ""}
+                  {liveState === "skipped" ? " · bỏ qua" : liveState === "error" ? " · lỗi, dùng phần dữ liệu còn lại" : ""}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
       <div className="ws-waiting-bar-track" aria-hidden="true">
         <div className="ws-waiting-bar-indeterminate" />
@@ -236,8 +270,11 @@ export function WorkspaceWaitingPanel({
 
       <div className="ws-waiting-dialog-foot">
         <p className="ws-waiting-note">
-          Các bước hiển thị theo trình tự xử lý của máy chủ. Dừng chờ chỉ ngừng
-          theo dõi phản hồi trên trình duyệt.
+          {liveProgress
+            ? "Tiến độ do máy chủ gửi. Dừng chờ ngắt nhận phản hồi trên trình duyệt; tác vụ phía máy chủ có thể vẫn tiếp tục."
+            : honestMode
+            ? "Đang chờ phản hồi thực tế từ máy chủ (không tự đánh dấu hoàn tất theo đồng hồ). Bạn có thể dừng chờ bất cứ lúc nào."
+            : "Các bước hiển thị theo trình tự xử lý của máy chủ. Dừng chờ chỉ ngừng theo dõi phản hồi trên trình duyệt."}
         </p>
 
         {onStopWaiting && (

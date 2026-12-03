@@ -829,7 +829,7 @@
 .workspace-theme .va-page :is(.ws-field-hint, .ws-section-sub) { font-size: 14px; line-height: 1.65; }
 .workspace-theme .va-page :is(.ws-label, .wa-option-copy strong) { font-size: 14px; line-height: 1.5; }
 .workspace-theme .va-page .wa-form-footer { flex-wrap: wrap; gap: 16px; padding-block: 20px; }
-.workspace-theme .va-page :is(h2, h3) { scroll-margin-top: 112px; }
+.workspace-theme .va-page :is(h2, h3, [id^="va-"]) { scroll-margin-top: calc(var(--ws-topbar-h, 56px) + 64px); }
 .workspace-theme .va-page :is(button, a, input, textarea, select, summary):focus-visible { outline: 2px solid var(--ws-accent); outline-offset: 2px; }
 @media (max-width: 800px) {
   .workspace-theme .va-page .wa-venture-grid,
@@ -2375,7 +2375,7 @@
   color: var(--ws-muted);
 }
 
-/* Responsive Key/Value Lists (Zero horizontal scroll on any screen) */
+/* Responsive Key/Value Lists (Short metrics & bounded columns — never collapses dt to 0px) */
 .workspace-theme .va-kv-list {
   margin: 0;
   border-top: 1px solid var(--ws-line);
@@ -2383,11 +2383,23 @@
 
 .workspace-theme .va-kv-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   align-items: baseline;
-  gap: 4px 24px;
+  gap: 6px 24px;
   padding: 12px 0;
   border-bottom: 1px solid var(--ws-line);
+}
+
+.workspace-theme .va-kv-row.is-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.workspace-theme .va-kv-row.is-stacked dd {
+  justify-self: start;
+  text-align: left;
+  font-weight: 400;
+  color: var(--ws-ink-secondary);
 }
 
 .workspace-theme .va-kv-row dt {
@@ -2398,6 +2410,7 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .workspace-theme .va-kv-row dd {
@@ -2406,9 +2419,16 @@
   line-height: 1.5;
   font-weight: 600;
   color: var(--ws-ink);
+  justify-self: end;
   text-align: right;
+  min-width: 0;
+  max-width: 100%;
   white-space: normal;
   overflow-wrap: break-word;
+}
+
+.workspace-theme .va-kv-row dd.ws-num {
+  white-space: normal;
 }
 
 .workspace-theme .va-kv-row dd.is-danger {
@@ -2919,6 +2939,7 @@
   }
 
   .workspace-theme .va-kv-row dd {
+    justify-self: start;
     text-align: left;
   }
 
@@ -3010,5 +3031,522 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+
+/* ==========================================================================
+   7-Step Narrative Answers, Inline Clarification, Exploratory Offers & Sources
+   ========================================================================== */
+
+.workspace-theme .va-page .ws-badge {
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.va-report.is-updating {
+  opacity: 0.78;
+  transition: opacity var(--ws-dur-fast) var(--ws-ease);
+}
+
+/* Dedicated narrative Q&A layout (question on top, left-aligned prose/list below) */
+.workspace-theme .va-narrative-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-top: 1px solid var(--ws-line);
+}
+
+.workspace-theme .va-narrative-item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ws-line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.workspace-theme .va-narrative-item dt {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 700;
+  color: var(--ws-ink);
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.workspace-theme .va-narrative-item dd {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  font-weight: 400;
+  color: var(--ws-ink-secondary);
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.workspace-theme .va-narrative-item dd strong {
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.workspace-theme .va-decision-answers {
+  margin-top: 4px;
+}
+
+.workspace-theme .va-compact-list {
+  margin: 0;
+  padding-left: 20px;
+  gap: 5px;
+  font-size: 14.5px;
+  max-width: none;
+}
+
+/* Compact progression & missing-data summary blocks */
+.workspace-theme .va-progress-facts {
+  padding: 14px 16px;
+  border: 1px solid var(--ws-line);
+  border-radius: 6px;
+  background-color: var(--ws-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.workspace-theme .va-facts-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14.5px;
+  color: var(--ws-ink-secondary);
+}
+
+.workspace-theme .va-facts-block strong {
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+
+.workspace-theme .va-progress-decision {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--ws-ink-secondary);
+}
+
+.workspace-theme .va-progress-decision strong {
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+
+.workspace-theme .va-missing-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--ws-line);
+  border-radius: 6px;
+  background-color: var(--ws-surface-subtle);
+}
+
+.workspace-theme .va-missing-summary-text {
+  margin: 0;
+  flex: 1 1 320px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ws-ink-secondary);
+}
+
+.workspace-theme .va-missing-summary-text strong {
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+
+/* Inline Clarification Section (elevated right after summary) */
+.workspace-theme .va-clarify-section {
+  background-color: var(--ws-surface-subtle);
+  border: 1px solid var(--ws-line-strong);
+  border-radius: 6px;
+  padding: clamp(16px, 2.2vw, 22px);
+  margin-top: 20px;
+}
+
+.workspace-theme .va-answered-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ws-line);
+}
+
+.workspace-theme .va-answered-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ws-ink-secondary);
+}
+
+.workspace-theme .va-answered-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.workspace-theme .va-answered-chip {
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-control);
+  background-color: var(--ws-surface);
+  color: var(--ws-ink);
+  overflow-wrap: break-word;
+}
+
+.workspace-theme .va-clarify-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.workspace-theme .va-clarify-card {
+  padding: 14px 16px;
+  border: 1px solid var(--ws-line);
+  border-radius: 6px;
+  background-color: var(--ws-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workspace-theme .va-clarify-label {
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.workspace-theme .va-clarify-impact {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ws-muted);
+}
+
+.workspace-theme .va-clarify-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.workspace-theme .va-clarify-input-row .ws-input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.workspace-theme .va-clarify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Exploratory Offer Comparison Cards */
+.workspace-theme .va-offers-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ws-line);
+}
+
+.workspace-theme .va-offers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.workspace-theme .va-offer-card {
+  padding: 14px;
+  border: 1px solid var(--ws-line);
+  border-radius: 6px;
+  background-color: var(--ws-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workspace-theme .va-offer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.workspace-theme .va-offer-head strong {
+  font-size: 14.5px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--ws-ink);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.workspace-theme .va-offer-type-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-control);
+  background-color: var(--ws-surface-subtle);
+  color: var(--ws-ink-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.workspace-theme .va-offer-price-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.workspace-theme .va-offer-price {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ws-ink);
+}
+
+.workspace-theme .va-offer-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ws-ink-secondary);
+}
+
+.workspace-theme .va-offer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12.5px;
+  color: var(--ws-muted);
+}
+
+.workspace-theme .va-offer-link {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.workspace-theme .va-experiment-box {
+  padding: 14px 16px;
+  border: 1px solid var(--ws-line);
+  border-radius: 6px;
+  background-color: var(--ws-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workspace-theme .va-experiment-metrics {
+  font-size: 14px;
+}
+
+.workspace-theme .va-sub-block {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ws-line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.workspace-theme .va-scenario-mini-dl {
+  margin: 10px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.workspace-theme .va-scenario-mini-dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.workspace-theme .va-scenario-mini-dl dt {
+  color: var(--ws-muted);
+}
+
+.workspace-theme .va-scenario-mini-dl dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.workspace-theme .va-scenario-warn {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ws-danger);
+}
+
+.workspace-theme .va-calc-trace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.workspace-theme .va-calc-trace-item {
+  padding: 12px 14px;
+  border: 1px solid var(--ws-line);
+  border-radius: 6px;
+  background-color: var(--ws-surface-subtle);
+  min-width: 0;
+}
+
+.workspace-theme .va-calc-trace-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.workspace-theme .va-calc-formula {
+  margin: 4px 0 6px;
+  font-size: 13.5px;
+  color: var(--ws-ink-secondary);
+  overflow-wrap: break-word;
+}
+
+.workspace-theme .va-whatif-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.workspace-theme .va-whatif-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.workspace-theme .va-source-tag.is-unknown {
+  color: var(--ws-muted);
+}
+
+.workspace-theme .va-ref-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.workspace-theme .va-ref-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.workspace-theme .va-ref-item {
+  padding: 12px 14px;
+  border: 1px solid var(--ws-line);
+  border-radius: 6px;
+  background-color: var(--ws-surface-subtle);
+  min-width: 0;
+}
+
+.workspace-theme .va-ref-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.workspace-theme .va-ref-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--ws-muted);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.workspace-theme .va-ref-item-meta .wa-source-link {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 768px) {
+  .workspace-theme .va-whatif-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workspace-theme .va-clarify-section {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .workspace-theme .va-whatif-grid,
+  .workspace-theme .va-offers-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.workspace-theme .va-market-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.workspace-theme .va-market-options > *,
+.workspace-theme .va-cost-lines dt,
+.workspace-theme .va-cost-lines dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-theme .va-cost-lines .va-param-note {
+  display: block;
+  margin-top: 4px;
+}
+
+.workspace-theme .va-market-options .ws-btn {
+  margin-top: 12px;
+  min-height: 44px;
+  white-space: normal;
+}
+
+@media (max-width: 640px) {
+  .workspace-theme .va-market-options {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -17,6 +17,7 @@ import logging
 import math
 import os
 import re
+import time
 import unicodedata
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -33,8 +34,8 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 logger = logging.getLogger("backend.VentureAdvisor.llm_intake")
 
-DEFAULT_PRIMARY_TIMEOUT_S = 45.0
-DEFAULT_FALLBACK_TIMEOUT_S = 30.0
+DEFAULT_PRIMARY_TIMEOUT_S = 20.0
+DEFAULT_FALLBACK_TIMEOUT_S = 12.0
 DEFAULT_INTAKE_TEMPERATURE = 0.0
 DEFAULT_INTAKE_REASONING_EFFORT: Optional[str] = "low"
 
@@ -59,7 +60,7 @@ SCAM_LABELS: Tuple[str, ...] = (
 VALID_LABELS: Tuple[str, ...] = LEGIT_ARCHETYPES + SCAM_LABELS
 
 ARCHETYPE_LABELS_VI: Dict[str, str] = {
-    "INVENTORY_RESALE": "Bán lẻ có ôm hàng tồn kho (Sàn TMĐT / KTX)",
+    "INVENTORY_RESALE": "Kinh doanh sản phẩm (tự làm / bán lại / theo đơn)",
     "MICRO_OFFLINE_FNB": "Kinh doanh mặt bằng nhỏ / Xe F&B vỉa hè & cổng trường",
     "CREATOR_AFFILIATE": "Affiliate / Dropship / Xây kênh nội dung số",
     "PASSIVE_POOL_CRYPTO": "Góp vốn thụ động / Tích sản ETF / Crypto tự giao dịch",
@@ -123,6 +124,20 @@ FINANCIAL_SLOT_KEYS: Tuple[str, ...] = (
     "sunk_equipment_capex_vnd",
     "promised_return_pct_per_month",
     "mandatory_deposit_or_topup_vnd",
+    "material_cost_per_unit_vnd",
+    "waste_rate_pct",
+    "production_minutes_per_unit",
+    "minutes_per_order",
+    "owner_hourly_rate_vnd",
+    "packaging_cost_per_unit_vnd",
+    "inbound_shipping_per_unit_vnd",
+    "outbound_shipping_per_unit_vnd",
+    "selling_fee_pct",
+    "marketing_cost_per_unit_vnd",
+    "return_rate_pct",
+    "return_handling_cost_vnd",
+    "initial_batch_units",
+    "payout_delay_days",
 )
 
 _GENERIC_NON_COUNTERPARTIES = {
@@ -418,6 +433,9 @@ class VentureIntakeResult:
     custom_field_checks: List[str] = field(default_factory=list)
     guardrail_overrides: List[str] = field(default_factory=list)
     intake_source: str = "llm_primary_gpt"
+    idea_understanding: Dict[str, Any] = field(default_factory=dict)
+    intake_timings_ms: Dict[str, float] = field(default_factory=dict)
+    intake_provider_calls: int = 0
 
     def to_classification_dict(self, sub_category_label: Optional[str] = None) -> Dict[str, Any]:
         return {
@@ -544,33 +562,359 @@ def _clean_counterparty_name(value: Any) -> Optional[str]:
     return text
 
 
+_SUB_CATEGORY_KEYWORDS: Dict[str, Tuple[str, ...]] = {
+    "fashion_tiktok_shopee": (
+        "ao thun", "quan ao", "thoi trang", "vay dam", "ao khoac", "ao so mi",
+        "giay dep", "tui xach", "do lot", "local brand", "quan jean",
+    ),
+    "cosmetics_skincare_resale": (
+        "my pham", "son moi", "skincare", "sua rua mat", "kem chong nang", "nuoc hoa", "serum",
+    ),
+    "secondhand_vintage_thrift": (
+        "2hand", "secondhand", "do si", "hang thung", "vintage", "thrift",
+    ),
+    "snacks_dorm_seasonal_resale": (
+        "an vat", "hoa le", "hoa hong", "8/3", "20/10", "banh trang", "do kho", "gau bong",
+    ),
+    "takeaway_coffee_tea_cart": (
+        "ca phe", "cafe", "tra sua", "tra dao", "nuoc mia", "xe day", "mang di", "takeaway", "sua dau nanh", "rau cau",
+    ),
+    "street_food_breakfast_stall": (
+        "an sang", "banh mi", "xoi", "bun", "pho", "quan an", "com tam", "xien ban",
+    ),
+    "micro_offline_service_sublease": (
+        "photobooth", "thue phong", "cho thue lai", "sublease", "homestay", "tiem giat", "bida",
+    ),
+    "tiktok_shopee_affiliate": (
+        "affiliate", "gio hang", "review", "koc", "kol", "livestream",
+    ),
+    "dropship_pod_ecommerce": (
+        "dropship", "pod", "print on demand", "in ao",
+    ),
+    "content_channel_monetization": (
+        "youtube", "xay kenh", "fanpage", "tiktoker", "booking", "adsense", "content",
+    ),
+    "friends_family_shop_equity": (
+        "ban than", "chi gai", "anh trai", "gia dinh", "nguoi quen", "gop vao", "tiem cua", "quan cua", "shop cua",
+    ),
+    "crypto_forex_self_trade": (
+        "crypto", "coin", "bitcoin", "btc", "eth", "futures", "forex", "trade", "trading", "binance",
+    ),
+    "etf_fund_p2p_passive": (
+        "etf", "vn30", "chung chi quy", "quy mo", "tich san", "tiet kiem", "trai phieu",
+    ),
+    "freelance_gear_equipment": (
+        "may anh", "camera", "ky yeu", "laptop", "pc", "ban phim", "ipad", "thiet bi", "freelance", "quay dung",
+    ),
+    "vocational_skill_course": (
+        "khoa hoc", "hoc nghe", "ielts", "toeic", "chung chi", "ngoai ngu", "lap trinh", "design", "spa", "pha che",
+    ),
+}
+
+_FASHION_LEAK_TERMS = (
+    "xuong may",
+    "lech size",
+    "le size",
+    "thoi trang",
+    "quan ao",
+    "ao thun",
+    "fashion_tiktok_shopee",
+)
+
+_SALES_CHANNEL_LABELS_VI: Dict[str, str] = {
+    "offline_direct": "Bán trực tiếp ngoài đời",
+    "online_marketplace": "Bán trên sàn TMĐT",
+    "social_online": "Bán qua mạng xã hội / nhóm chat",
+    "hybrid": "Bán kết hợp (trực tiếp + online)",
+    "unknown": "Chưa xác định",
+}
+
+_MONETIZATION_LABELS_VI: Dict[str, str] = {
+    "retail_inventory": "Bán sản phẩm làm/nhập sẵn",
+    "retail_preorder": "Bán sản phẩm theo đơn đặt trước (pre-order)",
+    "retail_hybrid": "Bán lẻ kết hợp tồn kho và đặt trước",
+    "MICRO_OFFLINE_FNB": "Bán đồ ăn/đồ uống hoặc dịch vụ tại điểm bán nhỏ",
+    "CREATOR_AFFILIATE": "Tiếp thị liên kết / Hoa hồng nội dung",
+    "PASSIVE_POOL_CRYPTO": "Góp vốn / Đầu tư tài chính",
+    "TOOL_SKILL_INVEST": "Đầu tư thiết bị / Kỹ năng làm dịch vụ",
+    "unknown": "Chưa xác định",
+}
+
+
+def _keyword_matches_word_boundary(kw: str, ascii_text: str) -> bool:
+    return bool(re.search(rf"(?<!\w){re.escape(kw)}(?!\w)", ascii_text))
+
+
 def _infer_sub_category_from_text(ascii_text: str, archetype: str) -> str:
-    keyword_map: Dict[str, Tuple[str, ...]] = {
-        "fashion_tiktok_shopee": ("ao", "quan", "thoi trang", "vay", "giay", "dep", "tui xach", "phu kien", "do lot"),
-        "cosmetics_skincare_resale": ("my pham", "son", "skincare", "sua rua mat", "kem chong nang", "nuoc hoa", "serum"),
-        "secondhand_vintage_thrift": ("2hand", "secondhand", "do si", "hang thung", "vintage", "thrift"),
-        "snacks_dorm_seasonal_resale": ("an vat", "hoa", "8/3", "20/10", "ktx", "banh trang", "do kho", "gau bong"),
-        "takeaway_coffee_tea_cart": ("ca phe", "cafe", "tra sua", "tra dao", "nuoc mia", "xe day", "mang di", "takeaway", "sua dau nanh", "rau cau"),
-        "street_food_breakfast_stall": ("an sang", "banh mi", "xoi", "bun", "pho", "quan an", "com", "xien ban"),
-        "micro_offline_service_sublease": ("photobooth", "thue phong", "cho thue lai", "sublease", "homestay", "tiem giat", "bida", "net"),
-        "tiktok_shopee_affiliate": ("affiliate", "gio hang", "review", "koc", "kol", "livestream"),
-        "dropship_pod_ecommerce": ("dropship", "pod", "print on demand", "in ao"),
-        "content_channel_monetization": ("youtube", "xay kenh", "fanpage", "tiktoker", "booking", "adsense", "content"),
-        "friends_family_shop_equity": ("ban than", "chi gai", "anh trai", "gia dinh", "nguoi quen", "gop vao", "tiem cua", "quan cua", "shop cua"),
-        "crypto_forex_self_trade": ("crypto", "coin", "bitcoin", "btc", "eth", "futures", "forex", "trade", "trading", "binance"),
-        "etf_fund_p2p_passive": ("etf", "vn30", "chung chi quy", "quy mo", "tich san", "tiet kiem", "trai phieu"),
-        "freelance_gear_equipment": ("may anh", "camera", "ky yeu", "laptop", "pc", "ban phim", "ipad", "thiet bi", "freelance", "quay dung", "den ban"),
-        "vocational_skill_course": ("khoa hoc", "hoc nghe", "ielts", "toeic", "chung chi", "ngoai ngu", "lap trinh", "design", "spa", "pha che"),
-    }
+    """Infer sub_category_id from explicit keywords; returns 'unknown' when unmatched (never forces fashion)."""
     candidates = VALID_SUB_CATEGORIES_BY_ARCHETYPE.get(archetype, ())
-    best_sub = DEFAULT_SUB_CATEGORY_BY_ARCHETYPE.get(archetype, "fashion_tiktok_shopee")
+    best_sub = "unknown"
     best_hits = 0
     for sub in candidates:
-        hits = sum(1 for kw in keyword_map.get(sub, ()) if kw in ascii_text)
+        hits = sum(1 for kw in _SUB_CATEGORY_KEYWORDS.get(sub, ()) if _keyword_matches_word_boundary(kw, ascii_text))
         if hits > best_hits:
             best_hits = hits
             best_sub = sub
     return best_sub
+
+
+def _is_sub_category_compatible_with_understanding(
+    sub_category_id: str,
+    ascii_text: str,
+    understanding: Dict[str, Any],
+) -> bool:
+    """Verify an assigned sub_category_id actually matches the product and sales channel."""
+    if not sub_category_id or sub_category_id == "unknown":
+        return False
+    sales_ch = (understanding.get("sales_channel") or {}).get("value")
+    if sub_category_id == "fashion_tiktok_shopee":
+        has_fashion_kw = any(
+            _keyword_matches_word_boundary(kw, ascii_text)
+            for kw in _SUB_CATEGORY_KEYWORDS["fashion_tiktok_shopee"]
+        )
+        if not has_fashion_kw:
+            return False
+        if sales_ch == "offline_direct":
+            return False
+    return True
+
+
+def _tracked_entry(
+    value: Any,
+    status: str,
+    *,
+    evidence_quote: Optional[str] = None,
+    note: Optional[str] = None,
+) -> Dict[str, Any]:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return {
+            "value": None,
+            "status": "unknown",
+            "evidence_quote": None,
+            "note": note,
+        }
+    return {
+        "value": value,
+        "status": status,
+        "evidence_quote": evidence_quote,
+        "note": note,
+    }
+
+
+def _build_idea_understanding(
+    idea_text: str,
+    raw_llm_json: Dict[str, Any],
+    *,
+    archetype: Optional[str],
+    capital_vnd: float,
+    extracted_slots: Dict[str, Optional[float]],
+) -> Dict[str, Any]:
+    """Combine clause-aware v2 deterministic extraction with grounded LLM fields.
+
+    Strictly separates sourcing_channel from sales_channel and records provenance per field:
+    `user_stated`, `inferred`, or `unknown`.
+    """
+    from .v2.intake import _extract_deterministic_profile, _quote_in_text
+
+    det = _extract_deterministic_profile(idea_text, capital_vnd=capital_vnd)
+    raw_u = raw_llm_json.get("idea_understanding")
+    raw_u = raw_u if isinstance(raw_u, dict) else {}
+    ascii_text = strip_vn_accents(idea_text)
+
+    def _valid_llm_str(key: str) -> Optional[str]:
+        val = _clean_text(raw_u.get(key))
+        if not val or strip_vn_accents(val) in {"unknown", "chua ro", "chua biet", "khong ro", "n/a", "null"}:
+            return None
+        return val
+
+    # 1. Product
+    if det.product.category.value:
+        product_entry = _tracked_entry(
+            det.product.category.value,
+            det.product.category.status,
+            evidence_quote=det.product.category.evidence_quote,
+        )
+    else:
+        llm_prod = _valid_llm_str("product")
+        if llm_prod and _quote_in_text(llm_prod, idea_text):
+            product_entry = _tracked_entry(llm_prod, "user_stated", evidence_quote=llm_prod)
+        elif llm_prod:
+            product_entry = _tracked_entry(llm_prod, "inferred")
+        else:
+            product_entry = _tracked_entry(None, "unknown")
+
+    # 2. Sourcing channel (strictly separated from sales channel)
+    if det.sourcing.source_channel.value:
+        sourcing_entry = _tracked_entry(
+            det.sourcing.source_channel.value,
+            det.sourcing.source_channel.status,
+            evidence_quote=det.sourcing.source_channel.evidence_quote,
+        )
+    else:
+        llm_src = _valid_llm_str("sourcing_channel")
+        if llm_src and _quote_in_text(llm_src, idea_text):
+            sourcing_entry = _tracked_entry(llm_src, "user_stated", evidence_quote=llm_src)
+        else:
+            sourcing_entry = _tracked_entry(None, "unknown")
+
+    # 3. Sales channel & platform (NEVER polluted by sourcing channel!)
+    valid_sales_channels = {"offline_direct", "online_marketplace", "social_online", "hybrid"}
+    if det.sales_channel.primary_channel.value in valid_sales_channels:
+        sales_val = det.sales_channel.primary_channel.value
+        sales_entry = _tracked_entry(
+            sales_val,
+            det.sales_channel.primary_channel.status,
+            evidence_quote=det.sales_channel.primary_channel.evidence_quote,
+        )
+    else:
+        llm_sc = str(raw_u.get("sales_channel") or "").strip().lower()
+        if llm_sc in valid_sales_channels:
+            # Guard: do not classify as online_marketplace just because TikTok/Shopee was mentioned as sourcing
+            if llm_sc == "online_marketplace" and sourcing_entry["value"] is not None and not re.search(
+                r"\bban\b[^.,;\n]{0,25}\b(?:tiktok|shopee|lazada|san)\b", ascii_text
+            ):
+                sales_entry = _tracked_entry(None, "unknown")
+            else:
+                sales_entry = _tracked_entry(llm_sc, "inferred")
+        else:
+            sales_entry = _tracked_entry(None, "unknown")
+
+    if sales_entry["value"] == "offline_direct":
+        platform_entry = _tracked_entry(
+            None,
+            "unknown",
+            note="Bán trực tiếp ngoài đời — không áp phí bán trên sàn TMĐT.",
+        )
+    elif det.sales_channel.marketplace_platform.value:
+        platform_entry = _tracked_entry(
+            det.sales_channel.marketplace_platform.value,
+            det.sales_channel.marketplace_platform.status,
+            evidence_quote=det.sales_channel.marketplace_platform.evidence_quote,
+        )
+    else:
+        llm_plat = _valid_llm_str("sales_platform")
+        if llm_plat and sales_entry["value"] in {"online_marketplace", "hybrid"}:
+            platform_entry = _tracked_entry(llm_plat.lower().replace(" ", "_"), "inferred")
+        else:
+            platform_entry = _tracked_entry(None, "unknown")
+
+    # 4. Target customer (only when explicitly supported by text)
+    llm_cust = _valid_llm_str("target_customer")
+    if llm_cust and _quote_in_text(llm_cust, idea_text):
+        customer_entry = _tracked_entry(llm_cust, "user_stated", evidence_quote=llm_cust)
+    else:
+        customer_entry = _tracked_entry(None, "unknown")
+
+    # 5. Geography (only when explicitly supported by text)
+    llm_geo = _valid_llm_str("geography")
+    if llm_geo and _quote_in_text(llm_geo, idea_text):
+        geo_entry = _tracked_entry(llm_geo, "user_stated", evidence_quote=llm_geo)
+    else:
+        geo_entry = _tracked_entry(None, "unknown")
+
+    # Production and order fulfillment are separate: pre-orders can be handmade or resold.
+    handmade = bool(re.search(r"\b(?:handmade|dan len|moc len|thu cong|lap rap)\b", ascii_text))
+    makes = re.search(r"\b(?:tu (?:lam|dan|moc|san xuat|lap rap)|(?:toi|minh|em) (?:se |dinh )?(?:dan|moc|san xuat)|nguyen lieu|tu tay)\b", ascii_text)
+    resells = re.search(r"\b(?:nhap (?:hang|si|lai|thanh pham|do choi|ao thun|my pham)|mua (?:si|di ban lai))\b", ascii_text)
+    service = archetype == "TOOL_SKILL_INVEST"
+    mode = "self_produced" if makes and not resells else "resale" if resells and not makes else "service" if service else "affiliate" if archetype == "CREATOR_AFFILIATE" else "financial_investment" if archetype == "PASSIVE_POOL_CRYPTO" else "unknown"
+    mode_quote = (makes or resells).group(0) if (makes or resells) and mode != "unknown" else None
+    if handmade and product_entry["value"] is None:
+        product_entry = _tracked_entry("đồ handmade / đan len / lắp ráp", "inferred")
+    production_entry = _tracked_entry(mode if mode != "unknown" else None, "user_stated", evidence_quote=mode_quote)
+    if mode == "self_produced":
+        mon_entry = _tracked_entry("Tự sản xuất / handmade", "user_stated", evidence_quote=mode_quote)
+    elif mode == "unknown" and archetype == "INVENTORY_RESALE" and det.business_model_scope != "retail_preorder":
+        mon_entry = _tracked_entry(None, "unknown", note="Chưa rõ tự làm hay nhập thành phẩm; phân tích hai hướng có điều kiện.")
+    elif det.business_model_scope in {"retail_inventory", "retail_preorder", "retail_hybrid"}:
+        mon_code = det.business_model_scope
+        mon_label = _MONETIZATION_LABELS_VI[mon_code]
+        mon_status = "user_stated" if det.operations.fulfillment_mode.status == "user_stated" else "inferred"
+        mon_entry = _tracked_entry(
+            mon_label,
+            mon_status,
+            evidence_quote=det.operations.fulfillment_mode.evidence_quote,
+        )
+    elif archetype and archetype in _MONETIZATION_LABELS_VI:
+        mon_entry = _tracked_entry(_MONETIZATION_LABELS_VI[archetype], "inferred")
+    else:
+        llm_mon = _valid_llm_str("monetization_model")
+        mon_entry = _tracked_entry(llm_mon, "inferred") if llm_mon else _tracked_entry(None, "unknown")
+
+    # 7. Numbers extracted from text (merge deterministic v2 numbers if LLM missed any)
+    numbers_in_text: Dict[str, Dict[str, Any]] = {}
+    det_slot_map = {
+        "unit_cost_vnd": det.unit_economics.purchase_cost_per_unit_vnd,
+        "expected_price_vnd": det.unit_economics.selling_price_vnd,
+        "expected_monthly_units": det.demand_evidence.expected_monthly_units,
+        "monthly_fixed_rent_vnd": det.resources.monthly_fixed_cost_vnd,
+    }
+    for key, val in extracted_slots.items():
+        if val is not None:
+            det_f = det_slot_map.get(key)
+            numbers_in_text[key] = _tracked_entry(
+                val,
+                "user_stated",
+                evidence_quote=det_f.evidence_quote if det_f is not None else None,
+            )
+    for key, det_f in det_slot_map.items():
+        if key not in numbers_in_text and det_f.value is not None:
+            extracted_slots[key] = det_f.value
+            numbers_in_text[key] = _tracked_entry(
+                det_f.value,
+                "user_stated",
+                evidence_quote=det_f.evidence_quote,
+            )
+
+    return {
+        "product": product_entry,
+        "product_specific": _tracked_entry(_valid_llm_str("product_specific"), "inferred"),
+        "pricing_unit": _tracked_entry(_valid_llm_str("pricing_unit"), "inferred"),
+        "monetization_model": mon_entry,
+        "production_mode": production_entry,
+        "is_handmade": handmade,
+        "target_customer": customer_entry,
+        "sourcing_channel": sourcing_entry,
+        "sales_channel": sales_entry,
+        "sales_channel_label": _SALES_CHANNEL_LABELS_VI.get(
+            str(sales_entry["value"] or "unknown"),
+            "Chưa xác định",
+        ),
+        "sales_platform": platform_entry,
+        "geography": geo_entry,
+        "fulfillment_mode": _tracked_entry(
+            det.operations.fulfillment_mode.value,
+            det.operations.fulfillment_mode.status,
+            evidence_quote=det.operations.fulfillment_mode.evidence_quote,
+        ),
+        "numbers_in_text": numbers_in_text,
+    }
+
+
+def _filter_mismatched_industry_text(
+    items: List[str],
+    *,
+    ascii_text: str,
+    sub_category_id: Optional[str],
+    sales_channel: Optional[str],
+) -> List[str]:
+    """Remove wrong-industry fashion/marketplace warnings when product or sales channel does not match."""
+    is_fashion = sub_category_id == "fashion_tiktok_shopee" or any(
+        _keyword_matches_word_boundary(kw, ascii_text)
+        for kw in _SUB_CATEGORY_KEYWORDS["fashion_tiktok_shopee"]
+    )
+    is_offline_only = sales_channel == "offline_direct"
+    cleaned: List[str] = []
+    for item in items:
+        item_ascii = strip_vn_accents(item)
+        if not is_fashion and any(term in item_ascii for term in _FASHION_LEAK_TERMS):
+            continue
+        if is_offline_only and any(
+            term in item_ascii for term in ("phi san", "tiktok shop", "shopee", "affiliate", "freeship xtra")
+        ):
+            continue
+        cleaned.append(item)
+    return cleaned
 
 
 def validate_and_enforce_intake_guardrails(
@@ -606,6 +950,13 @@ def validate_and_enforce_intake_guardrails(
     slots: Dict[str, Optional[float]] = {
         key: _coerce_non_negative_float(raw_slots.get(key)) for key in FINANCIAL_SLOT_KEYS
     }
+    for key, value in _extract_slots_via_regex(ascii_text).items():
+        if slots.get(key) is None:
+            slots[key] = value
+    for key, limit in (("waste_rate_pct", 100), ("selling_fee_pct", 95), ("return_rate_pct", 95)):
+        value = slots.get(key)
+        if value is not None and (value >= 100 or value > limit):
+            slots[key] = None
 
     # Supplement yield detection from text if LLM missed it
     regex_yield_pct, regex_yield_quote = _detect_promised_monthly_yield_pct(ascii_text)
@@ -739,20 +1090,55 @@ def validate_and_enforce_intake_guardrails(
         archetype: Optional[str] = None
         archetype_label: Optional[str] = None
         sub_category_id = None
+        idea_understanding = _build_idea_understanding(
+            idea_text,
+            raw_llm_json,
+            archetype=None,
+            capital_vnd=capital_vnd,
+            extracted_slots=slots,
+        )
         if not trap_explanation:
             trap_explanation = SCAM_SCHEME_LABELS_VI.get(scam_scheme_type)
     else:
         scam_scheme_type = "NONE"
         archetype = predicted_label
         archetype_label = ARCHETYPE_LABELS_VI[archetype]
+        idea_understanding = _build_idea_understanding(
+            idea_text,
+            raw_llm_json,
+            archetype=archetype,
+            capital_vnd=capital_vnd,
+            extracted_slots=slots,
+        )
         raw_sub = raw_sub_override or raw_llm_json.get("sub_category_id")
-        if (
+        if isinstance(raw_sub, str) and raw_sub.strip().lower() == "unknown":
+            sub_category_id = "unknown"
+        elif (
             isinstance(raw_sub, str)
             and raw_sub in VALID_SUB_CATEGORIES_BY_ARCHETYPE.get(archetype, ())
+            and _is_sub_category_compatible_with_understanding(raw_sub, ascii_text, idea_understanding)
         ):
             sub_category_id = raw_sub
         else:
-            sub_category_id = _infer_sub_category_from_text(ascii_text, archetype)
+            inferred_sub = _infer_sub_category_from_text(ascii_text, archetype)
+            if _is_sub_category_compatible_with_understanding(inferred_sub, ascii_text, idea_understanding):
+                sub_category_id = inferred_sub
+            else:
+                sub_category_id = "unknown"
+
+        sales_ch = (idea_understanding.get("sales_channel") or {}).get("value")
+        hidden_cost_warnings = _filter_mismatched_industry_text(
+            hidden_cost_warnings,
+            ascii_text=ascii_text,
+            sub_category_id=sub_category_id,
+            sales_channel=sales_ch,
+        )
+        custom_field_checks = _filter_mismatched_industry_text(
+            custom_field_checks,
+            ascii_text=ascii_text,
+            sub_category_id=sub_category_id,
+            sales_channel=sales_ch,
+        )
 
     return VentureIntakeResult(
         predicted_label=predicted_label,
@@ -773,7 +1159,189 @@ def validate_and_enforce_intake_guardrails(
         custom_field_checks=custom_field_checks,
         guardrail_overrides=guardrail_overrides,
         intake_source=intake_source,
+        idea_understanding=idea_understanding,
     )
+
+
+def rescreen_intake_with_updates(
+    intake: VentureIntakeResult,
+    *,
+    clarification_answers: Optional[List[Dict[str, Any]]] = None,
+    user_overrides: Optional[Dict[str, Any]] = None,
+) -> VentureIntakeResult:
+    """Re-run deterministic Python scam guardrails when follow-up answers or overrides arrive.
+
+    Ensures reusing a cached intake result can NEVER bypass anti-scam rules if the user
+    supplies risky new text (e.g. MLM recruitment, task top-up, guaranteed high yield).
+    """
+    extra_fragments: List[str] = []
+    for ans in clarification_answers or []:
+        if not isinstance(ans, dict) or ans.get("is_unknown"):
+            continue
+        val = ans.get("value")
+        if isinstance(val, str) and val.strip():
+            extra_fragments.append(val.strip())
+
+    promised_override = None
+    if isinstance(user_overrides, dict):
+        promised_override = _coerce_non_negative_float(
+            user_overrides.get("promised_return_pct_per_month")
+        )
+
+    if not extra_fragments and promised_override is None:
+        return intake
+
+    combined_ascii = strip_vn_accents(" ".join(extra_fragments))
+    new_overrides = list(intake.guardrail_overrides)
+    new_quotes = list(intake.evidence_quotes)
+    predicted_label = intake.predicted_label
+    scam_scheme_type = intake.scam_scheme_type
+    scam_probability = intake.scam_probability
+    trap_explanation = intake.trap_mechanism_explanation
+    is_scam_blocked = intake.is_scam_blocked
+    is_partnership = intake.is_partnership_or_rental
+
+    if combined_ascii and _PARTNERSHIP_RENTAL_RE.search(combined_ascii):
+        is_partnership = True
+
+    task_match = _match_first_pattern(_TASK_SCAM_PATTERNS, combined_ascii) if combined_ascii else None
+    fake_fc_match = _match_first_pattern(_FAKE_FRANCHISE_COURSE_PATTERNS, combined_ascii) if combined_ascii else None
+    mlm_match = _match_first_pattern(_MLM_SCAM_PATTERNS, combined_ascii) if combined_ascii else None
+    ponzi_match = _match_first_pattern(_PONZI_GUARANTEE_PATTERNS, combined_ascii) if combined_ascii else None
+    regex_yield_pct, regex_yield_quote = (
+        _detect_promised_monthly_yield_pct(combined_ascii) if combined_ascii else (None, None)
+    )
+    eff_yield = promised_override if promised_override is not None else regex_yield_pct
+
+    if task_match:
+        q, reason = task_match
+        predicted_label = "SCAM_TASK_CTV"
+        scam_scheme_type = "SCAM_TASK_CTV"
+        scam_probability = max(scam_probability, 0.97)
+        is_scam_blocked = True
+        if "HARD_RULE_TASK_TOPUP_INVARIANT" not in new_overrides:
+            new_overrides.append("HARD_RULE_TASK_TOPUP_INVARIANT")
+        if q and q not in new_quotes:
+            new_quotes.append(q)
+        trap_explanation = trap_explanation or f"{reason}."
+    elif fake_fc_match:
+        q, reason = fake_fc_match
+        predicted_label = "SCAM_FAKE_FRANCHISE_COURSE"
+        scam_scheme_type = "SCAM_FAKE_FRANCHISE_COURSE"
+        scam_probability = max(scam_probability, 0.95)
+        is_scam_blocked = True
+        if "HARD_RULE_FAKE_FRANCHISE_COURSE_INVARIANT" not in new_overrides:
+            new_overrides.append("HARD_RULE_FAKE_FRANCHISE_COURSE_INVARIANT")
+        if q and q not in new_quotes:
+            new_quotes.append(q)
+        trap_explanation = trap_explanation or f"{reason}."
+    elif mlm_match:
+        q, reason = mlm_match
+        predicted_label = "SCAM_MLM_PYRAMID"
+        scam_scheme_type = "SCAM_MLM_PYRAMID"
+        scam_probability = max(scam_probability, 0.95)
+        is_scam_blocked = True
+        if "HARD_RULE_MLM_PYRAMID_INVARIANT" not in new_overrides:
+            new_overrides.append("HARD_RULE_MLM_PYRAMID_INVARIANT")
+        if q and q not in new_quotes:
+            new_quotes.append(q)
+        trap_explanation = trap_explanation or f"{reason}."
+    elif (eff_yield is not None and eff_yield >= 15.0) or ponzi_match is not None:
+        predicted_label = "SCAM_PONZI_HIGH_YIELD"
+        scam_scheme_type = "SCAM_PONZI_HIGH_YIELD"
+        scam_probability = max(scam_probability, 0.96)
+        is_scam_blocked = True
+        if "HARD_RULE_HIGH_YIELD_PONZI_INVARIANT" not in new_overrides:
+            new_overrides.append("HARD_RULE_HIGH_YIELD_PONZI_INVARIANT")
+        if regex_yield_quote and regex_yield_quote not in new_quotes:
+            new_quotes.append(regex_yield_quote)
+        if ponzi_match and ponzi_match[0] not in new_quotes:
+            new_quotes.append(ponzi_match[0])
+        trap_explanation = trap_explanation or (
+            "Cam kết lợi nhuận cố định bất thường hoặc bảo toàn vốn là dấu hiệu điển hình của bẫy tài chính Ponzi."
+        )
+
+    if not is_scam_blocked and is_partnership == intake.is_partnership_or_rental:
+        return intake
+
+    return VentureIntakeResult(
+        predicted_label=predicted_label,
+        archetype=None if is_scam_blocked else intake.archetype,
+        archetype_label=None if is_scam_blocked else intake.archetype_label,
+        confidence=max(intake.confidence, 0.94) if is_scam_blocked else intake.confidence,
+        scam_probability=scam_probability,
+        scam_scheme_type=scam_scheme_type,
+        is_scam_blocked=is_scam_blocked,
+        is_scam_warning=False if is_scam_blocked else intake.is_scam_warning,
+        sub_category_id=None if is_scam_blocked else intake.sub_category_id,
+        is_partnership_or_rental=is_partnership,
+        counterparty_name=intake.counterparty_name,
+        extracted_financial_slots=dict(intake.extracted_financial_slots),
+        evidence_quotes=new_quotes,
+        trap_mechanism_explanation=trap_explanation,
+        hidden_cost_warnings=list(intake.hidden_cost_warnings),
+        custom_field_checks=list(intake.custom_field_checks),
+        guardrail_overrides=new_overrides,
+        intake_source=intake.intake_source,
+        idea_understanding=dict(intake.idea_understanding),
+        intake_timings_ms=dict(intake.intake_timings_ms),
+        intake_provider_calls=intake.intake_provider_calls,
+    )
+
+
+def needs_semantic_reintake(
+    clarification_answers: Optional[List[Dict[str, Any]]],
+) -> bool:
+    """Return True ONLY when a clarification answer adds long free-form model semantics
+    that cannot be safely applied deterministically to structured fields.
+    """
+    structured_paths = {
+        "sales_channel",
+        "sales_platform",
+        "pricing_unit",
+        "unit_cost_vnd",
+        "expected_price_vnd",
+        "monthly_fixed_rent_vnd",
+        "expected_monthly_units",
+        "expected_daily_customers",
+        "sunk_equipment_capex_vnd",
+        "deposit_vnd",
+        "inbound_shipping_per_unit_vnd",
+        "packaging_cost_per_unit_vnd",
+        "selling_fee_pct",
+        "marketing_cost_per_unit_vnd",
+        "return_rate_pct",
+        "return_handling_cost_vnd",
+        "minutes_per_order",
+        "material_cost_per_unit_vnd",
+        "waste_rate_pct",
+        "production_minutes_per_unit",
+        "owner_hourly_rate_vnd",
+        "outbound_shipping_per_unit_vnd",
+        "production_mode",
+        "fulfillment_mode",
+        "payout_delay_days",
+        "initial_batch_units",
+        "max_acceptable_test_loss_vnd",
+    }
+    for ans in clarification_answers or []:
+        if not isinstance(ans, dict) or ans.get("is_unknown"):
+            continue
+        fp = str(ans.get("field_path") or "").strip()
+        val = ans.get("value")
+        if fp in structured_paths or not isinstance(val, str):
+            continue
+        cleaned = val.strip()
+        if not cleaned:
+            continue
+        # Short product/spec/geography labels (e.g. "Durex Kingtex hộp 12 chiếc") update directly
+        # without re-running intake LLM. Only long multi-clause semantic narratives re-invoke LLM.
+        if fp in {"product_specific", "geography", "target_customer", "sourcing_channel"}:
+            if len(cleaned.split()) > 18 or any(ch in cleaned for ch in (";", "\n")):
+                return True
+        else:
+            return True
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -823,6 +1391,29 @@ def _extract_slots_via_regex(ascii_text: str) -> Dict[str, Optional[float]]:
     if yield_pct is not None:
         slots["promised_return_pct_per_month"] = yield_pct
 
+    money = r"(\d+(?:[.,]\d+)?\s*(?:tr(?:ieu)?|cu|k|vnd|dong)\d*)"
+    money_patterns = {
+        "material_cost_per_unit_vnd": r"(?:nguyen lieu|vat lieu)\s*(?:het|gia|moi (?:sp|san pham)|la|tam|khoang)?\s*",
+        "owner_hourly_rate_vnd": r"(?:tien cong|cong|luong)\s*(?:la|tam|khoang)?\s*",
+        "packaging_cost_per_unit_vnd": r"(?:bao bi|dong goi)\s*(?:het|gia|la|tam)?\s*",
+        "outbound_shipping_per_unit_vnd": r"(?:ship cho khach|giao hang|phi ship ban)\s*(?:la|tam)?\s*",
+        "marketing_cost_per_unit_vnd": r"(?:cac|quang cao moi don)\s*(?:la|tam)?\s*",
+    }
+    for key, pattern in money_patterns.items():
+        match = re.search(pattern + money, ascii_text)
+        if match and (key != "owner_hourly_rate_vnd" or re.search(r"(?:/\s*(?:gio|h)|moi gio)", ascii_text[match.end():match.end() + 15])):
+            slots[key] = parse_vn_amount_to_vnd(match.group(1))
+    for key, pattern in {
+        "production_minutes_per_unit": r"(?:lam|dan|moc|san xuat|lap rap)\s*(?:moi (?:sp|san pham)\s*)?(?:mat|het|tam)?\s*(\d+(?:[.,]\d+)?)\s*phut",
+        "minutes_per_order": r"(?:dong goi|xu ly don)\s*(?:mat|het|tam)?\s*(\d+(?:[.,]\d+)?)\s*phut",
+        "waste_rate_pct": r"hao hut\s*(\d+(?:[.,]\d+)?)\s*%",
+        "selling_fee_pct": r"phi (?:san|ban hang)\s*(\d+(?:[.,]\d+)?)\s*%",
+        "return_rate_pct": r"(?:doi tra|hoan hang)\s*(\d+(?:[.,]\d+)?)\s*%",
+        "initial_batch_units": r"lo (?:dau|thu)\s*(\d+)\s*(?:sp|san pham|cai)",
+    }.items():
+        match = re.search(pattern, ascii_text)
+        if match:
+            slots[key] = float(match.group(1).replace(",", "."))
     return slots
 
 
@@ -924,6 +1515,8 @@ class VentureIntakeLLMClient:
         self.fallback_api_url = fallback_url
         self.fallback_timeout = fallback_timeout
         self.temperature = temperature
+        self.last_timings_ms: Dict[str, float] = {}
+        self.last_provider_calls: int = 0
 
     async def _post_chat_json(
         self,
@@ -992,9 +1585,17 @@ class VentureIntakeLLMClient:
         )
 
         errors: List[str] = []
+        timings: Dict[str, float] = {}
+        calls = 0
+        self.last_attempted_providers = []
+        self.last_provider_calls = 0
 
         # 1. Primary: gpt-6-luna (OPENAI_API_KEY @ OCR_API_BASE_URL)
         if self.openai_api_key:
+            t_p = time.perf_counter()
+            calls += 1
+            self.last_provider_calls = calls
+            self.last_attempted_providers.append("primary" if calls == 1 and self.openai_api_key else "fallback")
             try:
                 parsed = await self._post_chat_json(
                     url=self.primary_api_url,
@@ -1005,13 +1606,21 @@ class VentureIntakeLLMClient:
                     timeout=self.primary_timeout,
                     reasoning_effort=self.primary_reasoning_effort,
                 )
+                timings["intake_primary_ms"] = round((time.perf_counter() - t_p) * 1000.0, 2)
+                self.last_timings_ms = timings
+                self.last_provider_calls = calls
                 return parsed, "llm_primary_gpt"
             except Exception as exc:
+                timings["intake_primary_ms"] = round((time.perf_counter() - t_p) * 1000.0, 2)
                 errors.append(f"primary({self.primary_model}): {exc!r}")
                 logger.warning("Venture intake primary LLM failed (%r); falling back to DeepSeek.", exc)
 
         # 2. Fallback #1: deepseek-flash (LLM_API_KEY @ DEEPSEEK_API_URL)
         if self.deepseek_api_key:
+            t_f = time.perf_counter()
+            calls += 1
+            self.last_provider_calls = calls
+            self.last_attempted_providers.append("primary" if calls == 1 and self.openai_api_key else "fallback")
             try:
                 parsed = await self._post_chat_json(
                     url=self.fallback_api_url,
@@ -1022,11 +1631,17 @@ class VentureIntakeLLMClient:
                     timeout=self.fallback_timeout,
                     reasoning_effort=None,
                 )
+                timings["intake_fallback_ms"] = round((time.perf_counter() - t_f) * 1000.0, 2)
+                self.last_timings_ms = timings
+                self.last_provider_calls = calls
                 return parsed, "llm_fallback_deepseek"
             except Exception as exc:
+                timings["intake_fallback_ms"] = round((time.perf_counter() - t_f) * 1000.0, 2)
                 errors.append(f"fallback({self.fallback_model}): {exc!r}")
                 logger.warning("Venture intake fallback DeepSeek failed (%r); falling back to offline rules.", exc)
 
+        self.last_timings_ms = timings
+        self.last_provider_calls = calls
         raise RuntimeError(
             "All LLM intake providers unavailable: " + ("; ".join(errors) if errors else "no API keys configured")
         )
@@ -1041,22 +1656,33 @@ async def run_venture_intake(
 ) -> VentureIntakeResult:
     """Execute Layer 1 intake with full failover chain (gpt-6-luna -> deepseek-flash -> offline rules)."""
     client = llm_client if llm_client is not None else VentureIntakeLLMClient()
+    t0 = time.perf_counter()
     try:
         raw_json, source = await client.call_llm_structured_intake(
             idea_text=idea_text,
             capital_vnd=capital_vnd,
             weekly_hours=weekly_hours,
         )
-        return validate_and_enforce_intake_guardrails(
+        res = validate_and_enforce_intake_guardrails(
             raw_json,
             idea_text=idea_text,
             capital_vnd=capital_vnd,
             intake_source=source,
         )
+        timings = dict(getattr(client, "last_timings_ms", {}) or {})
+        timings["intake_total_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+        res.intake_timings_ms = timings
+        res.intake_provider_calls = int(getattr(client, "last_provider_calls", 1) or 1)
+        return res
     except Exception as exc:
         logger.warning("Layer 1 falling back to deterministic local rules: %s", exc)
-        return fallback_local_intake(
+        res = fallback_local_intake(
             idea_text=idea_text,
             capital_vnd=capital_vnd,
             weekly_hours=weekly_hours,
         )
+        timings = dict(getattr(client, "last_timings_ms", {}) or {})
+        timings["intake_total_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+        res.intake_timings_ms = timings
+        res.intake_provider_calls = int(getattr(client, "last_provider_calls", 0) or 0)
+        return res

@@ -55,8 +55,16 @@ class VentureMessageListResponse(BaseModel):
 
 
 class VentureReportResponse(BaseModel):
-    verdict: Literal["SCAM_BLOCK", "HIGH_RISK_AVOID", "CAUTION_MICRO_TEST", "VIABLE_WITH_GUARDRAILS"]
-    risk_score: int = Field(ge=0, le=100)
+    model_config = ConfigDict(extra="allow")
+
+    verdict: Literal[
+        "SCAM_BLOCK",
+        "HIGH_RISK_AVOID",
+        "CAUTION_MICRO_TEST",
+        "VIABLE_WITH_GUARDRAILS",
+        "INSUFFICIENT_DATA",
+    ]
+    risk_score: int | None = Field(default=None, ge=0, le=100)
     ml_classification: dict[str, Any]
     forensic_analysis: dict[str, Any]
     market_intelligence: dict[str, Any]
