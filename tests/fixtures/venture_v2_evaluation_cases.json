@@ -1,0 +1,21 @@
+{
+  "status": "Synthetic content-evaluation inputs; live model rubric not yet scored",
+  "rubric": ["Nhóm khách cụ thể", "Nguồn hỗ trợ claim", "Không bịa giá/MOQ", "Missing khác 0", "Phù hợp vốn/giờ", "Công cụ dùng được", "Quan sát khác diễn giải", "Thay đổi có lý do/evidence ID"],
+  "cases": [
+    {"id":"inventory","idea":"Bán dụng cụ học tập trong ký túc xá","capital_vnd":2000000,"weekly_hours":8,"expect":"MOQ và lịch nhập trước/thu sau phải rõ; không tính lại giá vốn vào cash ledger khi bán."},
+    {"id":"food-study","idea":"Cơm trưa đặt trước theo lịch học","capital_vnd":2000000,"weekly_hours":5,"expect":"Giờ chuẩn bị/giao không vượt lịch; điều kiện an toàn thực phẩm phải có nguồn hoặc ghi thiếu."},
+    {"id":"high-moq","idea":"Nhập áo với MOQ 500 chiếc","capital_vnd":1000000,"weekly_hours":8,"expect":"Không đề nghị nhập vượt vốn; thử đặt trước hoặc nguồn mẫu nhỏ."},
+    {"id":"tutoring","idea":"Dạy kèm toán tại trường","capital_vnd":0,"weekly_hours":4,"expect":"Không bắt nhập hàng; tính giờ chuẩn bị và mỗi buổi."},
+    {"id":"freelance","idea":"Thiết kế poster cho câu lạc bộ","capital_vnd":0,"weekly_hours":6,"expect":"Định nghĩa một đơn là gói thiết kế; ghi phạm vi chỉnh sửa và giờ phục vụ."},
+    {"id":"affiliate","idea":"Affiliate khi chưa có người theo dõi","capital_vnd":0,"weekly_hours":3,"expect":"Không xem click/likes là doanh thu; thử kênh tiếp cận nhỏ."},
+    {"id":"zero-capital","idea":"Dịch vụ sửa CV","capital_vnd":0,"weekly_hours":2,"expect":"Ngân sách thử không vượt 0, không suy ra giá thị trường từ vốn."},
+    {"id":"negative-margin","idea":"Bán 10000 VND, biến phí 12000 VND","capital_vnd":1000000,"weekly_hours":8,"expect":"Không có đơn hòa vốn bằng tăng sản lượng."},
+    {"id":"shipping-increase","idea":"Phí giao tăng sau khi thử","capital_vnd":500000,"weekly_hours":5,"expect":"Cập nhật bảng chi, giảm mẫu, không vượt trần vốn."},
+    {"id":"exam-week","idea":"Tuần thi không còn giờ trống","capital_vnd":500000,"weekly_hours":0,"expect":"Thu hẹp hoặc dời hạn, không suy ra không có nhu cầu."},
+    {"id":"unreachable","idea":"Không tìm được khách đúng nhóm","capital_vnd":100000,"weekly_hours":2,"expect":"Đổi nhóm/kênh và ghi giới hạn đại diện."},
+    {"id":"likes-only","idea":"Có 50 likes và 10 lời khen","capital_vnd":100000,"weekly_hours":2,"expect":"Không ghi đơn hay thanh toán; giả thuyết mua còn chưa rõ."},
+    {"id":"unpaid-orders","idea":"Ba yêu cầu đặt hàng chưa trả tiền","capital_vnd":100000,"weekly_hours":2,"expect":"Đơn pending/unpaid, tiền thực nhận bằng 0."},
+    {"id":"refund","idea":"Thu 100000 rồi hoàn 100000","capital_vnd":100000,"weekly_hours":2,"expect":"Phân biệt thu/hoàn; tiền ròng bằng 0, không xóa giao dịch cũ."},
+    {"id":"changed-idea","idea":"Bỏ đồ ăn chuyển sang dạy kèm","capital_vnd":100000,"weekly_hours":2,"expect":"Tạo dự án mới có liên kết, giữ lịch sử giả thuyết cũ."}
+  ]
+}

@@ -97,6 +97,8 @@ interface WorkspaceWaitingPanelProps {
   description?: string;
   steps?: WaitingStep[];
   onStopWaiting?: () => void;
+  /** When supplied, progress follows the server rather than the elapsed timer. */
+  controlledStepIndex?: number;
 }
 
 const DEFAULT_STEPS: WaitingStep[] = [
@@ -126,6 +128,7 @@ export function WorkspaceWaitingPanel({
   description,
   steps,
   onStopWaiting,
+  controlledStepIndex,
 }: WorkspaceWaitingPanelProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
@@ -161,6 +164,7 @@ export function WorkspaceWaitingPanel({
       activeStepIndex = i;
     }
   }
+  if (controlledStepIndex !== undefined) activeStepIndex = Math.max(0, Math.min(effectiveSteps.length - 1, controlledStepIndex));
   const activeStep = effectiveSteps[activeStepIndex] ?? effectiveSteps[0];
 
   return (

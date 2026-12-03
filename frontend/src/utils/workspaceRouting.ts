@@ -71,3 +71,21 @@ export function buildCaseUrl(
   const qs = params.toString();
   return qs ? `${basePath}?${qs}` : basePath;
 }
+
+export interface VentureV2Query {
+  sourceProjectId: string | null;
+  projectId: string | null;
+  reportId: string | null;
+  experimentId: string | null;
+  view: 'research' | 'validation' | 'tracking';
+}
+
+export function parseVentureV2Query(search: string): VentureV2Query {
+  const params = new URLSearchParams(search);
+  const id = (key: string) => {
+    const value = params.get(key) || '';
+    return /^[A-Za-z0-9_-]{1,128}$/.test(value) ? value : null;
+  };
+  const view = params.get('view');
+  return { sourceProjectId: id('source'), projectId: id('project'), reportId: id('report'), experimentId: id('experiment'), view: view === 'validation' || view === 'tracking' ? view : 'research' };
+}

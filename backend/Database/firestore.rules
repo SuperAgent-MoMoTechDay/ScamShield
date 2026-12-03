@@ -33,7 +33,13 @@ service cloud.firestore {
         validCashflow(data.PersonalCashflow);
     }
 
+    match /VentureV2Jobs/{document=**} { allow read, write: if false; }
+    match /VentureV2PublicForms/{document=**} { allow read, write: if false; }
+    match /VentureV2Limits/{document=**} { allow read, write: if false; }
+    match /VentureV2RateLimits/{document=**} { allow read, write: if false; }
+
     match /UserAccount/{uid} {
+      match /VentureV2Projects/{document=**} { allow read, write: if false; }
       allow get: if request.auth != null && request.auth.uid == uid;
       allow create: if request.auth != null && request.auth.uid == uid &&
         validAccount(request.resource.data);
