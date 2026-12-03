@@ -2301,14 +2301,6 @@ h4 {
     display: none;
   }
 
-  .header-avatar-text {
-    display: none;
-  }
-
-  .header-avatar-btn {
-    padding: 3px;
-  }
-
   .mobile-menu-btn {
     display: inline-flex;
   }
@@ -2584,6 +2576,30 @@ h4 {
   align-items: flex-start;
   min-width: 0;
   line-height: 1.15;
+}
+
+@media (max-width: 1024px) {
+  .header-avatar-btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 3px;
+  }
+
+  .header-avatar-text {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .header-inner {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+
+  .header-actions {
+    gap: 8px;
+  }
 }
 
 .header-user-name {

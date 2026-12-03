@@ -1109,7 +1109,7 @@ body:has(.cbw-root:not(.is-hidden)) .workspace-theme .ws-main {
   padding-bottom: calc(80px + env(safe-area-inset-bottom));
 }
 
-body:has(.cbw-root:not(.is-hidden)) .page-shell:not(.workspace-theme) {
+body:has(.cbw-root:not(.is-hidden)) .site-footer {
   padding-bottom: calc(88px + env(safe-area-inset-bottom));
 }
 

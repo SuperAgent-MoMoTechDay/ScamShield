@@ -4,6 +4,11 @@
    Safe when mounted from Landing Page or Workspace (zero global.css collision).
    ========================================================================== */
 
+/* The public site's fixed header sits above the workspace dialog layer. */
+.page-shell:not(.workspace-theme) .ws-dialog-backdrop:has(.wcf-dialog) {
+  z-index: 210;
+}
+
 .workspace-theme .wcf-dialog {
   width: min(940px, calc(100vw - 32px));
   max-height: calc(100dvh - 40px);
