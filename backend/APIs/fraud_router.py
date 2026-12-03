@@ -45,10 +45,15 @@ from backend.FraudDetection.rules.engine import (
     evaluate_rental_contract,
 )
 from backend.document_extractor.pipeline._company_verification import verify_summary_company
-from backend.document_extractor.pipeline._ocr_fallback import extract_contract_file_text
+from backend.document_extractor.pipeline._ocr_fallback import (
+    IMAGE_EXTENSIONS,
+    _render_pdf_pages_to_dir,
+    extract_contract_file_text,
+)
 from backend.document_extractor.pipeline.employment_contract_pipeline import EmploymentContractPipeline
 from backend.document_extractor.pipeline.investment_contract_pipeline import InvestmentContractPipeline
 from backend.document_extractor.pipeline.rental_contract_pipeline import RentalContractPipeline
+from backend.document_extractor.text_extractor import TextExtractor
 
 from .database_router import (
     _bearer_scheme,
@@ -386,26 +391,12 @@ def _prepare_contract_files(
     return paths
 
 
-async def _analyze_contract_text_internal(
+def _build_contract_analysis_response(
     *,
     contract_type: FraudContractType,
-    contract_text: str,
+    details: dict[str, Any],
     include_web: bool,
 ) -> dict[str, Any]:
-    try:
-        pipeline = get_contract_pipeline(contract_type)
-    except ValueError as exc:
-        raise HTTPException(503, "Máy chủ chưa cấu hình dịch vụ phân tích hợp đồng.") from exc
-
-    try:
-        details = await pipeline.analyze_with_details(contract_text, verify_company=include_web)
-    except httpx.TimeoutException as exc:
-        raise HTTPException(504, "Dịch vụ phân tích hợp đồng phản hồi quá chậm.") from exc
-    except (httpx.HTTPError, RuntimeError, ValueError, TypeError, KeyError, IndexError) as exc:
-        raise HTTPException(
-            502, "Dịch vụ không thể phân tích hợp đồng này. Hãy thử lại hoặc tải bản rõ hơn."
-        ) from exc
-
     summary = details["summary"]
     evaluator = _EVALUATORS[contract_type]
 
@@ -435,6 +426,91 @@ async def _analyze_contract_text_internal(
             "company_verification_latency_s": details.get("company_verification_latency_s"),
         },
     }
+
+
+async def _run_contract_pipeline(
+    *,
+    contract_type: FraudContractType,
+    include_web: bool,
+    invoke: Callable[[Any], Any],
+) -> dict[str, Any]:
+    try:
+        pipeline = get_contract_pipeline(contract_type)
+    except ValueError as exc:
+        raise HTTPException(503, "Máy chủ chưa cấu hình dịch vụ phân tích hợp đồng.") from exc
+
+    try:
+        details = await invoke(pipeline)
+    except httpx.TimeoutException as exc:
+        raise HTTPException(504, "Dịch vụ phân tích hợp đồng phản hồi quá chậm.") from exc
+    except (httpx.HTTPError, RuntimeError, ValueError, TypeError, KeyError, IndexError) as exc:
+        raise HTTPException(
+            502, "Dịch vụ không thể phân tích hợp đồng này. Hãy thử lại hoặc tải bản rõ hơn."
+        ) from exc
+
+    return _build_contract_analysis_response(
+        contract_type=contract_type,
+        details=details,
+        include_web=include_web,
+    )
+
+
+async def _analyze_contract_text_internal(
+    *,
+    contract_type: FraudContractType,
+    contract_text: str,
+    include_web: bool,
+) -> dict[str, Any]:
+    return await _run_contract_pipeline(
+        contract_type=contract_type,
+        include_web=include_web,
+        invoke=lambda pipeline: pipeline.analyze_with_details(
+            contract_text, verify_company=include_web
+        ),
+    )
+
+
+async def _analyze_contract_images_internal(
+    *,
+    contract_type: FraudContractType,
+    image_paths: list[Path],
+    include_web: bool,
+) -> dict[str, Any]:
+    return await _run_contract_pipeline(
+        contract_type=contract_type,
+        include_web=include_web,
+        invoke=lambda pipeline: pipeline.analyze_images_with_details(
+            image_paths, verify_company=include_web
+        ),
+    )
+
+
+async def _collect_scanned_pdf_pages(
+    saved_paths: list[Path],
+    output_dir: Path,
+) -> list[Path] | None:
+    """Return all page images when every uploaded file is an image or a scanned PDF without text."""
+    if not saved_paths:
+        return None
+    if all(p.suffix.lower() in IMAGE_EXTENSIONS for p in saved_paths):
+        return saved_paths
+    if not all(p.suffix.lower() in {".pdf", *IMAGE_EXTENSIONS} for p in saved_paths):
+        return None
+
+    extractor = TextExtractor()
+    vision_pages: list[Path] = []
+    for idx, path in enumerate(saved_paths, start=1):
+        if path.suffix.lower() in IMAGE_EXTENSIONS:
+            vision_pages.append(path)
+            continue
+        text = await asyncio.to_thread(extractor.extract, path)
+        if text and text.strip():
+            return None
+        page_dir = output_dir / f"pdf-pages-{idx}"
+        page_dir.mkdir(parents=True, exist_ok=True)
+        pages = await asyncio.to_thread(_render_pdf_pages_to_dir, path, page_dir, 150)
+        vision_pages.extend(pages)
+    return vision_pages or None
 
 
 @fraud_router.post("/contracts/analyze-file")
@@ -489,30 +565,38 @@ async def analyze_contract_files(
             message = str(exc) if type(exc) is ValueError else "Tệp bị hỏng hoặc không đọc được."
             raise HTTPException(422, message) from exc
 
-        try:
-            extracted_parts: list[str] = []
-            for path in saved_paths:
-                part = await extract_contract_file_text(
-                    path, timeout=90.0, ocr_reasoning_effort="low",
-                )
-                if part and part.strip():
-                    extracted_parts.append(part.strip())
-        except httpx.TimeoutException as exc:
-            raise HTTPException(504, "Dịch vụ đọc OCR phản hồi quá chậm.") from exc
-        except (httpx.HTTPError, RuntimeError, ValueError, OSError) as exc:
-            raise HTTPException(
-                502, "Không thể trích xuất nội dung từ tệp đã tải lên. Hãy thử bản rõ hơn."
-            ) from exc
+        vision_pages = await _collect_scanned_pdf_pages(saved_paths, Path(folder))
+        if vision_pages is not None:
+            result = await _analyze_contract_images_internal(
+                contract_type=contract_type,
+                image_paths=vision_pages,
+                include_web=include_web,
+            )
+        else:
+            try:
+                extracted_parts: list[str] = []
+                for path in saved_paths:
+                    part = await extract_contract_file_text(
+                        path, timeout=90.0, ocr_reasoning_effort="low",
+                    )
+                    if part and part.strip():
+                        extracted_parts.append(part.strip())
+            except httpx.TimeoutException as exc:
+                raise HTTPException(504, "Dịch vụ đọc OCR phản hồi quá chậm.") from exc
+            except (httpx.HTTPError, RuntimeError, ValueError, OSError) as exc:
+                raise HTTPException(
+                    502, "Không thể trích xuất nội dung từ tệp đã tải lên. Hãy thử bản rõ hơn."
+                ) from exc
 
-    contract_text = "\n\n".join(extracted_parts).strip()
-    if not contract_text:
-        raise HTTPException(422, "Không trích xuất được nội dung văn bản từ hồ sơ đã tải lên.")
+            contract_text = "\n\n".join(extracted_parts).strip()
+            if not contract_text:
+                raise HTTPException(422, "Không trích xuất được nội dung văn bản từ hồ sơ đã tải lên.")
 
-    result = await _analyze_contract_text_internal(
-        contract_type=contract_type,
-        contract_text=contract_text,
-        include_web=include_web,
-    )
+            result = await _analyze_contract_text_internal(
+                contract_type=contract_type,
+                contract_text=contract_text,
+                include_web=include_web,
+            )
     result["file_count"] = len(files)
     response.headers["Cache-Control"] = "no-store"
 

@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,12 @@ import httpx
 from backend.FraudDetection.rules.engine import evaluate_employment_contract
 from backend.document_extractor.ocr_llm import OCR_API_BASE_URL, OCR_DEFAULT_MODEL, get_ocr_api_key
 from backend.document_extractor.pipeline._company_verification import verify_summary_company
+from backend.document_extractor.pipeline._contract_vision import (
+    CONTRACT_VISION_MODEL,
+    CONTRACT_VISION_REASONING_EFFORT,
+    extract_contract_json_from_images,
+    finalize_contract_details,
+)
 from backend.document_extractor.pipeline._ocr_fallback import extract_contract_file_text
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -251,6 +258,46 @@ class EmploymentContractPipeline:
     async def analyze(self, contract_text: str) -> dict[str, Any]:
         details = await self.analyze_with_details(contract_text, verify_company=False)
         return details["summary"]
+
+    async def analyze_images_with_details(
+        self,
+        image_paths: Sequence[str | Path],
+        *,
+        verify_company: bool | None = None,
+        vision_model: str | None = None,
+        vision_reasoning_effort: str | None = None,
+    ) -> dict[str, Any]:
+        """Run 1-shot Vision-to-JSON extraction directly on contract page images."""
+        should_verify = self.verify_company if verify_company is None else verify_company
+        resolved_model = vision_model or (
+            CONTRACT_VISION_MODEL if self.model == OCR_DEFAULT_MODEL else self.model
+        )
+        resolved_effort = (
+            vision_reasoning_effort
+            if vision_reasoning_effort is not None
+            else (self.reasoning_effort if self.reasoning_effort is not None else CONTRACT_VISION_REASONING_EFFORT)
+        )
+        parsed, latency_s, usage, actual_model = await extract_contract_json_from_images(
+            image_paths,
+            api_key=self.api_key,
+            api_url=self.api_url,
+            system_prompt=self.prompt,
+            model=resolved_model,
+            timeout=self.timeout,
+            reasoning_effort=resolved_effort,
+            error_label="Employment contract",
+        )
+        summary = _normalize_summary(parsed)
+        return await finalize_contract_details(
+            summary,
+            pipeline_type="employment_contract",
+            evaluator=evaluate_employment_contract,
+            latency_s=latency_s,
+            usage=usage,
+            model=actual_model,
+            should_verify=should_verify,
+            web_search=self.web_search,
+        )
 
     async def analyze_file_with_details(
         self,

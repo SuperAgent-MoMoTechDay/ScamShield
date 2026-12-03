@@ -557,6 +557,33 @@ class RentalContractPipelineTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(summary["parties_and_property"]["room_or_unit_code"], "P201")
             mock_ocr_llm.extract.assert_awaited_once_with(img_path)
 
+    async def test_analyze_images_with_details_uses_one_shot_vision(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            img_path = Path(tmp_dir) / "rental.png"
+            img_path.write_bytes(b"\x89PNG\r\n\x1a\nfake-image")
+
+            captured_requests = []
+
+            def respond(request: httpx.Request) -> httpx.Response:
+                captured_requests.append(request)
+                return httpx.Response(200, json=self.body)
+
+            transport = httpx.MockTransport(respond)
+            client_class = httpx.AsyncClient
+            with patch(
+                "backend.document_extractor.pipeline._contract_vision.httpx.AsyncClient",
+                side_effect=lambda **kwargs: client_class(transport=transport, **kwargs),
+            ):
+                details = await self.pipeline.analyze_images_with_details(
+                    [img_path], verify_company=False
+                )
+
+            self.assertEqual(len(captured_requests), 1)
+            sent = json.loads(captured_requests[0].content.decode("utf-8"))
+            self.assertEqual(sent["model"], "gpt-6.2-sol")
+            self.assertEqual(sent["reasoning_effort"], "none")
+            self.assertEqual(details["summary"]["parties_and_property"]["room_or_unit_code"], "P201")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -214,12 +214,16 @@ class FraudApiTests(unittest.TestCase):
             )
             self.assertEqual(pdf_resp.status_code, 200, pdf_resp.text)
 
+        mock_pipeline.analyze_images_with_details.return_value = {
+            "summary": RENTAL_SUMMARY,
+            "latency_s": 0.3,
+            "model": "gpt-6.2-sol",
+        }
         with (
             patch("backend.APIs.fraud_router.get_contract_pipeline", return_value=mock_pipeline),
             patch(
                 "backend.APIs.fraud_router.extract_contract_file_text",
                 new_callable=AsyncMock,
-                side_effect=["Trang 1 hợp đồng thuê", "Trang 2 điều khoản đặt cọc"],
             ) as mock_extract,
         ):
             img_resp = self.client.post(
@@ -232,13 +236,12 @@ class FraudApiTests(unittest.TestCase):
             )
         self.assertEqual(img_resp.status_code, 200, img_resp.text)
         self.assertEqual(img_resp.json()["file_count"], 2)
-        self.assertEqual(mock_extract.await_count, 2)
-        sent_text = mock_pipeline.analyze_with_details.await_args.args[0]
-        self.assertIn("Trang 1 hợp đồng thuê", sent_text)
-        self.assertIn("Trang 2 điều khoản đặt cọc", sent_text)
+        self.assertEqual(mock_extract.await_count, 0)
+        sent_paths = mock_pipeline.analyze_images_with_details.await_args.args[0]
+        self.assertEqual(len(sent_paths), 2)
         # Ensure temp files are cleaned up
-        for call in mock_extract.await_args_list:
-            self.assertFalse(Path(call.args[0]).exists())
+        for p in sent_paths:
+            self.assertFalse(Path(p).exists())
 
     def test_analyze_file_validation_and_error_handling(self):
         # Unsupported binary format -> 422
