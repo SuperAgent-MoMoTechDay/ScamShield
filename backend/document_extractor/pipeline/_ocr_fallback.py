@@ -1,5 +1,4 @@
 import asyncio
-import os
 from pathlib import Path
 import tempfile
 
@@ -7,7 +6,7 @@ from typing import Any
 
 import pymupdf
 
-from backend.document_extractor.ocr_llm import OCR_API_BASE_URL, OCR_DEFAULT_MODEL, OCRLLM
+from backend.document_extractor.ocr_llm import OCR_API_BASE_URL, OCRLLM, get_ocr_api_key
 from backend.document_extractor.text_extractor import TextExtractor
 
 IMAGE_EXTENSIONS = {
@@ -60,17 +59,19 @@ async def _ocr_file(
     path: Path,
     *,
     ocr_api_key: str | None = None,
-    ocr_model: str = OCR_DEFAULT_MODEL,
+    ocr_model: str = "gpt-6.2-sol",
     ocr_base_url: str = OCR_API_BASE_URL,
     timeout: float = 180.0,
+    ocr_reasoning_effort: str | None = None,
 ) -> str:
-    effective_ocr_key = ocr_api_key or os.getenv("OPENAI_API_KEY")
+    effective_ocr_key = ocr_api_key or get_ocr_api_key()
     if effective_ocr_key:
         ocr_llm = OCRLLM(
             api_key=effective_ocr_key,
             model=ocr_model,
             base_url=ocr_base_url,
             timeout=timeout,
+            reasoning_effort=ocr_reasoning_effort,
         )
         if path.suffix.lower() == ".pdf":
             return await _ocr_pdf_with_llm(path, ocr_llm)
@@ -84,9 +85,10 @@ async def extract_contract_file_text(
     file_path: str | Path,
     *,
     ocr_api_key: str | None = None,
-    ocr_model: str = OCR_DEFAULT_MODEL,
+    ocr_model: str = "gpt-6.2-sol",
     ocr_base_url: str = OCR_API_BASE_URL,
     timeout: float = 180.0,
+    ocr_reasoning_effort: str | None = None,
 ) -> str:
     path = Path(file_path)
     if not path.is_file():
@@ -100,6 +102,7 @@ async def extract_contract_file_text(
             ocr_model=ocr_model,
             ocr_base_url=ocr_base_url,
             timeout=timeout,
+            ocr_reasoning_effort=ocr_reasoning_effort,
         )
 
     if ext in TextExtractor.SUPPORTED_EXTENSIONS:
@@ -112,6 +115,7 @@ async def extract_contract_file_text(
                 ocr_model=ocr_model,
                 ocr_base_url=ocr_base_url,
                 timeout=timeout,
+                ocr_reasoning_effort=ocr_reasoning_effort,
             )
         return text
 

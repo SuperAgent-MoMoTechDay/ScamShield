@@ -192,6 +192,23 @@ class InvestmentContractOCRFallbackTests(unittest.IsolatedAsyncioTestCase):
             mock_ocr_llm.extract.assert_awaited_once_with(img_path)
             pipeline.analyze.assert_awaited_once_with("Hợp đồng vay vốn 500 triệu")
 
+    async def test_analyze_file_image_uses_legacy_ocr_key(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            img_path = Path(tmp_dir) / "contract.jpg"
+            img_path.write_bytes(b"fake-image")
+            with (
+                patch.dict(os.environ, {"OCR_API_KEY": "legacy-key"}, clear=True),
+                patch("backend.document_extractor.pipeline._ocr_fallback.OCRLLM") as ocr_cls,
+            ):
+                ocr_cls.return_value.extract = AsyncMock(return_value="Nội dung hợp đồng")
+                pipeline = InvestmentContractPipeline()
+                pipeline.analyze = AsyncMock()
+                await pipeline.analyze_file(img_path)
+
+            self.assertEqual(pipeline.api_key, "legacy-key")
+            self.assertEqual(ocr_cls.call_args.kwargs["api_key"], "legacy-key")
+            pipeline.analyze.assert_awaited_once_with("Nội dung hợp đồng")
+
     async def test_analyze_file_image_falls_back_to_local_ocr_without_key(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             img_path = Path(tmp_dir) / "contract.jpg"
@@ -203,7 +220,10 @@ class InvestmentContractOCRFallbackTests(unittest.IsolatedAsyncioTestCase):
             mock_local_ocr = MagicMock()
             mock_local_ocr.extract = AsyncMock(return_value="Nội dung từ LocalOCR")
 
-            env_without_ocr = {k: v for k, v in os.environ.items() if k != "OPENAI_API_KEY"}
+            env_without_ocr = {
+                k: v for k, v in os.environ.items()
+                if k not in {"OPENAI_API_KEY", "OCR_API_KEY"}
+            }
             with (
                 patch.dict(os.environ, env_without_ocr, clear=True),
                 patch(
@@ -232,7 +252,10 @@ class InvestmentContractOCRFallbackTests(unittest.IsolatedAsyncioTestCase):
             mock_local_ocr = MagicMock()
             mock_local_ocr.extract = AsyncMock(return_value="Nội dung PDF scan")
 
-            env_without_ocr = {k: v for k, v in os.environ.items() if k != "OPENAI_API_KEY"}
+            env_without_ocr = {
+                k: v for k, v in os.environ.items()
+                if k not in {"OPENAI_API_KEY", "OCR_API_KEY"}
+            }
             with (
                 patch.dict(os.environ, env_without_ocr, clear=True),
                 patch(

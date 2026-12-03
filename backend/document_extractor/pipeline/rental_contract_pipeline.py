@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 import httpx
 
 from backend.FraudDetection.rules.engine import evaluate_rental_contract
-from backend.document_extractor.ocr_llm import OCR_API_BASE_URL, OCR_DEFAULT_MODEL
+from backend.document_extractor.ocr_llm import OCR_API_BASE_URL, OCR_DEFAULT_MODEL, get_ocr_api_key
 from backend.document_extractor.pipeline._company_verification import verify_summary_company
 from backend.document_extractor.pipeline._ocr_fallback import extract_contract_file_text
 
@@ -143,7 +143,7 @@ class RentalContractPipeline:
         verify_company: bool = False,
         web_search: Any = None,
     ) -> None:
-        self.api_key = api_key or os.getenv("OPENAI_API_KEY") or os.getenv("LLM_API_KEY")
+        self.api_key = api_key or get_ocr_api_key() or os.getenv("LLM_API_KEY")
         if not self.api_key:
             raise ValueError("Missing OPENAI_API_KEY (or LLM_API_KEY) in .env")
         self.model = model

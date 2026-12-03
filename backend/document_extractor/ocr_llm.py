@@ -18,6 +18,10 @@ OCR_PROMPT = (
 )
 
 
+def get_ocr_api_key() -> str | None:
+    return os.getenv("OPENAI_API_KEY") or os.getenv("OCR_API_KEY")
+
+
 class OCRLLM:
     def __init__(
         self,
@@ -25,13 +29,15 @@ class OCRLLM:
         model: str = OCR_DEFAULT_MODEL,
         base_url: str = OCR_API_BASE_URL,
         timeout: float = 180.0,
+        reasoning_effort: str | None = None,
     ) -> None:
-        self.api_key = api_key or os.getenv("OPENAI_API_KEY")
+        self.api_key = api_key or get_ocr_api_key()
         if not self.api_key:
             raise ValueError("Missing OPENAI_API_KEY in .env")
         self.model = model
         self.api_url = f"{base_url.rstrip('/')}/chat/completions"
         self.timeout = timeout
+        self.reasoning_effort = reasoning_effort
 
     async def extract(self, image_path: str | Path) -> str:
         """Send an image to the OpenAI-compatible vision endpoint and return recognized text."""
@@ -55,6 +61,9 @@ class OCRLLM:
                 }
             ],
         }
+
+        if self.reasoning_effort is not None:
+            payload["reasoning_effort"] = self.reasoning_effort
 
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             response = await client.post(

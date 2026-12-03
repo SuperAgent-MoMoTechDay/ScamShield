@@ -66,6 +66,12 @@ class OCRLLMTests(unittest.IsolatedAsyncioTestCase):
             f"data:image/png;base64,{expected_b64}",
         )
 
+    async def test_upload_with_explicit_reasoning_effort(self):
+        ocr = OCRLLM(api_key="test-key", reasoning_effort="low")
+        await ocr.extract(self.image)
+        sent = json.loads(self.requests[0].content)
+        self.assertEqual(sent["reasoning_effort"], "low")
+
     async def test_http_error(self):
         self.status = 401
         self.body = {"error": {"message": "Unauthorized"}}

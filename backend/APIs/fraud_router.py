@@ -492,7 +492,9 @@ async def analyze_contract_files(
         try:
             extracted_parts: list[str] = []
             for path in saved_paths:
-                part = await extract_contract_file_text(path, timeout=90.0)
+                part = await extract_contract_file_text(
+                    path, timeout=90.0, ocr_reasoning_effort="low",
+                )
                 if part and part.strip():
                     extracted_parts.append(part.strip())
         except httpx.TimeoutException as exc:
