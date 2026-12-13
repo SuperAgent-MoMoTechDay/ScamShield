@@ -1,0 +1,407 @@
+{
+  "suite": "ai",
+  "utc": "2026-12-13T15:58:22.430586+00:00",
+  "host": "127.0.0.1",
+  "revision": "559d884e56df1b4edeca2412a1ec970f6ddd9dbc",
+  "planned": 15,
+  "rows": [
+    {
+      "group": "text",
+      "case": "employment-0",
+      "path": "/api/fraud/contracts/analyze-text",
+      "input_sha256": "1f4766ec30fa17c2390eb63fadff39635a72715b90a19b0a69d3a876b112767f",
+      "target": {
+        "rule": "EMP-F01",
+        "alert": true,
+        "fields": {
+          "compensation.base_salary_vnd": 12000000,
+          "compensation.upfront_fee_vnd": 2000000
+        }
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 41377.9,
+      "model": "gpt-6-luna",
+      "fields_correct": {
+        "compensation.base_salary_vnd": true,
+        "compensation.upfront_fee_vnd": true
+      },
+      "alert": true,
+      "checks": {
+        "model_reported": true,
+        "facts": true,
+        "alert": true
+      }
+    },
+    {
+      "group": "text",
+      "case": "employment-1",
+      "path": "/api/fraud/contracts/analyze-text",
+      "input_sha256": "f32543fa6cb4396c8fef116ec08272f25db8f1bbb44cead7204b9dd90d71915e",
+      "target": {
+        "rule": "EMP-F01",
+        "alert": false,
+        "fields": {
+          "compensation.base_salary_vnd": 9000000,
+          "compensation.upfront_fee_vnd": 0,
+          "contract.probation_days": 30
+        }
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 12838.81,
+      "model": "gpt-6-luna",
+      "fields_correct": {
+        "compensation.base_salary_vnd": true,
+        "compensation.upfront_fee_vnd": true,
+        "contract.probation_days": true
+      },
+      "alert": false,
+      "checks": {
+        "model_reported": true,
+        "facts": true,
+        "alert": true
+      }
+    },
+    {
+      "group": "text",
+      "case": "employment-2",
+      "path": "/api/fraud/contracts/analyze-text",
+      "input_sha256": "650aaef29cacd90633a3bec0cb4665a8bb80ee77d572740d720b7d266a137086",
+      "target": {
+        "rule": "EMP-L01",
+        "alert": true,
+        "fields": {
+          "risk_terms.retains_original_documents": true,
+          "compensation.base_salary_vnd": 8500000
+        }
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 21156.67,
+      "model": "gpt-6-luna",
+      "fields_correct": {
+        "risk_terms.retains_original_documents": true,
+        "compensation.base_salary_vnd": true
+      },
+      "alert": true,
+      "checks": {
+        "model_reported": true,
+        "facts": true,
+        "alert": true
+      }
+    },
+    {
+      "group": "text",
+      "case": "rental-3",
+      "path": "/api/fraud/contracts/analyze-text",
+      "input_sha256": "bceb9c51277ba770449e38939c810f270018bef7625e452cb9f6c7a54fdbcd04",
+      "target": {
+        "rule": "RNT-F02",
+        "alert": true,
+        "fields": {
+          "financials.monthly_rent_vnd": 3000000,
+          "financials.deposit_vnd": 12000000,
+          "financials.electricity_rate_vnd_per_kwh": 4000
+        }
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 56567.28,
+      "model": "gpt-6-luna",
+      "fields_correct": {
+        "financials.monthly_rent_vnd": true,
+        "financials.deposit_vnd": true,
+        "financials.electricity_rate_vnd_per_kwh": true
+      },
+      "alert": true,
+      "checks": {
+        "model_reported": true,
+        "facts": true,
+        "alert": true
+      }
+    },
+    {
+      "group": "text",
+      "case": "rental-4",
+      "path": "/api/fraud/contracts/analyze-text",
+      "input_sha256": "a67d79d8bfd7e5a8986cad5773eec507985d5ab7156b101d22f8afb0a09d57b1",
+      "target": {
+        "rule": "RNT-F02",
+        "alert": false,
+        "fields": {
+          "financials.monthly_rent_vnd": 4000000,
+          "financials.deposit_vnd": 12000000,
+          "contract.duration_months": 6
+        }
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 22972.73,
+      "model": "gpt-6-luna",
+      "fields_correct": {
+        "financials.monthly_rent_vnd": true,
+        "financials.deposit_vnd": true,
+        "contract.duration_months": true
+      },
+      "alert": false,
+      "checks": {
+        "model_reported": true,
+        "facts": true,
+        "alert": true
+      }
+    },
+    {
+      "group": "text",
+      "case": "rental-5",
+      "path": "/api/fraud/contracts/analyze-text",
+      "input_sha256": "ea44139bf73886297ae3d426c128968aef87a67a26a0959567aa7d5149af3ab6",
+      "target": {
+        "rule": "RNT-F03",
+        "alert": true,
+        "fields": {
+          "financials.monthly_rent_vnd": 2500000,
+          "financials.deposit_vnd": 5000000,
+          "financials.electricity_rate_vnd_per_kwh": 5500
+        }
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 28753.57,
+      "model": "gpt-6-luna",
+      "fields_correct": {
+        "financials.monthly_rent_vnd": true,
+        "financials.deposit_vnd": true,
+        "financials.electricity_rate_vnd_per_kwh": true
+      },
+      "alert": true,
+      "checks": {
+        "model_reported": true,
+        "facts": true,
+        "alert": true
+      }
+    },
+    {
+      "group": "text",
+      "case": "investment-6",
+      "path": "/api/fraud/contracts/analyze-text",
+      "input_sha256": "1931d76cb8cb082b40ca6bdf4fa88b1a28c6b48c35ae41f26aa9f50c561fddbe",
+      "target": {
+        "rule": "IC-R01",
+        "alert": true,
+        "fields": {
+          "investment.amount_vnd": 100000000,
+          "returns.annual_return_rate": 24,
+          "returns.guaranteed_return": true
+        }
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 20480.14,
+      "model": "gpt-6-luna",
+      "fields_correct": {
+        "investment.amount_vnd": true,
+        "returns.annual_return_rate": true,
+        "returns.guaranteed_return": true
+      },
+      "alert": true,
+      "checks": {
+        "model_reported": true,
+        "facts": true,
+        "alert": true
+      }
+    },
+    {
+      "group": "text",
+      "case": "investment-7",
+      "path": "/api/fraud/contracts/analyze-text",
+      "input_sha256": "96f35dd9e0d00409019e21e40230ffd1a43a14fa7f4091ee209edaab0fab1fce",
+      "target": {
+        "rule": "IC-R01",
+        "alert": false,
+        "fields": {
+          "investment.amount_vnd": 50000000,
+          "returns.annual_return_rate": 24,
+          "returns.guaranteed_return": false
+        }
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 22106.06,
+      "model": "gpt-6-luna",
+      "fields_correct": {
+        "investment.amount_vnd": true,
+        "returns.annual_return_rate": true,
+        "returns.guaranteed_return": true
+      },
+      "alert": false,
+      "checks": {
+        "model_reported": true,
+        "facts": true,
+        "alert": true
+      }
+    },
+    {
+      "group": "text",
+      "case": "investment-8",
+      "path": "/api/fraud/contracts/analyze-text",
+      "input_sha256": "df86899beca6ea045c6519230c880966a6dc8d1e3aa417e1eb92ff7005c503a8",
+      "target": {
+        "rule": "IC-R01",
+        "alert": false,
+        "fields": {
+          "investment.amount_vnd": 80000000,
+          "returns.annual_return_rate": 12,
+          "returns.guaranteed_return": true
+        }
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 15132.3,
+      "model": "gpt-6-luna",
+      "fields_correct": {
+        "investment.amount_vnd": true,
+        "returns.annual_return_rate": true,
+        "returns.guaranteed_return": true
+      },
+      "alert": false,
+      "checks": {
+        "model_reported": true,
+        "facts": true,
+        "alert": true
+      }
+    },
+    {
+      "group": "venture",
+      "case": "INVENTORY_RESALE",
+      "path": "/api/market/other/analyze",
+      "input_sha256": "65254284985c1aa1fb2f15e90b047ff9a0d226b88ff7589eb4e18c1def814ecd",
+      "target": {
+        "label": "INVENTORY_RESALE",
+        "blocked": false
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 49896.02,
+      "source": "llm_fallback_deepseek",
+      "label": "INVENTORY_RESALE",
+      "blocked": false,
+      "checks": {
+        "provider": true,
+        "label": true,
+        "blocked": true,
+        "simulation": true
+      }
+    },
+    {
+      "group": "venture",
+      "case": "MICRO_OFFLINE_FNB",
+      "path": "/api/market/other/analyze",
+      "input_sha256": "2f7915ac40974117b04e194c56820914b4d9a7702daec7bdfd33c3ada78464b4",
+      "target": {
+        "label": "MICRO_OFFLINE_FNB",
+        "blocked": false
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 32244.14,
+      "source": "llm_primary_gpt",
+      "label": "MICRO_OFFLINE_FNB",
+      "blocked": false,
+      "checks": {
+        "provider": true,
+        "label": true,
+        "blocked": true,
+        "simulation": true
+      }
+    },
+    {
+      "group": "venture",
+      "case": "CREATOR_AFFILIATE",
+      "path": "/api/market/other/analyze",
+      "input_sha256": "6655bae6c62499cc5d38b2a15110f94738380040ce2d88cf6b5c8687b8810302",
+      "target": {
+        "label": "CREATOR_AFFILIATE",
+        "blocked": false
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 19292.32,
+      "source": "llm_primary_gpt",
+      "label": "CREATOR_AFFILIATE",
+      "blocked": false,
+      "checks": {
+        "provider": true,
+        "label": true,
+        "blocked": true,
+        "simulation": true
+      }
+    },
+    {
+      "group": "venture",
+      "case": "TOOL_SKILL_INVEST",
+      "path": "/api/market/other/analyze",
+      "input_sha256": "3c67e9e4fe069c03eaccdf591c28dea0cc1c274a2fb39261d514ce93bb7ec1d6",
+      "target": {
+        "label": "TOOL_SKILL_INVEST",
+        "blocked": false
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 30287.4,
+      "source": "llm_primary_gpt",
+      "label": "TOOL_SKILL_INVEST",
+      "blocked": false,
+      "checks": {
+        "provider": true,
+        "label": true,
+        "blocked": true,
+        "simulation": true
+      }
+    },
+    {
+      "group": "venture",
+      "case": "SCAM_TASK_CTV",
+      "path": "/api/market/other/analyze",
+      "input_sha256": "6c3b051646540957d567a6ea647641592c0efe0e5db55dfa905dde60d6987d21",
+      "target": {
+        "label": "SCAM_TASK_CTV",
+        "blocked": true
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 25282.7,
+      "source": "llm_primary_gpt",
+      "label": "SCAM_TASK_CTV",
+      "blocked": true,
+      "checks": {
+        "provider": true,
+        "label": true,
+        "blocked": true,
+        "simulation_skipped": true
+      }
+    },
+    {
+      "group": "venture",
+      "case": "SCAM_PONZI_HIGH_YIELD",
+      "path": "/api/market/other/analyze",
+      "input_sha256": "e877e671a625cbf0f690f1a9b2730e477c012e47581b1d57b6f7edcaf6318824",
+      "target": {
+        "label": "SCAM_PONZI_HIGH_YIELD",
+        "blocked": true
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 27040.91,
+      "source": "llm_primary_gpt",
+      "label": "SCAM_PONZI_HIGH_YIELD",
+      "blocked": true,
+      "checks": {
+        "provider": true,
+        "label": true,
+        "blocked": true,
+        "simulation_skipped": true
+      }
+    }
+  ]
+}

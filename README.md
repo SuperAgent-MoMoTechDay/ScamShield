@@ -139,6 +139,7 @@ flowchart TB
 │   └── cashflow_analysis.py   # Bộ tính dòng tiền và stress test
 ├── tests/                     # Unit tests, API contracts, mock integrations
 ├── benchmarks/                # Notebooks đánh giá từng module
+├── evalution/                 # Đánh giá HTTP, backtest VaR và báo cáo theo từng ca
 └── docs/                      # Tài liệu kỹ thuật và ảnh minh họa
 ```
 
@@ -276,6 +277,16 @@ npm run build
 [GitHub Actions](.github/workflows/ci.yml) hiện kiểm tra syntax, imports và một tập backend tests cho Auth, Cashflow, Database API, Market cache, Gold Quant, OCR, Fraud Rules, Real Estate API và Chatbot. Frontend build là lệnh kiểm tra riêng, chưa nằm trong workflow này.
 
 Unit tests và mocked integration tests xác nhận hành vi trong phạm vi dữ liệu kiểm thử; chúng không chứng minh độ chính xác OCR/LLM trên tài liệu mới, khả năng kết nối provider, Firestore rules đã triển khai hoặc hiệu quả đầu tư thực tế. Các [benchmark notebooks](benchmarks/) phục vụ khảo sát từng module, không được dùng ở đây để công bố SLA hay tỷ lệ chính xác tổng thể.
+
+### Đánh giá qua HTTP và backtest VaR
+
+[Báo cáo ngày 13/12/2026](evalution/evidence/REPORT.md) · [Phương pháp và cách chạy lại](evalution/README.md) · [Kết quả theo mã](evalution/evidence/by_symbol.csv)
+
+Trên phiên bản [559d884](https://github.com/SuperAgent-MoMoTechDay/ScamShield/commit/559d884e56df1b4edeca2412a1ec970f6ddd9dbc), **258/258 yêu cầu HTTP** tới FastAPI local đạt tiêu chí, gồm 6 ca từ chối đầu vào sai. Bộ đo đối chiếu 550 giá trị định lượng với dữ liệu giá gốc, gọi API thị trường và dùng LLM thật trên 15 tình huống giả lập. Kết quả này chưa cho biết tỷ lệ phát hiện gian lận trên hồ sơ thực tế.
+
+Backtest riêng trên 50 cổ phiếu trong 252 phiên ghi nhận **12.600 dự báo VaR một phiên**. So với ngưỡng cố định đầu kỳ, VaR cập nhật theo lịch sử có pinball loss thấp hơn 4,01%. Tỷ lệ vượt ngưỡng là 6,12% so với mức danh nghĩa 5%.
+
+Chạy `python -m evalution` trên Linux sau khi chuẩn bị [dữ liệu giá cục bộ](evalution/README.md#điều-kiện-dữ-liệu). Thêm `--live` để gọi nguồn thị trường và LLM, có thể phát sinh phí API.
 
 ## Phạm vi và giới hạn
 
