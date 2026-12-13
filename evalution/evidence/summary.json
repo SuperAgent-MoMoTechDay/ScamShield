@@ -1,0 +1,236 @@
+{
+  "groups": {
+    "rules": {
+      "n": 54,
+      "passed": 54,
+      "http": {
+        "200": 54
+      },
+      "p50": 0.83,
+      "p95": 1.15
+    },
+    "stock": {
+      "n": 50,
+      "passed": 50,
+      "http": {
+        "200": 50
+      },
+      "p50": 0.65,
+      "p95": 0.79
+    },
+    "cashflow": {
+      "n": 18,
+      "passed": 18,
+      "http": {
+        "200": 18
+      },
+      "p50": 1.19,
+      "p95": 1.55
+    },
+    "gold": {
+      "n": 110,
+      "passed": 110,
+      "http": {
+        "200": 110
+      },
+      "p50": 17.27,
+      "p95": 25.16
+    },
+    "invalid": {
+      "n": 6,
+      "passed": 6,
+      "http": {
+        "404": 1,
+        "422": 5
+      },
+      "p50": 1.09,
+      "p95": 1.42
+    },
+    "market": {
+      "n": 5,
+      "passed": 5,
+      "http": {
+        "200": 5
+      },
+      "p50": 497.16,
+      "p95": 838.57
+    },
+    "text": {
+      "n": 9,
+      "passed": 9,
+      "http": {
+        "200": 9
+      },
+      "p50": 22106.06,
+      "p95": 56567.28
+    },
+    "venture": {
+      "n": 6,
+      "passed": 6,
+      "http": {
+        "200": 6
+      },
+      "p50": 28664.155,
+      "p95": 49896.02
+    }
+  },
+  "failures": [],
+  "requests": 258,
+  "rules": {
+    "tp": 69,
+    "fp": 0,
+    "fn": 0,
+    "empty_match": 10,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+  },
+  "stock": {
+    "correct": 550,
+    "total": 550
+  },
+  "gold": {
+    "sjc": {
+      "baseline": {
+        "n": 55,
+        "breaches": 1,
+        "pinball_bp": 11.226777321665644
+      },
+      "var": {
+        "n": 55,
+        "breaches": 3,
+        "pinball_bp": 11.317257782376533
+      },
+      "sim_var": {
+        "n": 55,
+        "breaches": 4,
+        "pinball_bp": 10.31914384632479
+      },
+      "period": [
+        "2026-10-01",
+        "2026-12-03"
+      ]
+    },
+    "pnj-ring": {
+      "baseline": {
+        "n": 55,
+        "breaches": 6,
+        "pinball_bp": 12.637373172272406
+      },
+      "var": {
+        "n": 55,
+        "breaches": 7,
+        "pinball_bp": 13.829578789071446
+      },
+      "sim_var": {
+        "n": 55,
+        "breaches": 9,
+        "pinball_bp": 10.13929630775883
+      },
+      "period": [
+        "2026-10-01",
+        "2026-12-03"
+      ]
+    }
+  },
+  "market": {
+    "FPT": [
+      "market",
+      "2026-12-11"
+    ],
+    "VCB": [
+      "market",
+      "2026-12-11"
+    ],
+    "HPG": [
+      "market",
+      "2026-12-11"
+    ],
+    "VNM": [
+      "market",
+      "2026-12-11"
+    ],
+    "MWG": [
+      "market",
+      "2026-12-11"
+    ]
+  },
+  "text": {
+    "models": {
+      "gpt-6-luna": 9
+    },
+    "fields": 25,
+    "total": 25,
+    "alerts": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "empty_match": 4,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "missed_fields": []
+  },
+  "venture": {
+    "INVENTORY_RESALE": [
+      "INVENTORY_RESALE",
+      false,
+      "llm_fallback_deepseek"
+    ],
+    "MICRO_OFFLINE_FNB": [
+      "MICRO_OFFLINE_FNB",
+      false,
+      "llm_primary_gpt"
+    ],
+    "CREATOR_AFFILIATE": [
+      "CREATOR_AFFILIATE",
+      false,
+      "llm_primary_gpt"
+    ],
+    "TOOL_SKILL_INVEST": [
+      "TOOL_SKILL_INVEST",
+      false,
+      "llm_primary_gpt"
+    ],
+    "SCAM_TASK_CTV": [
+      "SCAM_TASK_CTV",
+      true,
+      "llm_primary_gpt"
+    ],
+    "SCAM_PONZI_HIGH_YIELD": [
+      "SCAM_PONZI_HIGH_YIELD",
+      true,
+      "llm_primary_gpt"
+    ]
+  },
+  "backtest": {
+    "sha256": "84aa3c698cba43f743763725b176cc6f293a724480a83c2484dbda75503241a6",
+    "n": 12600,
+    "start": "2025-11-18",
+    "end": "2026-11-23",
+    "fixed": {
+      "breaches": 909,
+      "rate": 0.07214285714285715,
+      "rate_ci95": [
+        0.055238095238095246,
+        0.09452579365079364
+      ],
+      "pinball_bp": 25.839245584152074
+    },
+    "var": {
+      "breaches": 771,
+      "rate": 0.06119047619047619,
+      "rate_ci95": [
+        0.043888888888888894,
+        0.0834940476190476
+      ],
+      "pinball_bp": 24.80247197224086
+    },
+    "delta_pinball_bp_ci95": [
+      -1.4426170187235148,
+      -0.662820729533751
+    ],
+    "symbols_improved": 33
+  }
+}

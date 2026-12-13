@@ -1,0 +1,114 @@
+{
+  "suite": "market",
+  "utc": "2026-12-13T16:01:22.277757+00:00",
+  "host": "127.0.0.1",
+  "revision": "559d884e56df1b4edeca2412a1ec970f6ddd9dbc",
+  "planned": 5,
+  "rows": [
+    {
+      "group": "market",
+      "case": "FPT",
+      "path": "/api/stock/FPT/chart",
+      "input_sha256": "716f8b41a5431515a842314c4617cd188d2c741ca812656796f1d75b7289d0d7",
+      "target": {
+        "symbol": "FPT"
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 556.07,
+      "source": "market",
+      "as_of": "2026-12-11",
+      "series_sha256": "89325b3910bb81c2b213d0b07d60cdf40a47e71c52296b3fa3f9db09472b92e1",
+      "checks": {
+        "market": true,
+        "symbol": true,
+        "coverage": true,
+        "prices": true
+      }
+    },
+    {
+      "group": "market",
+      "case": "VCB",
+      "path": "/api/stock/VCB/chart",
+      "input_sha256": "716f8b41a5431515a842314c4617cd188d2c741ca812656796f1d75b7289d0d7",
+      "target": {
+        "symbol": "VCB"
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 497.16,
+      "source": "market",
+      "as_of": "2026-12-11",
+      "series_sha256": "d3f7a41a57b7de9246554502ededd84676bf0fcafaeac5954b453084791480fc",
+      "checks": {
+        "market": true,
+        "symbol": true,
+        "coverage": true,
+        "prices": true
+      }
+    },
+    {
+      "group": "market",
+      "case": "HPG",
+      "path": "/api/stock/HPG/chart",
+      "input_sha256": "716f8b41a5431515a842314c4617cd188d2c741ca812656796f1d75b7289d0d7",
+      "target": {
+        "symbol": "HPG"
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 838.57,
+      "source": "market",
+      "as_of": "2026-12-11",
+      "series_sha256": "e0142ce6ff1ec026b668505bf850bf2769852d163e5aa01a214220f38ae3e4ba",
+      "checks": {
+        "market": true,
+        "symbol": true,
+        "coverage": true,
+        "prices": true
+      }
+    },
+    {
+      "group": "market",
+      "case": "VNM",
+      "path": "/api/stock/VNM/chart",
+      "input_sha256": "716f8b41a5431515a842314c4617cd188d2c741ca812656796f1d75b7289d0d7",
+      "target": {
+        "symbol": "VNM"
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 282.39,
+      "source": "market",
+      "as_of": "2026-12-11",
+      "series_sha256": "6e556324907c3c21040d86b5d24c4eeab377899c20a747082035b0c9ccb649d0",
+      "checks": {
+        "market": true,
+        "symbol": true,
+        "coverage": true,
+        "prices": true
+      }
+    },
+    {
+      "group": "market",
+      "case": "MWG",
+      "path": "/api/stock/MWG/chart",
+      "input_sha256": "716f8b41a5431515a842314c4617cd188d2c741ca812656796f1d75b7289d0d7",
+      "target": {
+        "symbol": "MWG"
+      },
+      "status": 200,
+      "passed": true,
+      "ms": 336.2,
+      "source": "market",
+      "as_of": "2026-12-11",
+      "series_sha256": "b48e58bb2b649116c068c2b8fb06e184122c5c62bc92e433c1e2bcb2b924319d",
+      "checks": {
+        "market": true,
+        "symbol": true,
+        "coverage": true,
+        "prices": true
+      }
+    }
+  ]
+}
